@@ -30,6 +30,58 @@ class FitnessBackupTest {
         assertTrue(workoutsToImport(local, decoded.copy(workouts = listOf(foreignDraft.copy(sets = emptyList())))).isEmpty())
     }
 
+    private fun route(id: String, startedAt: Long) = GpsSession(
+        id, GpsActivityKind.BIKE, "Bike ride", startedAt, 100, 250.0, 11,
+        List(50) { GpsPoint(41.0 + it * 0.0001, -87.0, startedAt + it) },
+    )
+
+    @Test fun routesAndDailyLogsRoundTripAndImportWithoutOverwriting() {
+        val day = DailyWellnessLog("2026-12-19", steps = 4_000, caloriesIntake = 1_800)
+        val other = DailyWellnessLog("2026-12-20", steps = 900)
+        val backup = FitnessBackup(1, profile, emptyList(), 55, listOf(route("a", 100), route("b", 200)), listOf(day, other))
+        val decoded = decodeBackup(encodeBackup(backup))
+        assertEquals(backup, decoded)
+        val local = FitnessState(
+            gpsSessions = listOf(route("a", 100)),
+            dailyLogs = mapOf(day.isoDate to day.copy(steps = 5_000, caloriesIntake = 0)),
+        )
+        assertEquals(listOf(route("b", 200)), gpsSessionsToImport(local, decoded))
+        val days = dailyLogsToImport(local, decoded)
+        assertEquals(listOf(day.copy(steps = 5_000), other), days)
+        val after = local.copy(gpsSessions = decoded.gpsSessions, dailyLogs = days.associateBy { it.isoDate })
+        assertTrue(gpsSessionsToImport(after, decoded).isEmpty())
+        assertTrue(dailyLogsToImport(after, decoded).isEmpty())
+    }
+
+    @Test fun backupsWithoutTrackingDataStillImport() {
+        val old = """{"version":1,"profile":null,"workouts":[],"restSeconds":60}"""
+        val decoded = decodeBackup(old)
+        assertTrue(decoded.gpsSessions.isEmpty() && decoded.dailyLogs.isEmpty())
+    }
+
+    @Test fun oversizedExportDropsOldestRouteMapsButKeepsTotals() {
+        val backup = FitnessBackup(1, profile, emptyList(), 55, listOf(route("new", 200), route("old", 100)))
+        val export = exportWithinLimit(backup, encodeBackup(backup).length - 1)
+        assertEquals(1, export.routeMapsOmitted)
+        val (newer, older) = decodeBackup(export.contents).gpsSessions
+        assertEquals(route("new", 200), newer)
+        assertEquals(route("old", 100).copy(points = emptyList()), older)
+    }
+
+    @Test fun rejectsInvalidTrackingData() {
+        val base = FitnessBackup(1, profile, emptyList(), 55)
+        val day = DailyWellnessLog("2026-12-19")
+        listOf(
+            base.copy(gpsSessions = listOf(route("a", 100), route("a", 200))),
+            base.copy(gpsSessions = listOf(route("a", 100).copy(points = listOf(GpsPoint(91.0, 0.0, 1))))),
+            base.copy(dailyLogs = listOf(day, day)),
+            base.copy(dailyLogs = listOf(day.copy(isoDate = "yesterday"))),
+            base.copy(dailyLogs = listOf(day.copy(steps = -1))),
+        ).forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) { decodeBackup(fitnessJson.encodeToString(invalid)) }
+        }
+    }
+
     @Test fun rejectsUnsupportedVersionDuplicateIdsAndInvalidSetEffort() {
         val backup = FitnessBackup(1, profile, listOf(foreignDraft), 55)
         val finished = foreignDraft.copy(finishedAt = 120)

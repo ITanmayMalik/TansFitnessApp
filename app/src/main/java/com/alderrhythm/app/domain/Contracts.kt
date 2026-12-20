@@ -4,6 +4,10 @@ import kotlinx.coroutines.flow.Flow
 
 const val MAX_BACKUP_CHARS = 25_000_000
 
+data class BackupExport(val contents: String, val routeMapsOmitted: Int)
+
+data class BackupImport(val workouts: Int, val routes: Int, val days: Int)
+
 interface PlanEngine {
     fun weekly(profile: Profile, history: List<Workout>): WeeklyPlan
 
@@ -82,8 +86,8 @@ interface FitnessRepository {
 
     suspend fun setMapboxToken(token: String)
 
-    suspend fun exportBackup(): String
+    suspend fun exportBackup(): BackupExport
 
     /** Merges workouts by ID and adopts the backup profile only when no profile exists. */
-    suspend fun importBackup(contents: String): Int
+    suspend fun importBackup(contents: String): BackupImport
 }

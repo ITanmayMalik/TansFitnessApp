@@ -2,6 +2,7 @@ package com.alderrhythm.app.data
 
 import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.MAX_PRESCRIPTION_LOAD_OPTIONS
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -12,11 +13,33 @@ internal data class FitnessBackup(
     val profile: Profile?,
     val workouts: List<Workout>,
     val restSeconds: Int,
+    // Added later within version 1: older backups omit them and older builds ignore them.
+    val gpsSessions: List<GpsSession> = emptyList(),
+    val dailyLogs: List<DailyWellnessLog> = emptyList(),
 )
 
-internal fun encodeBackup(backup: FitnessBackup): String = fitnessJson.encodeToString(backup).also {
-    require(it.length <= MAX_BACKUP_CHARS) { "The workout history exceeds the supported backup size." }
+/**
+ * Encodes a backup, leaving out the maps of the oldest routes if the file would otherwise be too
+ * large to import. Their distance, duration and calories are kept.
+ */
+internal fun exportWithinLimit(backup: FitnessBackup, maxChars: Int = MAX_BACKUP_CHARS): BackupExport {
+    var excess = fitnessJson.encodeToString(backup).length - maxChars
+    val trimmed = mutableMapOf<String, GpsSession>()
+    for (session in backup.gpsSessions.sortedBy { it.startedAt }) {
+        if (excess <= 0) break
+        if (session.points.isEmpty()) continue
+        val summary = session.copy(points = emptyList())
+        excess -= fitnessJson.encodeToString(session).length - fitnessJson.encodeToString(summary).length
+        trimmed[session.id] = summary
+    }
+    val fitted = backup.copy(gpsSessions = backup.gpsSessions.map { trimmed[it.id] ?: it })
+    return BackupExport(encodeBackup(fitted, maxChars), trimmed.size)
 }
+
+internal fun encodeBackup(backup: FitnessBackup, maxChars: Int = MAX_BACKUP_CHARS): String =
+    fitnessJson.encodeToString(backup).also {
+        require(it.length <= maxChars) { "Your history exceeds the supported backup size." }
+    }
 
 internal fun decodeBackup(contents: String): FitnessBackup {
     require(contents.length in 1..MAX_BACKUP_CHARS) { "The backup is empty or too large." }
@@ -34,8 +57,42 @@ internal fun decodeBackup(contents: String): FitnessBackup {
         require(workoutIds.add(workout.id)) { "The backup contains duplicate workouts." }
         validateWorkout(workout)
     }
+    require(backup.gpsSessions.distinctBy { it.id }.size == backup.gpsSessions.size) { "The backup contains duplicate routes." }
+    backup.gpsSessions.forEach(::validateGpsSession)
+    require(backup.dailyLogs.distinctBy { it.isoDate }.size == backup.dailyLogs.size) { "The backup contains duplicate days." }
+    backup.dailyLogs.forEach(::validateDailyLog)
     return backup
 }
+
+private fun validateGpsSession(session: GpsSession) {
+    require(session.id.matches(Regex("[A-Za-z0-9_-]{1,128}")) && session.title.length <= 256 &&
+        session.startedAt > 0 && session.durationSeconds >= 0 && session.distanceMeters.isFinite() &&
+        session.distanceMeters >= 0.0 && session.caloriesBurned >= 0 &&
+        session.points.all { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }) { "The backup has an invalid route." }
+}
+
+private fun validateDailyLog(log: DailyWellnessLog) {
+    require(runCatching { LocalDate.parse(log.isoDate) }.isSuccess && log.steps in 0..200_000 &&
+        log.stepGoal in 1_000..30_000 && log.caloriesIntake in 0..15_000 && log.manualBurnBonus >= 0) {
+        "The backup has an invalid daily log."
+    }
+}
+
+internal fun gpsSessionsToImport(current: FitnessState, backup: FitnessBackup): List<GpsSession> {
+    val existing = current.gpsSessions.mapTo(mutableSetOf()) { it.id }
+    return backup.gpsSessions.filter { it.id !in existing }
+}
+
+/** Days on this phone win. The backup only fills values that are still empty. */
+internal fun dailyLogsToImport(current: FitnessState, backup: FitnessBackup): List<DailyWellnessLog> =
+    backup.dailyLogs.mapNotNull { saved ->
+        val local = current.dailyLogs[saved.isoDate] ?: return@mapNotNull saved
+        local.copy(
+            steps = local.steps.takeIf { it > 0 } ?: saved.steps,
+            caloriesIntake = local.caloriesIntake.takeIf { it > 0 } ?: saved.caloriesIntake,
+            manualBurnBonus = local.manualBurnBonus.takeIf { it > 0 } ?: saved.manualBurnBonus,
+        ).takeIf { it != local }
+    }
 
 internal fun validateProfile(profile: Profile) {
     require(profile.daysPerWeek in 1..7 && profile.minutesPerSession in 5..120) {

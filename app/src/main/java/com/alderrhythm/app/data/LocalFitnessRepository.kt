@@ -399,12 +399,21 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         }
     }
 
-    override suspend fun exportBackup(): String = withContext(Dispatchers.Default) {
+    override suspend fun exportBackup(): BackupExport = withContext(Dispatchers.Default) {
         val current = records.snapshot().toFitnessState()
-        encodeBackup(FitnessBackup(1, current.profile, current.history + listOfNotNull(current.draft), restSeconds.first()))
+        exportWithinLimit(
+            FitnessBackup(
+                version = 1,
+                profile = current.profile,
+                workouts = current.history + listOfNotNull(current.draft),
+                restSeconds = restSeconds.first(),
+                gpsSessions = current.gpsSessions,
+                dailyLogs = current.dailyLogs.values.sortedBy { it.isoDate },
+            ),
+        )
     }
 
-    override suspend fun importBackup(contents: String): Int {
+    override suspend fun importBackup(contents: String): BackupImport {
         val backup = withContext(Dispatchers.Default) { decodeBackup(contents) }
         val imported = database.withTransaction {
             val current = records.snapshot().toFitnessState()
@@ -413,7 +422,11 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             }
             val workouts = workoutsToImport(current, backup)
             workouts.forEach { putWorkout(it) }
-            workouts.size
+            val routes = gpsSessionsToImport(current, backup)
+            routes.forEach { records.put(FitnessRecord(gpsKey(it.id), fitnessJson.encodeToString(it))) }
+            val days = dailyLogsToImport(current, backup)
+            days.forEach { records.put(FitnessRecord(dailyKey(it.isoDate), fitnessJson.encodeToString(it))) }
+            BackupImport(workouts.size, routes.size, days.size)
         }
         preferences.edit { settings -> if (settings[restKey] == null) settings[restKey] = backup.restSeconds }
         return imported

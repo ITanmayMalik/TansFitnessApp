@@ -415,7 +415,7 @@ internal fun ProfileScreen(
         // Backups Card
         ProfileCard("Local backups") {
             Text(
-                "Export or import JSON backups using Android's file picker.",
+                "Export or import workouts, GPS routes and daily logs as a JSON file. Route files contain your locations, so keep them private.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

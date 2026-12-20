@@ -124,23 +124,21 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) submit {
-            val contents = repository.exportBackup()
+            val backup = repository.exportBackup()
             withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(contents) }
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(backup.contents) }
                     ?: error("The backup file could not be opened.")
             }
-            "Backup saved."
+            if (backup.routeMapsOmitted == 0) "Backup saved."
+            else "Backup saved. Older route maps left out to fit: ${backup.routeMapsOmitted}."
         }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) submit {
             val contents = withContext(Dispatchers.IO) { readBackup(context, uri) }
-            val count = repository.importBackup(contents)
-            when (count) {
-                0 -> "Your workout history is up to date."
-                1 -> "Imported one workout."
-                else -> "Imported $count workouts."
-            }
+            val added = repository.importBackup(contents)
+            if (added == BackupImport(0, 0, 0)) "Your history is up to date."
+            else "Imported workouts: ${added.workouts}, routes: ${added.routes}, daily logs: ${added.days}."
         }
     }
 

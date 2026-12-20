@@ -25,7 +25,7 @@ With an empty token, the Track tab renders a built-in `Faded`-styled vector rout
 
 Room (`alder.db`, schema v1) stores the health profile, equipment, active workout, workout history, GPS routes, daily steps/calories logs, and optional local accountability circle under the original `com.alderrhythm.app` application ID so existing data is preserved. DataStore stores rest duration, reduced motion, rest day note, step goal, optional followers toggle, and the local Mapbox public token.
 
-Backup export/import currently covers the profile, workout history, active workout sets, and rest duration. GPS sessions, daily tracking logs, local buddies, and the other settings are stored only in app storage and are not included in that backup format. An unsaved GPS route survives rotation and tab navigation while the app process is alive.
+Backup export/import covers the profile, workout history, active workout sets, rest duration, GPS sessions and daily step and calorie logs. The file is unencrypted and contains route locations. If it would exceed the import size limit, the oldest route maps are left out and their totals are kept. Importing keeps existing values on the phone and fills only what is missing. Local buddies, cheers and the other settings are not included. An unsaved GPS route survives rotation and tab navigation while the app process is alive.
 
 ## Research & medical guidance
 
