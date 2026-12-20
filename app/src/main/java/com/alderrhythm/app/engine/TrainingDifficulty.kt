@@ -57,15 +57,18 @@ internal fun exerciseDifficulty(exerciseId: String, load: Load): Double {
 
 /** Set-weighted average of work, independent of time spent warming up or cooling down. */
 internal fun SessionPlan.averageDifficulty(): Double {
-    val work = exercises.filter {
-        movementById(it.exercise.id)?.role == MovementRole.MAIN && movementDifficulty.getValue(it.exercise.id) >= 1.5
-    }
+    val work = exercises.filter { it.exercise.countsAsTraining() }
     if (work.isEmpty()) return 0.0
     return work.sumOf {
         val volume = (it.sets - 1).coerceIn(0, 3) * 0.25
         min(10.0, exerciseDifficulty(it.exercise.id, it.load) + volume) * it.sets
     } / work.sumOf(Prescription::sets).coerceAtLeast(1)
 }
+
+internal fun Workout.hasTrainingSets(): Boolean = sets.any { it.exercise.countsAsTraining() }
+
+private fun Exercise.countsAsTraining(): Boolean =
+    movementById(id)?.role == MovementRole.MAIN && movementDifficulty.getValue(id) >= 1.5
 
 internal fun Profile.needsConservativeVolume(): Boolean =
     (personal.ageYears ?: if (age == AgeRange.AGE_70_PLUS) 70 else 0) >= 70 && experience != Experience.REGULAR

@@ -71,7 +71,8 @@ internal suspend fun shareWorkoutImage(context: Context, workout: Workout, point
     }
     val date = Instant.ofEpochMilli(workout.finishedAt ?: workout.startedAt)
         .atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
-    val metrics = "${workout.activeMinutes()} min  ·  ${workout.sets.size} sets  ·  $points points"
+    val setCount = "${workout.sets.size} ${if (workout.sets.size == 1) "set" else "sets"}"
+    val metrics = "${workout.activeMinutes()} min  ·  $setCount  ·  $points points"
     shareFitnessImage(context, "workout-summary") {
         val layouts = rows.map { layout(it, 28f) }
         val height = 328 + layouts.sumOf { it.height + 14 }

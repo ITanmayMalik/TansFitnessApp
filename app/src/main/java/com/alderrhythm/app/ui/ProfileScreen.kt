@@ -443,13 +443,20 @@ internal fun ProfileScreen(
                 val ageValue = years.trim().toIntOrNull()
                 val heightValue = height.trim().toIntOrNull()
                 val weightValue = bodyWeightText.replace(',', '.').toDoubleOrNull()?.let(unit::toGrams)
-                if ((years.isNotBlank() && (ageValue == null || ageValue !in 18..110)) ||
-                    (height.isNotBlank() && (heightValue == null || heightValue !in 90..250)) ||
-                    (bodyWeightText.isNotBlank() && (weightValue == null || weightValue !in 25_000..400_000))
-                ) {
-                    error = "Check your age, height and weight."
+                val detailError = when {
+                    years.isNotBlank() && (ageValue == null || ageValue !in 18..110) ->
+                        "Enter an age between 18 and 110, or leave it blank."
+                    height.isNotBlank() && (heightValue == null || heightValue !in 90..250) ->
+                        "Enter a height between 90 and 250 cm, or leave it blank."
+                    bodyWeightText.isNotBlank() && (weightValue == null || weightValue !in 25_000..400_000) ->
+                        "Enter a body weight between ${inputWeight(25_000, unit)} and ${inputWeight(400_000, unit)} ${unit.suffix}, or leave it blank."
+                    else -> null
+                }
+                if (detailError != null) {
+                    error = detailError
                     return@Button
                 }
+                error = null
                 val updated = initial.copy(
                     personal = PersonalDetails(
                         name.trim(), ageValue, weightValue,

@@ -1,6 +1,7 @@
 package com.alderrhythm.app.ui
 
 import android.content.Context
+import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -85,19 +86,34 @@ internal suspend fun importProfilePhoto(context: Context, uri: Uri): String? = w
 
 private fun Context.musicSettings() = getSharedPreferences("local_workout_music", Context.MODE_PRIVATE)
 
+private fun ContentResolver.releaseMusicAccess(uri: String?) {
+    if (uri == null) return
+    runCatching { releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+}
+
 @Composable
 internal fun WorkoutMusicPicker() {
     val context = LocalContext.current
     val settings = remember(context) { context.musicSettings() }
     var name by remember { mutableStateOf(settings.getString("name", null)) }
     var error by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val localAudioPicker = remember {
+        object : ActivityResultContracts.OpenDocument() {
+            override fun createIntent(context: Context, input: Array<String>): Intent =
+                super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+        }
+    }
+    val picker = rememberLauncherForActivityResult(localAudioPicker) { uri ->
         if (uri != null) {
             val saved = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val title = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Local audio"
+                val title = runCatching {
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                }.getOrNull() ?: "Local audio"
+                val oldUri = settings.getString("uri", null)
                 settings.edit().putString("uri", uri.toString()).putString("name", title).apply()
+                if (oldUri != uri.toString()) context.contentResolver.releaseMusicAccess(oldUri)
                 name = title
             }
             error = saved.isFailure
@@ -109,12 +125,18 @@ internal fun WorkoutMusicPicker() {
         onClick = { picker.launch(arrayOf("audio/*")) }, modifier = Modifier.heightIn(min = 48.dp),
     ) { Text(if (name == null) "Choose music" else "Change music") }
     if (name != null) TextButton(
-        onClick = { settings.edit().clear().apply(); name = null }, modifier = Modifier.heightIn(min = 48.dp),
+        onClick = {
+            val oldUri = settings.getString("uri", null)
+            settings.edit().remove("uri").remove("name").apply()
+            context.contentResolver.releaseMusicAccess(oldUri)
+            name = null
+        },
+        modifier = Modifier.heightIn(min = 48.dp),
     ) { Text("Remove music") }
 }
 
 @Composable
-internal fun WorkoutMusicControls() {
+internal fun WorkoutMusicControls(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val uri = remember(context) { context.musicSettings().getString("uri", null)?.let(Uri::parse) } ?: return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -135,7 +157,7 @@ internal fun WorkoutMusicControls() {
             player?.release()
         }
     }
-    OutlinedButton(
+    TextButton(
         onClick = {
             if (playing) {
                 player?.pause()
@@ -153,7 +175,7 @@ internal fun WorkoutMusicControls() {
                 }
             }
         },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = 48.dp),
     ) { Text(if (playing) "Pause music" else "Play music") }
     if (error) Text("Pick a new audio file in Profile.", color = MaterialTheme.colorScheme.error)
 }

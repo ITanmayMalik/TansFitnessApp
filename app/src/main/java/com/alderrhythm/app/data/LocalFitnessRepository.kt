@@ -18,7 +18,7 @@ import androidx.room.Upsert
 import androidx.room.withTransaction
 import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.afterTrainingFeedback
-import com.alderrhythm.app.engine.averageDifficulty
+import com.alderrhythm.app.engine.hasTrainingSets
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.HomeTraining
 import com.alderrhythm.app.engine.guidedQuickWorkouts
@@ -289,7 +289,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             }
             putWorkout(workout.finish(endedEarly = incomplete).copy(feedback = feedback))
             val profile = current.profile
-            if (profile != null && feedback != null && workout.sets.isNotEmpty() && workout.plan.averageDifficulty() > 0) {
+            if (profile != null && feedback != null && workout.hasTrainingSets()) {
                 val updated = profile.afterTrainingFeedback(feedback)
                 if (updated != profile) records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(updated)))
             }

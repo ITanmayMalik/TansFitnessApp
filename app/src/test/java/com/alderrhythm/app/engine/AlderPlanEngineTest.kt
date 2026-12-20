@@ -357,6 +357,27 @@ class AlderPlanEngineTest {
         assertNull(engine.buildGuidedSession(arms, Profile(), emptyList()))
     }
 
+    @Test fun quickRoutinesApplyOwnedLoadLimitsAndTrainingFeedback() {
+        val heavyOnly = Profile(equipment = Equipment(dumbbells = listOf(WeightStock(24_000, 2))))
+        val strength = guidedQuickWorkouts.first { it.id == "quick-10-bone" }
+        val safe = requireNotNull(engine.buildGuidedSession(strength, heavyOnly, emptyList()))
+        assertTrue(safe.exercises.flatMap { it.loadOptions }.all { it.kind == LoadKind.BODYWEIGHT })
+
+        val spark = guidedQuickWorkouts.first { it.id == "quick-5-spark" }
+        val beginner = Profile()
+        val first = requireNotNull(engine.buildGuidedSession(spark, beginner, emptyList()))
+        val next = requireNotNull(engine.buildGuidedSession(spark, beginner.afterTrainingFeedback(-1), emptyList()))
+        val push = first.at(Focus.PUSH)
+        val nextPush = next.at(Focus.PUSH)
+        assertTrue(nextPush.target() > push.target())
+        val workout = Workout("quick-test", 1L, first, CheckIn())
+        val warmup = first.exercises.first()
+        val warmupSet = SetLog(0, warmup.exercise, warmup.load, warmup.target(), 5, 1L)
+        assertFalse(workout.copy(sets = listOf(warmupSet)).hasTrainingSets())
+        val workSet = SetLog(first.exercises.indexOf(push), push.exercise, push.load, push.target(), 5, 2L)
+        assertTrue(workout.copy(sets = listOf(warmupSet, workSet)).hasTrainingSets())
+    }
+
     private fun buildHistory(profile: Profile, sessions: Int): List<Workout> {
         val history = mutableListOf<Workout>()
         repeat(sessions) { i ->

@@ -189,7 +189,8 @@ internal fun HistoryScreen(
                                                 Text(if (pts > 0) "+$pts pts" else "0 pts", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                             }
                                         }
-                                        val status = if (w.endedEarly) "Partial · ${w.sets.size} sets" else "${w.sets.size} sets completed"
+                                        val setCount = "${w.sets.size} ${if (w.sets.size == 1) "set" else "sets"}"
+                                        val status = if (w.endedEarly) "Partial · $setCount" else "$setCount completed"
                                         Text(
                                             "$status · ${w.activeMinutes()} min active" + when (w.feedback) { -1 -> " · felt easy"; 1 -> " · felt hard"; 0 -> " · felt just right"; else -> "" },
                                             style = MaterialTheme.typography.bodySmall,

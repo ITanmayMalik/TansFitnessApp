@@ -61,6 +61,7 @@ internal fun WorkoutScreen(
     var feedbackChoice by rememberSaveable { mutableStateOf<Int?>(null) }
     var effort by remember(rx.exercise.id, loggedCount) { mutableIntStateOf(5) }
     var showSwapSheet by rememberSaveable { mutableStateOf(false) }
+    var showForm by rememberSaveable(w.id, slot, rx.exercise.id) { mutableStateOf(false) }
     var showLoadPicker by rememberSaveable { mutableStateOf(false) }
     var showOverviewSheet by rememberSaveable { mutableStateOf(false) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
@@ -366,8 +367,9 @@ internal fun WorkoutScreen(
             trackColor = MaterialTheme.colorScheme.primaryContainer,
         )
 
+        WorkoutMusicControls(Modifier.align(Alignment.End).padding(horizontal = 12.dp))
+
         if (resting) {
-            // A rest is only a rest: no coach, no controls except skipping it.
             val upNextSlot = if (slotComplete) nextSlot ?: slot else slot
             val upNext = exercises[upNextSlot]
             val upNextSet = if (slotComplete) 1 else loggedCount + 1
@@ -505,7 +507,11 @@ internal fun WorkoutScreen(
                 ) { Text(if (running) "Pause countdown" else "Resume countdown") }
             }
 
-            WorkoutMusicControls()
+            TextButton(
+                onClick = { showForm = !showForm },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(if (showForm) "Hide form cues" else "Form cues") }
+            if (showForm) Text(rx.exercise.directions, style = MaterialTheme.typography.bodyMedium)
 
             // Swap & Guilt-free Skip Row
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
