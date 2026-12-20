@@ -185,11 +185,11 @@ internal fun HistoryScreen(
                                         }
                                         val status = if (w.endedEarly) "Partial · ${w.sets.size} sets" else "${w.sets.size} sets completed"
                                         Text(
-                                            "$status · ${w.plan.minutes} min" + when (w.feedback) { -1 -> " · felt easy"; 1 -> " · felt hard"; 0 -> " · felt just right"; else -> "" },
+                                            "$status · ${w.activeMinutes()} min active" + when (w.feedback) { -1 -> " · felt easy"; 1 -> " · felt hard"; 0 -> " · felt just right"; else -> "" },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        val recapText = "Custom Fitness App: Completed ${w.plan.title} (${w.plan.minutes} min, ${w.sets.size} sets, +$pts pts)!"
+                                        val recapText = "Custom Fitness App: Completed ${w.plan.title} (${w.activeMinutes()} min, ${w.sets.size} sets, +$pts pts)!"
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             FilledTonalButton(
                                                 onClick = { onToggleActivityCheer(entry.key) },

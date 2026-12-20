@@ -295,7 +295,7 @@ internal fun TodayScreen(
                                 val setsText = if (rx.sets == 1) "1 set" else "${rx.sets} sets"
                                 val unitText = if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
                                 Text(
-                                    "$setsText · ${rx.minimum}–${rx.maximum} $unitText · ${loadLabel(rx.load, profile.unit)}",
+                                    "$setsText · ${rx.target()} $unitText · ${loadLabel(rx.load, profile.unit)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

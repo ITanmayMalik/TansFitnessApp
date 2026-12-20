@@ -172,7 +172,10 @@ internal fun GpsTrackScreen(
             Modifier
                 .fillMaxWidth()
                 .height(310.dp)
-                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
+                .then(
+                    if (effectiveToken.startsWith("pk.")) Modifier
+                    else Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
+                ),
         ) {
             if (effectiveToken.startsWith("pk.")) {
                 MapboxFadedWebView(
@@ -479,24 +482,34 @@ private fun MapboxFadedWebView(
         <html>
         <head>
           <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no" />
-          <script src="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js"></script>
-          <link href="https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css" rel="stylesheet" />
-          <style>body,html{margin:0;padding:0;height:100%;}#map{width:100%;height:100%;}</style>
+          <script src="https://api.mapbox.com/mapbox-gl-js/v3.29.0/mapbox-gl.js"></script>
+          <link href="https://api.mapbox.com/mapbox-gl-js/v3.29.0/mapbox-gl.css" rel="stylesheet" />
+          <style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;}#map{position:absolute;top:0;left:0;right:0;bottom:0;}</style>
         </head>
         <body>
-          <div id="map"></div>
+          <div id="map"></div><div id="status" style="position:absolute;left:8px;bottom:8px;right:8px;font:12px sans-serif;color:#7a1030;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:8px;display:none"></div>
           <script>
             mapboxgl.accessToken = '$safeToken';
+            const statusEl = document.getElementById('status');
+            function showStatus(t) { statusEl.style.display = t ? 'block' : 'none'; statusEl.textContent = t; }
+            window.onerror = function(m) { showStatus('Map script: ' + m); };
+            const mapEl = document.getElementById('map');
+            function fit() { mapEl.style.width = window.innerWidth + 'px'; mapEl.style.height = window.innerHeight + 'px'; }
+            fit();
+            let pending = [];
+            let fellBack = false;
             const map = new mapboxgl.Map({
               container: 'map',
               style: '$MAPBOX_FADED_STYLE_URI',
               center: [-87.6233, 41.8827],
-              zoom: 13
+              zoom: 13,
+              pitch: 0
             });
-            map.on('load', () => {
+            function addRoute() {
+              if (map.getSource('route')) return;
               map.addSource('route', {
                 type: 'geojson',
-                data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } }
+                data: { type: 'Feature', geometry: { type: 'LineString', coordinates: pending } }
               });
               map.addLayer({
                 id: 'route-line',
@@ -505,11 +518,22 @@ private fun MapboxFadedWebView(
                 layout: { 'line-join': 'round', 'line-cap': 'round' },
                 paint: { 'line-color': '#FF6079', 'line-width': 6 }
               });
+            }
+            map.on('style.load', addRoute);
+            const say = showStatus;
+            map.on('idle', () => { say(''); const c = map.getCanvas(); console.log('idle canvas ' + c.width + 'x' + c.height + ' inner ' + window.innerWidth + 'x' + window.innerHeight + ' el ' + document.getElementById('map').clientWidth + 'x' + document.getElementById('map').clientHeight + ' cls ' + document.getElementById('map').className + ' layers ' + map.getStyle().layers.length + ' zoom ' + map.getZoom()); });
+            map.on('error', (e) => {
+              say('Map: ' + ((e && e.error && e.error.message) || 'could not load'));
+              if (fellBack || map.isStyleLoaded()) return;
+              fellBack = true;
+              map.setStyle('mapbox://styles/mapbox/streets-v12');
             });
+            window.addEventListener('resize', () => { fit(); map.resize(); });
             window.updateRoute = function(coords) {
+              pending = coords;
               const src = map.getSource('route');
               if (src) src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords } });
-              if (coords.length > 0) map.easeTo({ center: coords[coords.length - 1], zoom: 14 });
+              if (coords.length > 0) map.easeTo({ center: coords[coords.length - 1], zoom: 15 });
             };
           </script>
         </body>
@@ -522,6 +546,14 @@ private fun MapboxFadedWebView(
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.allowFileAccess = false
+                setBackgroundColor(android.graphics.Color.WHITE)
+                webChromeClient = object : android.webkit.WebChromeClient() {
+                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                        android.util.Log.d("AlderMap", m.message())
+                        return true
+                    }
+                }
                 webViewClient = WebViewClient()
                 loadDataWithBaseURL("https://api.mapbox.com", html, "text/html", "UTF-8", null)
             }

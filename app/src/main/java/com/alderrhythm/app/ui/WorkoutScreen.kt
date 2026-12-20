@@ -53,7 +53,12 @@ internal fun WorkoutScreen(
     val slotSkipped = slot in w.skippedSlots
 
     var chosenLoad by remember(rx.exercise.id, rx.load, rx.loadOptions) { mutableStateOf(rx.load) }
-    var targetAmount by remember(rx.exercise.id, loggedCount) { mutableIntStateOf(rx.minimum) }
+    val targetAmount = rx.target()
+    val isTimed = rx.exercise.targetUnit == TargetUnit.SECONDS
+    var running by remember(slot, loggedCount) { mutableStateOf(true) }
+    var getReady by remember(slot, loggedCount) { mutableIntStateOf(3) }
+    var timedLeft by remember(slot, loggedCount) { mutableIntStateOf(targetAmount) }
+    var feedbackChoice by rememberSaveable { mutableStateOf<Int?>(null) }
     var effort by remember(rx.exercise.id, loggedCount) { mutableIntStateOf(5) }
     var showSwapSheet by rememberSaveable { mutableStateOf(false) }
     var showLoadPicker by rememberSaveable { mutableStateOf(false) }
@@ -106,14 +111,34 @@ internal fun WorkoutScreen(
         AlertDialog(
             onDismissRequest = { showFeedback = false },
             title = { Text("How did that workout feel?") },
-            text = { Text("Your answer sets how hard the next workouts are.") },
-            confirmButton = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { showFeedback = false; onFinish(-1) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Too easy, make it harder") }
-                    FilledTonalButton(onClick = { showFeedback = false; onFinish(0) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Just right") }
-                    FilledTonalButton(onClick = { showFeedback = false; onFinish(1) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Too hard, ease off") }
-                    TextButton(onClick = { showFeedback = false; onFinish(null) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Skip") }
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pick one, then save. Your answer sets how hard the next workouts are.", style = MaterialTheme.typography.bodyMedium)
+                    listOf(-1 to "Too easy", 0 to "Just right", 1 to "Too hard").forEach { (value, text) ->
+                        val chosen = feedbackChoice == value
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { feedbackChoice = value },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                            border = if (chosen) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                        ) {
+                            Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                                if (chosen) RhythmIcon(RhythmSymbol.CHECK, tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
                 }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showFeedback = false; onFinish(feedbackChoice) },
+                    enabled = !busy && feedbackChoice != null,
+                    modifier = Modifier.heightIn(min = 52.dp),
+                ) { Text("Save workout") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFeedback = false; onFinish(null) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
             },
         )
     }
@@ -168,7 +193,7 @@ internal fun WorkoutScreen(
                                     Text(targetMusclesLabel(alt.exercise), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     val unitTxt = if (alt.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
                                     Text(
-                                        "${alt.sets}×${alt.minimum}–${alt.maximum} $unitTxt · ${loadLabel(alt.load, p.unit)}",
+                                        "${alt.sets} sets × ${alt.target()} $unitTxt · ${loadLabel(alt.load, p.unit)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -259,6 +284,38 @@ internal fun WorkoutScreen(
         }
     }
 
+    val resting = restRemaining > 0
+    val working = !slotComplete && !slotSkipped && !resting
+
+    fun completeSet() {
+        onSet(slot, loggedCount, chosenLoad, targetAmount, effort)
+        val finishesSlot = loggedCount + 1 >= rx.sets
+        val finishesWorkout = finishesSlot && exercises.indices.none { idx ->
+            idx != slot && idx !in w.skippedSlots && w.sets.count { it.slot == idx } < exercises[idx].sets
+        }
+        if (!finishesWorkout) timer.start(rest)
+    }
+    val latestComplete by rememberUpdatedState(::completeSet)
+
+    // Timed moves count down on their own: 3 seconds to get ready, then the target time, then the set is logged.
+    LaunchedEffect(slot, loggedCount, working, running) {
+        if (!isTimed || !working || !running) return@LaunchedEffect
+        while (getReady > 0) { delay(1000L); getReady -= 1 }
+        while (timedLeft > 0) { delay(1000L); timedLeft -= 1 }
+        latestComplete()
+    }
+
+    // When a rest ends after the last set of a move, go straight to the next move.
+    var wasResting by remember { mutableStateOf(false) }
+    LaunchedEffect(restRemaining) {
+        if (restRemaining > 0) {
+            wasResting = true
+        } else if (wasResting) {
+            wasResting = false
+            if (slotComplete && !allDone) nextSlot?.let { activeSlot = it }
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Top Header with Elapsed Timer
         Row(
@@ -269,8 +326,23 @@ internal fun WorkoutScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionBack("Plan", onBack)
-            TextButton(onClick = { showOverviewSheet = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("${slot + 1}/${exercises.size} · List")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Move back and forth between exercises; finished ones are only viewed, never repeated.
+                TextButton(
+                    onClick = { activeSlot = (slot - 1).coerceAtLeast(0) },
+                    enabled = slot > 0,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text("‹", fontSize = 28.sp) }
+                TextButton(onClick = { showOverviewSheet = true }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text("${slot + 1}/${exercises.size} · List")
+                }
+                TextButton(
+                    onClick = { activeSlot = (slot + 1).coerceAtMost(exercises.size - 1) },
+                    enabled = slot < exercises.size - 1,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text("›", fontSize = 28.sp) }
             }
             Surface(
                 shape = RoundedCornerShape(999.dp),
@@ -294,6 +366,62 @@ internal fun WorkoutScreen(
             trackColor = MaterialTheme.colorScheme.primaryContainer,
         )
 
+        if (resting) {
+            // A rest is only a rest: no coach, no controls except skipping it.
+            val upNextSlot = if (slotComplete) nextSlot ?: slot else slot
+            val upNext = exercises[upNextSlot]
+            val upNextSet = if (slotComplete) 1 else loggedCount + 1
+            Column(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text("REST", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    formatClock(restRemaining),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 84.sp),
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text("Breathe, shake it out, sip some water.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(28.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                ) {
+                    Row(
+                        Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedCoachThumbnail(
+                            exerciseId = upNext.exercise.id,
+                            exerciseName = upNext.exercise.name,
+                            reducedMotion = reducedMotion,
+                            modifier = Modifier.size(84.dp),
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("UP NEXT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(upNext.exercise.name, style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Set $upNextSet of ${upNext.sets} · ${upNext.target()} ${if (upNext.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(loadLabel(upNext.load, p.unit), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            Surface(tonalElevation = 4.dp, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(onClick = { timer.start(restRemaining + 15) }, modifier = Modifier.weight(1f).heightIn(min = 54.dp)) { Text("+15 sec") }
+                    Button(onClick = { timer.cancel() }, modifier = Modifier.weight(2f).heightIn(min = 54.dp)) { Text("Skip rest", fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+        } else {
         Column(
             Modifier
                 .weight(1f)
@@ -314,23 +442,53 @@ internal fun WorkoutScreen(
                 )
             }
 
-            // One line of the prescription; tap the weight to change it.
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+            // What to do, in plain numbers: sets, one target, weight, rest.
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
             ) {
-                val amount = "${rx.minimum}–${rx.maximum} ${if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"}"
-                Text(
-                    "Set ${(loggedCount + if (slotComplete) 0 else 1).coerceAtMost(rx.sets)} of ${rx.sets} · $amount",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (rx.loadOptions.size > 1 && !slotComplete) {
-                    TextButton(onClick = { showLoadPicker = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("· ${shortLoadLabel(chosenLoad, p.unit)}", fontWeight = FontWeight.ExtraBold)
+                Column(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    val unitWord = if (isTimed) "seconds" else "reps"
+                    when {
+                        slotSkipped -> Text("Skipped", style = MaterialTheme.typography.headlineMedium)
+                        slotComplete -> Text(if (rx.sets == 1) "Set done" else "All ${rx.sets} sets done", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        else -> {
+                            Text(
+                                "Set ${loggedCount + 1} of ${rx.sets}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (isTimed) {
+                                Text(
+                                    if (getReady > 0) "Get ready  $getReady" else formatClock(timedLeft),
+                                    style = MaterialTheme.typography.displayMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                Text("Counting down on its own — tap Done to finish early", style = MaterialTheme.typography.bodyMedium)
+                            } else {
+                                Text("$targetAmount $unitWord", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
                     }
-                } else {
-                    Text(" · ${shortLoadLabel(chosenLoad, p.unit)}", style = MaterialTheme.typography.titleMedium)
+                    if (!slotSkipped) {
+                        if (rx.loadOptions.size > 1 && !slotComplete) {
+                            TextButton(onClick = { showLoadPicker = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("Weight: ${loadLabel(chosenLoad, p.unit)}  ▾", fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            Text("Weight: ${loadLabel(chosenLoad, p.unit)}", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            "Rest $rest seconds between sets",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -340,48 +498,11 @@ internal fun WorkoutScreen(
                 reducedMotion = reducedMotion,
             )
 
-            if (restRemaining > 0) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Rest ${formatClock(restRemaining)}", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        TextButton(onClick = { timer.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
-                    }
-                }
-            }
-
-            if (!slotComplete && !slotSkipped) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (rx.exercise.targetUnit == TargetUnit.SECONDS) "Seconds done" else "Reps done",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val stepDelta = if (rx.exercise.targetUnit == TargetUnit.SECONDS) 5 else 1
-                        FilledTonalButton(
-                            onClick = { targetAmount = (targetAmount - stepDelta).coerceAtLeast(1) },
-                            modifier = Modifier.sizeIn(minWidth = 52.dp, minHeight = 52.dp),
-                            contentPadding = PaddingValues(0.dp),
-                        ) { Text("−", fontSize = 20.sp) }
-                        Text("$targetAmount", style = MaterialTheme.typography.headlineMedium)
-                        FilledTonalButton(
-                            onClick = { targetAmount = (targetAmount + stepDelta).coerceAtMost(600) },
-                            modifier = Modifier.sizeIn(minWidth = 52.dp, minHeight = 52.dp),
-                            contentPadding = PaddingValues(0.dp),
-                        ) { Text("+", fontSize = 20.sp) }
-                    }
-                }
+            if (isTimed && working && getReady == 0 && timedLeft > 0) {
+                OutlinedButton(
+                    onClick = { running = !running },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(if (running) "Pause countdown" else "Resume countdown") }
             }
 
             // Swap & Guilt-free Skip Row
@@ -433,14 +554,7 @@ internal fun WorkoutScreen(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     ) { Text("Next movement", fontWeight = FontWeight.ExtraBold) }
                     else -> Button(
-                        onClick = {
-                            onSet(slot, loggedCount, chosenLoad, targetAmount, effort)
-                            if (loggedCount + 1 < rx.sets) {
-                                timer.start(rest)
-                            } else {
-                                nextSlot?.let { activeSlot = it }
-                            }
-                        },
+                        onClick = { completeSet() },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     ) {
@@ -458,6 +572,7 @@ internal fun WorkoutScreen(
                     ) { Text("End & save workout") }
                 }
             }
+        }
         }
     }
 }

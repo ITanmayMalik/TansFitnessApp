@@ -310,7 +310,7 @@ class AlderPlanEngine : PlanEngine {
         }
 
         val level = profile.level()
-        val base = if (level == 0) Prescription(
+        val rawBase = if (level == 0) Prescription(
             exercise,
             loads.first(),
             loads,
@@ -323,7 +323,13 @@ class AlderPlanEngine : PlanEngine {
             val (low, high) = when (level) { 1 -> 8 to 10; 2 -> 8 to 12; else -> 5 to 8 }
             Prescription(exercise, startLoad(loads, level), loads, sets, low, high)
         }
-        if (lighter) return base.copy(minimum = 4, maximum = 6)
+        if (lighter) return rawBase.copy(minimum = 4, maximum = 6)
+        val step = if (exercise.targetUnit == TargetUnit.SECONDS) 5 else 1
+        val tweak = profile.tweak.coerceIn(-2, 2)
+        val base = if (tweak == 0) rawBase else rawBase.copy(
+            minimum = (rawBase.minimum + tweak * step).coerceAtLeast(3),
+            maximum = (rawBase.maximum + tweak * step).coerceAtLeast(5),
+        )
 
         val (lastWorkout, sets, previousTarget) = exposures.firstOrNull() ?: return base
         val last = sets.last()

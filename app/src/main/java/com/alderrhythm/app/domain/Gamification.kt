@@ -264,7 +264,7 @@ object GamificationEngine {
             val kcal = caloriesBurnedOnDate(state, iso)
             val steps = state.dailyLogs[iso]?.steps ?: 0
             val workoutMinutes = state.history.filter { it.finishedAt?.toLocalDate(zone) == day }
-                .sumOf { it.plan.minutes }
+                .sumOf { it.activeMinutes() }
             val gpsMinutes = state.gpsSessions.filter { it.startedAt.toLocalDate(zone) == day }
                 .sumOf { it.durationSeconds / 60 }
             val shortLabel = day.dayOfWeek.name.take(1)

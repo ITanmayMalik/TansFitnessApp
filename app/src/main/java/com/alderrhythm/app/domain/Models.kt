@@ -66,6 +66,8 @@ data class Profile(
     val trainingDays: Set<Int> = emptySet(),
     /** 0 gentle, 1 steady, 2 challenging, 3 advanced. Null = derived from experience. */
     val difficulty: Int? = null,
+    /** Small progress steps between difficulty levels: "too easy" adds one, "too hard" removes one. */
+    val tweak: Int = 0,
     val minutesPerSession: Int = 25,
     val unit: WeightUnit = WeightUnit.LB,
     val health: HealthFlags = HealthFlags(),
@@ -168,6 +170,23 @@ data class Workout(
     /** How it felt: -1 too easy, 0 just right, 1 too hard. */
     val feedback: Int? = null,
 )
+
+/** The single number shown to the user: the middle of the range (seconds are rounded to 5). */
+fun Prescription.target(): Int {
+    val mid = (minimum + maximum) / 2
+    return if (exercise.targetUnit == TargetUnit.SECONDS) ((mid + 2) / 5 * 5).coerceAtLeast(5) else mid.coerceAtLeast(1)
+}
+
+/** Seconds actually spent: gaps between logged sets, each capped so a paused workout does not count the break. */
+fun Workout.activeSeconds(): Int {
+    val end = finishedAt ?: sets.maxOfOrNull { it.loggedAt } ?: startedAt
+    val marks = (listOf(startedAt) + sets.map { it.loggedAt } + end).sorted()
+    var total = 0L
+    for (i in 1 until marks.size) total += minOf((marks[i] - marks[i - 1]) / 1000L, 300L)
+    return total.toInt()
+}
+
+fun Workout.activeMinutes(): Int = (activeSeconds() + 59) / 60
 
 @Serializable
 enum class GpsActivityKind(val label: String, val met: Double) {

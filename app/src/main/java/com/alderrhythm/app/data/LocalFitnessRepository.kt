@@ -284,11 +284,13 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             putWorkout(workout.finish(endedEarly = incomplete).copy(feedback = feedback))
             val profile = current.profile
             if (profile != null && feedback != null && feedback != 0) {
-                // Too easy raises the level one step; too hard lowers it one step.
-                val next = (profile.level() - feedback).coerceIn(0, 3)
-                if (next != profile.level()) {
-                    records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile.copy(difficulty = next))))
-                }
+                // Too easy adds a small step (about two more reps); two steps move up a level. Too hard does the reverse.
+                var level = profile.level()
+                var tweak = profile.tweak - feedback
+                if (tweak >= 2 && level < 3) { level += 1; tweak = 0 }
+                else if (tweak <= -2 && level > 0) { level -= 1; tweak = 0 }
+                else tweak = tweak.coerceIn(-1, 1)
+                records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile.copy(difficulty = level, tweak = tweak))))
             }
         }
     }

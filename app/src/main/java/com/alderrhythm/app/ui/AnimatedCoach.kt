@@ -459,7 +459,10 @@ private fun DrawScope.head(pose: CoachPose, front: Boolean, pal: CoachPalette, z
     val r = BodyModel.HEAD_RADIUS * zs
     // Which way the face points: along the line from the neck to the head, mirrored by the pose direction.
     val facing = if (pose.handL.x >= pose.pelvis.x - 0.02f || pose.shoulderL.x >= pose.pelvis.x) 1f else 1f
-    limb(neck, head, zs * 0.017f, zs * 0.016f, zs * 0.015f, pal.skin)
+    val shoulderMid = Offset((pt(pose.shoulderL).x + pt(pose.shoulderR).x) / 2f, (pt(pose.shoulderL).y + pt(pose.shoulderR).y) / 2f)
+    // A visible neck from the shoulder line up into the head, wide enough to read at a glance.
+    fun drawNeck() = limb(shoulderMid, head, zs * 0.026f, zs * 0.021f, zs * 0.020f, pal.skin)
+    if (!front) drawNeck()
 
     val sway = sin(phase * 2.0 * PI).toFloat() * zs * 0.010f
     if (front) {
@@ -472,6 +475,9 @@ private fun DrawScope.head(pose: CoachPose, front: Boolean, pal: CoachPalette, z
             close()
         }
         drawPath(back, pal.hair)
+        drawNeck()
+        // Soft shadow under the chin so the neck reads as a separate shape.
+        drawCircle(pal.skinBack.copy(alpha = 0.45f), r * 0.78f, Offset(head.x, head.y + r * 0.62f))
         drawCircle(pal.skin, r, head)
         // Face oval left uncovered; hair covers the crown and sweeps down both sides.
         drawArc(pal.hair, 180f, 180f, true, Offset(head.x - r * 1.05f, head.y - r * 1.05f), Size(r * 2.1f, r * 2.0f))

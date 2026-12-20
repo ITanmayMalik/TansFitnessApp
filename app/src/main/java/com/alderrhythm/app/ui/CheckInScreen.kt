@@ -19,11 +19,14 @@ internal fun CheckInScreen(onPreview: (CheckIn) -> Unit, onRestDay: () -> Unit =
     val lighter = !deferred && (pain >= Severity.MODERATE || listOf(sleep, energy, flashes).any { it >= Severity.MODERATE })
 
     Text("How are you today?", style = MaterialTheme.typography.headlineLarge)
-    Text("Your answers help set the pace for this session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    SeverityChoices("Poor sleep", sleep) { sleep = it }
-    SeverityChoices("Low energy", energy) { energy = it }
-    SeverityChoices("Hot flashes", flashes) { flashes = it }
-    SeverityChoices("Joint pain", pain) { pain = it }
+    Text(
+        "Four quick questions. If you feel rough, today's workout gets lighter. If you feel good, nothing changes.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    SeverityChoices("How did you sleep?", sleep, listOf("Well", "A bit off", "Poorly", "Barely slept")) { sleep = it }
+    SeverityChoices("How is your energy?", energy, listOf("Good", "A bit low", "Low", "Very low")) { energy = it }
+    SeverityChoices("Any hot flashes today?", flashes, listOf("None", "A few", "Quite a few", "Constant")) { flashes = it }
+    SeverityChoices("Any joint pain?", pain, listOf("None", "Mild", "Moderate", "Strong")) { pain = it }
     if (deferred) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -67,7 +70,7 @@ internal fun CheckInScreen(onPreview: (CheckIn) -> Unit, onRestDay: () -> Unit =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SeverityChoices(title: String, selected: Severity, onSelect: (Severity) -> Unit) {
+private fun SeverityChoices(title: String, selected: Severity, labels: List<String>, onSelect: (Severity) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -76,8 +79,13 @@ private fun SeverityChoices(title: String, selected: Severity, onSelect: (Severi
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Severity.entries.forEach { severity ->
-                    FilterChip(selected = selected == severity, onClick = { onSelect(severity) }, label = { Text(label(severity)) })
+                Severity.entries.forEachIndexed { index, severity ->
+                    FilterChip(
+                        selected = selected == severity,
+                        onClick = { onSelect(severity) },
+                        label = { Text(labels[index]) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
                 }
             }
         }

@@ -570,7 +570,7 @@ private fun PreviewScreen(
                                 val sets = if (prescription.sets == 1) "1 set" else "${prescription.sets} sets"
                                 val unitTxt = if (prescription.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
                                 Text(
-                                    "$sets · ${prescription.minimum}–${prescription.maximum} $unitTxt · ${loadLabel(prescription.load, unit)}",
+                                    "$sets · ${prescription.target()} $unitTxt · ${loadLabel(prescription.load, unit)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
