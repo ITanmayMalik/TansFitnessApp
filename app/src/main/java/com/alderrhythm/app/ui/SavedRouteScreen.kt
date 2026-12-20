@@ -30,7 +30,7 @@ internal fun SavedRouteScreen(route: GpsSession, onBack: () -> Unit) {
             Text(route.title, style = MaterialTheme.typography.headlineSmall)
             Text("${"%.2f".format(route.distanceMeters / 1000.0)} km · ${formatClock(route.durationSeconds)}")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                FilterChip(
+                SelectionChip(
                     selected = routeOnly, onClick = { routeOnly = !routeOnly },
                     label = { Text("Route only") }, modifier = Modifier.heightIn(min = 48.dp),
                 )

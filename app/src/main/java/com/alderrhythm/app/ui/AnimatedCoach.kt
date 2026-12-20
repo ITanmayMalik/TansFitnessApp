@@ -171,6 +171,7 @@ internal fun AnimatedCoachCard(
     exerciseName: String,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
+    fillAvailableSpace: Boolean = false,
 ) {
     val routine = remember(exerciseId, exerciseName) {
         CoachCatalog.findExact(exerciseId, exerciseName)
@@ -193,7 +194,7 @@ internal fun AnimatedCoachCard(
         Surface(
             modifier = modifier
                 .fillMaxWidth()
-                .aspectRatio(1.0f)
+                .then(if (fillAvailableSpace) Modifier.fillMaxSize() else Modifier.aspectRatio(1.0f))
                 .onGloballyPositioned { coords ->
                     val bounds = coords.boundsInWindow()
                     visible.value = bounds.bottom > 0 && bounds.top < coords.findRootCoordinates().size.height

@@ -13,7 +13,7 @@ import kotlin.math.sqrt
  */
 internal object BodyModel {
     const val TORSO = 0.22f        // shoulder line to pelvis
-    const val NECK = 0.040f        // shoulder line to base of the skull
+    const val NECK = 0.026f        // shoulder line to base of the skull
     const val HEAD_CENTER = 0.075f // neck to centre of the head
     const val HEAD_RADIUS = 0.047f
     const val UPPER_ARM = 0.125f

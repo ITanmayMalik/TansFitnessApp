@@ -60,6 +60,7 @@ private enum class Step(val question: String, val hint: String, val symbol: Rhyt
     DUMBBELL_WEIGHTS("Which dumbbells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     KETTLEBELL_WEIGHTS("Which kettlebells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     BAND_STRENGTHS("Which band strengths do you own?", "Select all that apply.", RhythmSymbol.CHECK),
+    ABOUT("About you", "Optional details to personalize your workouts.", RhythmSymbol.HEART),
     STRENGTH("Do you know your one-rep max (1RM)?", "This helps pick starting weights for your plan.", RhythmSymbol.BOLT),
 }
 
@@ -81,6 +82,9 @@ internal fun OnboardingScreen(
     onCancel: (() -> Unit)? = null,
 ) {
     val strengthSetup = rememberStrengthSetup(initial)
+    var personName by rememberSaveable { mutableStateOf(initial.personal.name) }
+    var personAge by rememberSaveable { mutableStateOf(initial.personal.ageYears?.toString().orEmpty()) }
+    var personHeight by rememberSaveable { mutableStateOf(initial.personal.heightCm?.toString().orEmpty()) }
     var step by rememberSaveable { mutableStateOf(Step.EXPERIENCE) }
     var experience by rememberSaveable { mutableStateOf(initial.experience) }
     var stage by rememberSaveable { mutableStateOf(initial.stage) }
@@ -149,7 +153,8 @@ internal fun OnboardingScreen(
         trainingDays = trainDays.toSet(),
         difficulty = difficulty,
         trainingScore = if (initial.difficulty == difficulty && initial.experience == experience) initial.trainingScore else null,
-        personal = initial.personal.copy(bodyWeightGrams = strengthSetup.bodyWeightGrams()),
+        personal = initial.personal.copy(name = personName.trim(), ageYears = personAge.toIntOrNull(),
+            heightCm = personHeight.toIntOrNull(), bodyWeightGrams = strengthSetup.bodyWeightGrams()),
         strength = strengthSetup.strengthProfile(initial.strength),
         minutesPerSession = minutes.coerceIn(5, 120),
         unit = unit,
@@ -390,14 +395,28 @@ internal fun OnboardingScreen(
                             bands = if (band in bands) bands - band else bands + band
                         }
                     }
-                    Step.STRENGTH -> StrengthSetupFields(strengthSetup, includeBodyWeight = true)
+                    Step.ABOUT -> {
+                        OutlinedTextField(personName, { personName = it.take(80) }, label = { Text("Name (optional)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(personAge, { personAge = it.filter(Char::isDigit).take(3) }, label = { Text("Age (years, optional)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(personHeight, { personHeight = it.filter(Char::isDigit).take(3) }, label = { Text("Height (cm, optional)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(strengthSetup.bodyWeight, { strengthSetup.bodyWeight = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, label = { Text("Body weight (${strengthSetup.unit.suffix}, optional)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WeightUnit.entries.forEach { choice ->
+                                SelectionChip(selected = strengthSetup.unit == choice, onClick = { strengthSetup.selectUnit(choice) }, label = { Text(choice.suffix) })
+                            }
+                        }
+                    }
+                    Step.STRENGTH -> StrengthSetupFields(strengthSetup, includeBodyWeight = false)
                 }
             }
         }
 
         Button(
             enabled = !busy && (step != Step.JOINTS || joints.isNotEmpty()) && (step != Step.DAY_PICKER || dayCountOk) &&
-                (step != Step.STRENGTH || strengthSetup.valid(includeBodyWeight = true)),
+                (step != Step.STRENGTH || strengthSetup.valid(includeBodyWeight = false)) &&
+                (step != Step.ABOUT || ((personAge.isBlank() || (personAge.toIntOrNull() ?: 0) in 18..110) &&
+                    (personHeight.isBlank() || (personHeight.toIntOrNull() ?: 0) in 90..250) &&
+                    (strengthSetup.bodyWeight.isBlank() || strengthSetup.bodyWeightGrams() != null))),
             onClick = { if (last) onComplete(buildProfile(), initialRest, initialReducedMotion) else step = steps[index + 1] },
             modifier = Modifier
                 .fillMaxWidth()
@@ -488,7 +507,8 @@ private fun AnswerSurface(
     Surface(
         modifier = modifier.clip(shape).then(behavior),
         shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(
             if (selected) 2.dp else 1.dp,
             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -517,12 +537,14 @@ private fun WeightPicker(unit: WeightUnit, stock: List<WeightStock>, pairs: Bool
             val weight = "${format.format(unit.fromGrams(grams))} ${unit.suffix}"
             Tile(
                 title = if (owned != null && owned.quantity > 1) "$weight ×${owned.quantity}" else weight,
-                caption = null,
-                selected = owned != null,
+                caption = owned?.let { if (it.quantity == 2) "Pair owned" else "Single owned" },
+                selected = owned != null && owned.quantity == (if (pair) 2 else 1),
                 modifier = Modifier.width(104.dp),
                 multi = true,
             ) {
-                onChange(if (owned != null) stock - owned else stock + WeightStock(grams, if (pair) 2 else 1))
+                val count = if (pair) 2 else 1
+                onChange(if (owned?.quantity == count) stock - owned
+                    else stock.filterNot { it.grams == grams } + WeightStock(grams, count))
             }
         }
     }

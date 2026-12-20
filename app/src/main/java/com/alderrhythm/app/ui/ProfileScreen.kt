@@ -116,6 +116,26 @@ internal fun ProfileScreen(
 
     val nf = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 } }
 
+    var section by rememberSaveable { mutableStateOf<String?>(null) }
+    val sections = listOf("About you", "Schedule & daily goals", "Strength baseline",
+        "Owned equipment & weights", "Health & joint comfort", "App settings", "Local backups")
+    if (section == null) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Settings", style = MaterialTheme.typography.headlineLarge)
+            ProfileAvatar(photo, Modifier.size(74.dp))
+            Text(name.ifBlank { "Tan's Fitness App" }, style = MaterialTheme.typography.titleLarge)
+            sections.forEach { title ->
+                OutlinedButton(onClick = { section = title }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+                    Text(title, Modifier.weight(1f))
+                    Text("›")
+                }
+            }
+        }
+        return
+    }
+    androidx.activity.compose.BackHandler { section = null }
+    CompositionLocalProvider(LocalProfileSection provides section) {
     Column(
         Modifier
             .fillMaxSize()
@@ -124,48 +144,7 @@ internal fun ProfileScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Pump House Profile Hero
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shadowElevation = 2.dp,
-        ) {
-            Column(
-                Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ProfileAvatar(photo, Modifier.size(78.dp))
-                Text(name.ifBlank { "Tans Fitness App" }, style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Level ${pointsSummary.level} · ${pointsSummary.levelTitle}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${pointsSummary.totalPoints}", style = MaterialTheme.typography.titleLarge)
-                        Text("Vitality pts", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$unlockedBadges/$totalBadges", style = MaterialTheme.typography.titleLarge)
-                        Text("Badges", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${days}d · ${minutes}m", style = MaterialTheme.typography.titleLarge)
-                        Text("Schedule", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (!onboarding) {
-                    FilledTonalButton(
-                        onClick = onOpenOnboarding,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Re-run quick setup wizard") }
-                }
-            }
-        }
-
+        SectionBack("Settings") { section = null }
         ProfileCard("About you") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -198,7 +177,7 @@ internal fun ProfileScreen(
             if (showStrengthSetup) StrengthSetupFields(strengthSetup, includeBodyWeight = false)
         }
 
-        ProfileCard("Workout music") { WorkoutMusicPicker() }
+
 
         // Schedule & Goals Card
         ProfileCard("Schedule & daily goals") {
@@ -216,7 +195,7 @@ internal fun ProfileScreen(
                 listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { i, name ->
                     val d = i + 1
                     val on = d in trainDays
-                    FilterChip(
+                    SelectionChip(
                         selected = on,
                         onClick = {
                             trainDays = when {
@@ -240,7 +219,7 @@ internal fun ProfileScreen(
             Text("Difficulty", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Gentle", "Steady", "Challenging", "Advanced").forEachIndexed { level, name ->
-                    FilterChip(
+                    SelectionChip(
                         selected = difficulty == level,
                         onClick = {
                             if (difficulty != level || initial.trainingScore != difficultyPreset(level)) onDifficultyChanged(level)
@@ -255,7 +234,7 @@ internal fun ProfileScreen(
             Text("Minutes per session ($minutes min)", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(5, 10, 15, 20, 25, 30, 45, 60).forEach { m ->
-                    FilterChip(
+                    SelectionChip(
                         selected = minutes == m,
                         onClick = { minutes = m; customMinText = m.toString() },
                         label = { Text("${m}m") },
@@ -277,7 +256,7 @@ internal fun ProfileScreen(
             Text("Rest timer ($rest sec)", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(30, 45, 60, 90, 120).forEach { s ->
-                    FilterChip(
+                    SelectionChip(
                         selected = rest == s,
                         onClick = { rest = s },
                         label = { Text("${s}s") },
@@ -288,7 +267,7 @@ internal fun ProfileScreen(
             Text("Daily step goal ($stepGoalDraft)", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(4_000, 5_000, 7_500, 10_000).forEach { goal ->
-                    FilterChip(
+                    SelectionChip(
                         selected = stepGoalDraft == goal,
                         onClick = { stepGoalDraft = goal; onStepGoalChange(goal) },
                         label = { Text("%,d".format(goal)) },
@@ -302,7 +281,7 @@ internal fun ProfileScreen(
         ProfileCard("Owned equipment & weights") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WeightUnit.entries.forEach { u ->
-                    FilterChip(
+                    SelectionChip(
                         selected = unit == u,
                         onClick = {
                             bodyWeightText.replace(',', '.').toDoubleOrNull()?.let {
@@ -355,8 +334,8 @@ internal fun ProfileScreen(
                 )
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = !addAsKb, onClick = { addAsKb = false }, label = { Text("Dumbbell") }, modifier = Modifier.heightIn(min = 48.dp))
-                FilterChip(selected = addAsKb, onClick = { addAsKb = true }, label = { Text("Kettlebell") }, modifier = Modifier.heightIn(min = 48.dp))
+                SelectionChip(selected = !addAsKb, onClick = { addAsKb = false }, label = { Text("Dumbbell") }, modifier = Modifier.heightIn(min = 48.dp))
+                SelectionChip(selected = addAsKb, onClick = { addAsKb = true }, label = { Text("Kettlebell") }, modifier = Modifier.heightIn(min = 48.dp))
                 FilledTonalButton(
                     onClick = {
                         val w = newWeightText.toDoubleOrNull()
@@ -378,7 +357,7 @@ internal fun ProfileScreen(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BandStrength.entries.forEach { band ->
                     val on = band in bands
-                    FilterChip(
+                    SelectionChip(
                         selected = on,
                         onClick = { bands = if (on) bands - band else bands + band },
                         label = { Text(label(band)) },
@@ -395,7 +374,7 @@ internal fun ProfileScreen(
             Text("Experience", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Experience.entries.forEach { exp ->
-                    FilterChip(
+                    SelectionChip(
                         selected = experience == exp,
                         onClick = {
                             if (experience != exp) difficulty = exp.suggestedLevel()
@@ -409,7 +388,7 @@ internal fun ProfileScreen(
             Text("Stage", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MenopauseStage.entries.forEach { st ->
-                    FilterChip(
+                    SelectionChip(
                         selected = stage == st,
                         onClick = { stage = st },
                         label = { Text(label(st)) },
@@ -426,7 +405,7 @@ internal fun ProfileScreen(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Joint.entries.forEach { joint ->
                     val on = joint in joints
-                    FilterChip(
+                    SelectionChip(
                         selected = on,
                         onClick = { joints = if (on) joints - joint else joints + joint },
                         label = { Text(label(joint)) },
@@ -439,6 +418,7 @@ internal fun ProfileScreen(
             }
         }
 
+        if (section !in listOf("App settings", "Local backups")) {
         // Save Profile Button
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (active) {
@@ -508,18 +488,19 @@ internal fun ProfileScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
         ) { Text(if (busy) "Saving…" else "Save profile & plan", fontWeight = FontWeight.Bold) }
 
+        }
         ProfileCard("App settings") {
-            Toggle("Optional local followers circle", followersEnabled, onFollowersEnabledChange)
+
             Text(
                 "100% local on-device.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Toggle("Reduced motion for animated coach", initialReducedMotion, onReducedMotionChange)
+
             Text("Appearance", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("LIGHT" to "Light", "DARK" to "Dark", "SYSTEM" to "System default").forEach { (mode, label) ->
-                    FilterChip(
+                    SelectionChip(
                         selected = themeMode == mode,
                         onClick = { onThemeModeChange(mode) },
                         label = { Text(label) },
@@ -550,9 +531,13 @@ internal fun ProfileScreen(
         Spacer(Modifier.height(14.dp))
     }
 }
+}
+
+private val LocalProfileSection = compositionLocalOf<String?> { null }
 
 @Composable
 private fun ProfileCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalProfileSection.current != title) return
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),

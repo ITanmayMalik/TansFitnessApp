@@ -3,6 +3,8 @@ package com.alderrhythm.app.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.LocationManager
+import android.location.LocationListener
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
@@ -64,6 +66,11 @@ internal fun GpsTrackScreen(
     val kind = draft.kind
     val points = draft.points
     val recording = draft.active
+    var previewRequested by rememberSaveable { mutableStateOf(false) }
+    var locatingOnly by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<GpsPoint?>(null) }
+    var locationMessage by remember { mutableStateOf<String?>(null) }
+    val mapPoints = if (points.isEmpty()) listOfNotNull(preview) else points
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
     var showBasemap by rememberSaveable { mutableStateOf(true) }
@@ -92,7 +99,30 @@ internal fun GpsTrackScreen(
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { tracker.start() }
+    ) {
+        if (locatingOnly) {
+            previewRequested = hasPreciseLocation(context)
+            if (!previewRequested) locationMessage = "Allow precise location to find your position."
+            locatingOnly = false
+        } else tracker.start()
+    }
+
+    DisposableEffect(previewRequested, recording) {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val listener = LocationListener { fix ->
+            preview = GpsPoint(fix.latitude, fix.longitude, fix.time)
+            locationMessage = null
+        }
+        if (previewRequested && !recording && hasPreciseLocation(context)) {
+            try {
+                if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 5f, listener)
+                    locationMessage = "Finding your location…"
+                } else locationMessage = "Turn on device location."
+            } catch (_: SecurityException) { locationMessage = "Allow location access in Settings." }
+        }
+        onDispose { manager.removeUpdates(listener) }
+    }
 
     fun toggleRecording() {
         if (recording) {
@@ -122,14 +152,14 @@ internal fun GpsTrackScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SectionBack("Track") { fullScreen = false }
-                        if (points.isNotEmpty() || recording) FilterChip(
+                        if (points.isNotEmpty() || recording) SelectionChip(
                             selected = follow,
                             onClick = { follow = !follow },
                             label = { Text("Follow") },
                             modifier = Modifier.heightIn(min = 48.dp),
                         )
                     }
-                    TrackingMap(points, showMap, follow, Modifier.weight(1f).fillMaxWidth(), interactive = true)
+                    TrackingMap(mapPoints, showMap, follow, Modifier.weight(1f).fillMaxWidth(), interactive = true)
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(statusText, style = MaterialTheme.typography.bodyMedium)
                         Button(
@@ -150,7 +180,7 @@ internal fun GpsTrackScreen(
     ) {
         Box(Modifier.fillMaxWidth().height(310.dp)) {
             TrackingMap(
-                points, showMap && !fullScreen, follow, Modifier.fillMaxSize(), interactive = true,
+                mapPoints, showMap && !fullScreen, follow, Modifier.fillMaxSize(), interactive = true,
             )
             // Top-left style badge
             Surface(
@@ -173,14 +203,23 @@ internal fun GpsTrackScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = {
+                    if (hasPreciseLocation(context)) previewRequested = true
+                    else {
+                        locatingOnly = true
+                        permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    }
+                    follow = true
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Locate me") }
+
                 FilledTonalButton(onClick = { fullScreen = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Full-screen map")
                 }
-                if (hasMapToken) FilterChip(
+                if (hasMapToken) SelectionChip(
                     selected = !showMap, onClick = { showBasemap = !showBasemap },
                     label = { Text("Route only") }, modifier = Modifier.heightIn(min = 48.dp),
                 )
-                if (recording || points.isNotEmpty()) FilterChip(
+                if (recording || points.isNotEmpty()) SelectionChip(
                     selected = follow, onClick = { follow = !follow }, label = { Text("Follow") },
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
@@ -188,7 +227,7 @@ internal fun GpsTrackScreen(
             // Activity Selector Pills
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GpsActivityKind.entries.forEach { option ->
-                    FilterChip(
+                    SelectionChip(
                         selected = kind == option,
                         onClick = { tracker.select(option) },
                         enabled = !recording && draft.startedAtMs == 0L,
@@ -213,7 +252,7 @@ internal fun GpsTrackScreen(
                 shadowElevation = 2.dp,
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(statusText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(locationMessage ?: statusText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
                             Text("Elapsed time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -452,8 +491,8 @@ private fun MapboxFadedWebView(
             const map = new mapboxgl.Map({
               container: 'map',
               style: '$MAPBOX_FADED_STYLE_URI',
-              center: [-87.6233, 41.8827],
-              zoom: 13,
+              center: [0, 20],
+              zoom: 1,
               pitch: 0
             });
             function addRoute() {

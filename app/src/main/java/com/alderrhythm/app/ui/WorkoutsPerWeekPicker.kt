@@ -15,19 +15,25 @@ import com.alderrhythm.app.engine.WeekSchedule
 internal fun WorkoutsPerWeekPicker(selected: Int, onChange: (Int) -> Unit, enabled: Boolean = true) {
     var showCustom by rememberSaveable { mutableStateOf(false) }
     var custom by rememberSaveable { mutableStateOf("") }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        (1..7).forEach { count ->
-            FilterChip(
-                selected = selected == count, onClick = { onChange(count) }, enabled = enabled,
-                label = { Text(count.toString()) }, modifier = Modifier.heightIn(min = 48.dp),
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (1..8).chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { count ->
+                    SelectionChip(
+                        selected = if (count == 8) selected > 7 else selected == count,
+                        enabled = enabled,
+                        onClick = {
+                            if (count == 8) {
+                                custom = selected.takeIf { it > 7 }?.toString().orEmpty()
+                                showCustom = true
+                            } else onChange(count)
+                        },
+                        label = { Text(if (count == 8) if (selected > 7) selected.toString() else "+" else count.toString()) },
+                        modifier = Modifier.weight(1f).heightIn(min = 60.dp),
+                    )
+                }
+            }
         }
-        FilterChip(
-            selected = selected > 7, enabled = enabled,
-            onClick = { custom = selected.takeIf { it > 7 }?.toString().orEmpty(); showCustom = true },
-            label = { Text(if (selected > 7) "$selected (custom)" else "+ Custom") },
-            modifier = Modifier.heightIn(min = 48.dp),
-        )
     }
     if (showCustom) {
         val count = custom.toIntOrNull()?.takeIf { it in 8..WeekSchedule.MAX_SESSIONS }

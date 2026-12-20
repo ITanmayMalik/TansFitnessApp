@@ -181,7 +181,7 @@ internal fun LibraryScreen(
                     "5-Min Quick", "Strength", "Mobility & Calm", "Cardio")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     cats.forEach { cat ->
-                        FilterChip(
+                        SelectionChip(
                             selected = selectedCategory == cat,
                             onClick = { selectedCategory = cat },
                             label = { Text(cat) },
@@ -195,7 +195,7 @@ internal fun LibraryScreen(
                 val builtPlan = remember(quick, profile, history) {
                     engine.buildGuidedSession(quick, profile ?: Profile(), history)
                 }
-                val lead = builtPlan?.exercises?.firstOrNull()?.exercise
+                val lead = builtPlan?.exercises?.firstOrNull { com.alderrhythm.app.engine.sessionPhase(it.exercise) == SessionPhase.STRENGTH }?.exercise ?: builtPlan?.exercises?.firstOrNull()?.exercise
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -274,7 +274,7 @@ internal fun LibraryScreen(
                             Focus.MOBILITY.name to "Mobility",
                             Focus.CARDIO.name to "Cardio",
                         ).forEach { (key, title) ->
-                            FilterChip(
+                            SelectionChip(
                                 selected = selectedFocus == key,
                                 onClick = { selectedFocus = key },
                                 label = { Text(title) },
@@ -282,7 +282,7 @@ internal fun LibraryScreen(
                             )
                         }
                     }
-                    FilterChip(
+                    SelectionChip(
                         selected = includeExtended,
                         onClick = { includeExtended = !includeExtended },
                         label = { Text(if (includeExtended) "Showing extended exercise reference" else "Include extended exercise reference") },

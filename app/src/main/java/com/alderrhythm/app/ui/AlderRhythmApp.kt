@@ -259,7 +259,7 @@ private fun AlderNavigation(
                     when {
                         closesWorkout && hadSets -> "Plan updated. Active workout saved as a partial session."
                         isRevisit -> "Plan updated."
-                        else -> "Your Tans Fitness App plan is ready."
+                        else -> "Your Tan's Fitness App plan is ready."
                     }
                 }
             },

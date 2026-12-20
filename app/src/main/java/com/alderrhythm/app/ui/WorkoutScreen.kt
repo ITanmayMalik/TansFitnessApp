@@ -57,7 +57,7 @@ internal fun WorkoutScreen(
     var chosenLoad by remember(rx.exercise.id, rx.load, rx.loadOptions) { mutableStateOf(rx.load) }
     val targetAmount = rx.target()
     val isTimed = rx.exercise.targetUnit == TargetUnit.SECONDS
-    var running by remember(slot, loggedCount) { mutableStateOf(true) }
+    var running by rememberSaveable(w.id, slot, loggedCount) { mutableStateOf(false) }
     var getReady by remember(slot, loggedCount) { mutableIntStateOf(3) }
     var timedLeft by remember(slot, loggedCount) { mutableIntStateOf(targetAmount) }
     var feedbackChoice by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -440,13 +440,8 @@ internal fun WorkoutScreen(
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text(
-                    "${sessionPhase(rx.exercise).title} · ${targetMusclesLabel(rx.exercise)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
                     rx.exercise.name,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -454,8 +449,7 @@ internal fun WorkoutScreen(
         Column(
             Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // What to do, in plain numbers: sets, one target, weight, rest.
@@ -482,12 +476,12 @@ internal fun WorkoutScreen(
                             if (isTimed) {
                                 Text(
                                     if (getReady > 0) "Get ready  $getReady" else formatClock(timedLeft),
-                                    style = MaterialTheme.typography.displayMedium,
+                                    style = MaterialTheme.typography.headlineLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
-                                Text("Counting down on its own. Tap Done to finish early", style = MaterialTheme.typography.bodyMedium)
+
                             } else {
-                                Text("$targetAmount $unitWord", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
+                                Text("$targetAmount $unitWord", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
@@ -517,20 +511,25 @@ internal fun WorkoutScreen(
                 exerciseId = rx.exercise.id,
                 exerciseName = rx.exercise.name,
                 reducedMotion = reducedMotion,
+                modifier = Modifier.weight(1f),
+                fillAvailableSpace = true,
             )
 
-            if (isTimed && working && getReady == 0 && timedLeft > 0) {
+            if (isTimed && working && timedLeft > 0) {
                 OutlinedButton(
                     onClick = { running = !running },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(if (running) "Pause countdown" else "Resume countdown") }
+                ) { Text(if (running) "Pause" else if (getReady > 0) "Start" else "Resume") }
             }
 
             TextButton(
                 onClick = { showForm = !showForm },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(if (showForm) "Hide form cues" else "Form cues") }
-            if (showForm) Text(rx.exercise.directions, style = MaterialTheme.typography.bodyMedium)
+            if (showForm) AlertDialog(
+                onDismissRequest = { showForm = false }, title = { Text(rx.exercise.name) },
+                text = { Text(rx.exercise.directions) },
+                confirmButton = { TextButton(onClick = { showForm = false }) { Text("Close") } })
 
             // Swap & Guilt-free Skip Row
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -634,7 +633,7 @@ private fun LogSetDialog(
                 Text("1 is very easy. 10 means you could not do another rep.", style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..10).forEach { score ->
-                        FilterChip(
+                        SelectionChip(
                             selected = effort == score,
                             onClick = { effort = if (effort == score) null else score },
                             label = { Text(score.toString()) },

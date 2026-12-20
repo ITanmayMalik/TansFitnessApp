@@ -112,7 +112,7 @@ internal fun TodayScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ProfileAvatar(profile.personal.photoJpegBase64, Modifier.size(46.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Tans Fitness App", style = MaterialTheme.typography.headlineMedium)
+                Text("Tan's Fitness App", style = MaterialTheme.typography.headlineMedium)
                 Text(
                     "Today, $dateLabel · ${profile.daysPerWeek} workouts a week · ${profile.minutesPerSession}m",
                     style = MaterialTheme.typography.bodySmall,

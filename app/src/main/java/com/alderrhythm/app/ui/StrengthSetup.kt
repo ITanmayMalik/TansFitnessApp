@@ -153,7 +153,7 @@ internal fun StrengthSetupFields(draft: StrengthSetupDraft, includeBodyWeight: B
         style = MaterialTheme.typography.bodyMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StrengthMode.entries.forEach { mode ->
-            FilterChip(
+            SelectionChip(
                 selected = draft.mode == mode, onClick = { draft.mode = mode },
                 label = { Text(mode.label) }, modifier = Modifier.heightIn(min = 48.dp),
             )
@@ -162,7 +162,7 @@ internal fun StrengthSetupFields(draft: StrengthSetupDraft, includeBodyWeight: B
     if (includeBodyWeight || draft.mode != StrengthMode.SKIP) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WeightUnit.entries.forEach { unit ->
-                FilterChip(
+                SelectionChip(
                     selected = draft.unit == unit, onClick = { draft.selectUnit(unit) },
                     label = { Text(unit.suffix) }, modifier = Modifier.heightIn(min = 48.dp),
                 )
@@ -190,7 +190,14 @@ internal fun StrengthSetupFields(draft: StrengthSetupDraft, includeBodyWeight: B
         style = MaterialTheme.typography.bodyMedium,
     )
     val workingMode = draft.mode == StrengthMode.WORKING
+    var selectedLift by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        strengthSetupLifts.forEachIndexed { index, lift ->
+            SelectionChip(selected = selectedLift == index, onClick = { selectedLift = index }, label = { Text(lift.label) })
+        }
+    }
     strengthSetupLifts.forEachIndexed { index, lift ->
+        if (index != selectedLift) return@forEachIndexed
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(lift.label, style = MaterialTheme.typography.titleSmall)
             val weights = if (workingMode) draft.working else draft.known

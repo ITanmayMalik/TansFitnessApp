@@ -367,14 +367,14 @@ internal fun SegmentedPillBar(
                         .clip(RoundedCornerShape(999.dp))
                         .selectable(selected, role = Role.Tab) { onSelect(index) },
                     shape = RoundedCornerShape(999.dp),
-                    color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shadowElevation = if (selected) 2.dp else 0.dp,
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
                         Text(
                             title,
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

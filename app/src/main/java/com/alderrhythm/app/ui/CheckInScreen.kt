@@ -37,7 +37,7 @@ internal fun CheckInScreen(onPreview: (CheckIn) -> Unit, onRestDay: () -> Unit =
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("High joint pain. Take a rest day", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Tans Fitness App defers sessions when joint pain is high. If symptoms persist or worsen, check with your clinician.",
+                    "Tan's Fitness App defers sessions when joint pain is high. If symptoms persist or worsen, check with your clinician.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -80,7 +80,7 @@ private fun SeverityChoices(title: String, selected: Severity, labels: List<Stri
             Text(title, style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Severity.entries.forEachIndexed { index, severity ->
-                    FilterChip(
+                    SelectionChip(
                         selected = selected == severity,
                         onClick = { onSelect(severity) },
                         label = { Text(labels[index]) },
