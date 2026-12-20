@@ -60,6 +60,7 @@ internal fun ProfileScreen(
 ) {
     val context = LocalContext.current
 
+    val strengthSetup = rememberStrengthSetup(initial)
     var stage by rememberSaveable(initial.stage) { mutableStateOf(initial.stage) }
     var experience by rememberSaveable(initial.experience) { mutableStateOf(initial.experience) }
     var unit by rememberSaveable(initial.unit) { mutableStateOf(initial.unit) }
@@ -185,6 +186,16 @@ internal fun ProfileScreen(
                 label = { Text("Height (cm)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             OutlinedTextField(gender, { gender = it.take(40) }, Modifier.fillMaxWidth(),
                 label = { Text("Gender (optional)") }, singleLine = true)
+        }
+
+        var showStrengthSetup by rememberSaveable { mutableStateOf(false) }
+        ProfileCard("Strength baseline") {
+            Text("Add a known one-rep max or working sets to personalize starting weights.",
+                style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { showStrengthSetup = !showStrengthSetup }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (showStrengthSetup) "Hide strength setup" else "Edit strength baseline")
+            }
+            if (showStrengthSetup) StrengthSetupFields(strengthSetup, includeBodyWeight = false)
         }
 
         ProfileCard("Workout music") { WorkoutMusicPicker() }
@@ -444,6 +455,8 @@ internal fun ProfileScreen(
                 val heightValue = height.trim().toIntOrNull()
                 val weightValue = bodyWeightText.replace(',', '.').toDoubleOrNull()?.let(unit::toGrams)
                 val detailError = when {
+                    !strengthSetup.valid(includeBodyWeight = false) ->
+                        "Check the weight and rep entries in Strength baseline."
                     years.isNotBlank() && (ageValue == null || ageValue !in 18..110) ->
                         "Enter an age between 18 and 110, or leave it blank."
                     height.isNotBlank() && (heightValue == null || heightValue !in 90..250) ->
@@ -458,6 +471,7 @@ internal fun ProfileScreen(
                 }
                 error = null
                 val updated = initial.copy(
+                    strength = strengthSetup.strengthProfile(initial.strength),
                     personal = PersonalDetails(
                         name.trim(), ageValue, weightValue,
                         heightValue, gender.trim(), photo,

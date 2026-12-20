@@ -59,7 +59,7 @@ interface FitnessRepository {
         expectedSetsInSlot: Int,
         load: Load,
         amount: Int,
-        effort: Int,
+        effort: Int?,
     )
 
     /** [feedback]: -1 too easy, 0 just right, 1 too hard. It also nudges the difficulty of future plans. */

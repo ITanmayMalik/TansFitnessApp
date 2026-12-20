@@ -60,6 +60,7 @@ private enum class Step(val question: String, val hint: String, val symbol: Rhyt
     DUMBBELL_WEIGHTS("Which dumbbells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     KETTLEBELL_WEIGHTS("Which kettlebells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     BAND_STRENGTHS("Which band strengths do you own?", "Select all that apply.", RhythmSymbol.CHECK),
+    STRENGTH("Do you know your one-rep max (1RM)?", "This helps pick starting weights for your plan.", RhythmSymbol.BOLT),
 }
 
 private val stockSaver = listSaver<MutableState<List<WeightStock>>, Int>(
@@ -79,6 +80,7 @@ internal fun OnboardingScreen(
     onImport: () -> Unit,
     onCancel: (() -> Unit)? = null,
 ) {
+    val strengthSetup = rememberStrengthSetup(initial)
     var step by rememberSaveable { mutableStateOf(Step.EXPERIENCE) }
     var experience by rememberSaveable { mutableStateOf(initial.experience) }
     var stage by rememberSaveable { mutableStateOf(initial.stage) }
@@ -147,7 +149,8 @@ internal fun OnboardingScreen(
         trainingDays = trainDays.toSet(),
         difficulty = difficulty,
         trainingScore = if (initial.difficulty == difficulty && initial.experience == experience) initial.trainingScore else null,
-        personal = initial.personal,
+        personal = initial.personal.copy(bodyWeightGrams = strengthSetup.bodyWeightGrams()),
+        strength = strengthSetup.strengthProfile(initial.strength),
         minutesPerSession = minutes.coerceIn(5, 120),
         unit = unit,
         health = HealthFlags(
@@ -387,12 +390,14 @@ internal fun OnboardingScreen(
                             bands = if (band in bands) bands - band else bands + band
                         }
                     }
+                    Step.STRENGTH -> StrengthSetupFields(strengthSetup, includeBodyWeight = true)
                 }
             }
         }
 
         Button(
-            enabled = !busy && (step != Step.JOINTS || joints.isNotEmpty()) && (step != Step.DAY_PICKER || dayCountOk),
+            enabled = !busy && (step != Step.JOINTS || joints.isNotEmpty()) && (step != Step.DAY_PICKER || dayCountOk) &&
+                (step != Step.STRENGTH || strengthSetup.valid(includeBodyWeight = true)),
             onClick = { if (last) onComplete(buildProfile(), initialRest, initialReducedMotion) else step = steps[index + 1] },
             modifier = Modifier
                 .fillMaxWidth()

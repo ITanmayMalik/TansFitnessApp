@@ -17,7 +17,11 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.withTransaction
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.averageRecordedDifficulty
+import com.alderrhythm.app.engine.afterLoggedEffort
 import com.alderrhythm.app.engine.afterTrainingFeedback
+import com.alderrhythm.app.engine.exerciseDifficulty
+import com.alderrhythm.app.engine.hasSlowEccentric
 import com.alderrhythm.app.engine.hasTrainingSets
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.HomeTraining
@@ -260,10 +264,11 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         expectedSetsInSlot: Int,
         load: Load,
         amount: Int,
-        effort: Int,
+        effort: Int?,
     ) {
         database.withTransaction {
-            val workout = records.snapshot().toFitnessState().activeWorkout(workoutId)
+            val current = records.snapshot().toFitnessState()
+            val workout = current.activeWorkout(workoutId)
             val prescription = requireNotNull(workout.plan.exercises.getOrNull(slot)) { "Select a workout exercise." }
             val setsInSlot = workout.sets.count { it.slot == slot }
             check(prescription.exercise.id == expectedExerciseId && setsInSlot == expectedSetsInSlot) {
@@ -271,10 +276,18 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             }
             check(setsInSlot < prescription.sets) { "All sets for this exercise are logged." }
             require(load in prescription.loadOptions) { "Choose a load listed for this exercise." }
-            require(validAmount(amount, prescription.exercise.targetUnit) && effort in 1..10) {
+            require(validAmount(amount, prescription.exercise.targetUnit) && (effort == null || effort in 1..10)) {
                 "Enter a valid amount and an effort from 1 to 10."
             }
-            val log = SetLog(slot, prescription.exercise, load, amount, effort, maxOf(workout.startedAt, System.currentTimeMillis()))
+            val log = SetLog(
+                slot, prescription.exercise, load, amount, effort ?: 5,
+                maxOf(workout.startedAt, System.currentTimeMillis()),
+                effortReported = effort != null,
+                effectiveDifficulty = current.profile?.exerciseDifficulty(
+                    prescription.exercise.id, load, amount, prescription.exercise.targetUnit, effort,
+                    slowEccentric = prescription.hasSlowEccentric(),
+                ),
+            )
             putWorkout(workout.copy(sets = workout.sets + log, skippedSlots = workout.skippedSlots - slot))
         }
     }
@@ -289,8 +302,11 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             }
             putWorkout(workout.finish(endedEarly = incomplete).copy(feedback = feedback))
             val profile = current.profile
-            if (profile != null && feedback != null && workout.hasTrainingSets()) {
-                val updated = profile.afterTrainingFeedback(feedback)
+            if (profile != null) {
+                val calibrated = profile.afterLoggedEffort(workout)
+                val updated = if (feedback != null && workout.hasTrainingSets()) {
+                    calibrated.afterTrainingFeedback(feedback)
+                } else calibrated
                 if (updated != profile) records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(updated)))
             }
         }
@@ -504,6 +520,7 @@ internal fun FitnessState.validateGuidedPlan(requested: SessionPlan, engine: Ald
 private fun Workout.finish(endedEarly: Boolean) = copy(
     finishedAt = maxOf(startedAt, System.currentTimeMillis(), sets.maxOfOrNull { it.loggedAt } ?: startedAt),
     endedEarly = endedEarly,
+    recordedDifficulty = averageRecordedDifficulty(),
 )
 
 internal fun archiveGymWorkout(workout: Workout, now: Long): Workout {

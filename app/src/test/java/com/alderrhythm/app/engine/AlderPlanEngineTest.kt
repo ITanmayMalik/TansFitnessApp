@@ -328,8 +328,8 @@ class AlderPlanEngineTest {
     }
 
     @Test fun hiddenTargetsTrackExperienceAndFeedbackAcrossPlans() {
-        assertEquals(movements.map { it.exercise.id }.toSet(), movementDifficulty.keys)
-        assertTrue(movementDifficulty.values.all { it in 0.0..10.0 })
+        assertEquals(movements.map { it.exercise.id }.toSet(), ExerciseDifficultyCatalog.coached.keys)
+        assertTrue(ExerciseDifficultyCatalog.coached.values.all { it.base in 0.0..10.0 })
         assertEquals(2.5, Profile().trainingTarget(), 0.0)
         assertEquals(7.0, Profile(experience = Experience.REGULAR).trainingTarget(), 0.0)
         val equipment = Equipment(dumbbells = listOf(WeightStock(4_000, 2), WeightStock(12_000, 2)), bench = true)

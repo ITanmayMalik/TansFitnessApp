@@ -1,7 +1,12 @@
 package com.alderrhythm.app.data
 
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.ExerciseDifficultyCatalog
+import com.alderrhythm.app.engine.MAX_ESTIMATED_MAX_GRAMS
 import com.alderrhythm.app.engine.MAX_PRESCRIPTION_LOAD_OPTIONS
+import com.alderrhythm.app.engine.MAX_STRENGTH_ENTRY_GRAMS
+import com.alderrhythm.app.engine.MAX_STRENGTH_ENTRY_REPS
+import com.alderrhythm.app.engine.ScalingType
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -107,6 +112,14 @@ internal fun validateProfile(profile: Profile) {
         (profile.trainingScore == null || profile.trainingScore in 0.0..10.0)) {
         "Check the profile details and try again."
     }
+    val (reported, estimated) = profile.strength
+    require(reported.all { (id, entry) ->
+        ExerciseDifficultyCatalog.find(id)?.type == ScalingType.WEIGHTED &&
+            entry.totalGrams in 1..MAX_STRENGTH_ENTRY_GRAMS &&
+            (entry.reps == null || entry.reps in 1..MAX_STRENGTH_ENTRY_REPS)
+    } && estimated.all { (id, grams) ->
+        ExerciseDifficultyCatalog.find(id)?.type == ScalingType.WEIGHTED && grams in 1..MAX_ESTIMATED_MAX_GRAMS
+    }) { "The profile has an invalid strength estimate." }
     val equipment = profile.equipment
     require(listOf(equipment.dumbbells, equipment.kettlebells, equipment.plates).all { it.size <= 128 } &&
         equipment.machineLoads.values.all { it.size <= 128 }) { "Enter up to 128 weight entries per equipment type." }
@@ -146,6 +159,9 @@ internal fun validAmount(amount: Int, unit: TargetUnit): Boolean = when (unit) {
 private fun validateWorkout(workout: Workout) {
     require(workout.id.matches(Regex("[A-Za-z0-9_-]{1,128}")) && workout.startedAt > 0) { "The backup has an invalid workout identifier or date." }
     require(workout.finishedAt == null || workout.finishedAt >= workout.startedAt) { "The backup has an invalid workout end date." }
+    require(workout.recordedDifficulty == null || workout.recordedDifficulty in 0.0..10.0) {
+        "The backup has an invalid workout difficulty."
+    }
     val plan = workout.plan
     require(plan.dayIndex in 0..13 && plan.title.isNotBlank() && plan.title.length <= 256 &&
         plan.minutes in 3..120 && plan.exercises.size in 1..12) { "The backup has an invalid workout plan." }
@@ -165,6 +181,7 @@ private fun validateWorkout(workout: Workout) {
         require(prescription != null && logs.size <= prescription.sets && logs.all {
             it.exercise == prescription.exercise && it.load in prescription.loadOptions &&
                 validAmount(it.amount, it.exercise.targetUnit) && it.effort in 1..10 &&
+                (it.effectiveDifficulty == null || it.effectiveDifficulty in 0.0..10.0) &&
                 it.loggedAt >= workout.startedAt && (workout.finishedAt == null || it.loggedAt <= workout.finishedAt)
         }) { "The backup has an invalid set log." }
     }

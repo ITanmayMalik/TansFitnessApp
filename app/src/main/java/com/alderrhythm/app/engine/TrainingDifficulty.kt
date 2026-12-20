@@ -1,32 +1,10 @@
 package com.alderrhythm.app.engine
 
 import com.alderrhythm.app.domain.*
-import kotlin.math.min
 
-/** Proposed starting values. Loading and prescription volume also contribute to the hidden score. */
-internal val movementDifficulty = mapOf(
-    "warmup-march" to 0.5, "warmup-rolls" to 0.0, "leg-press" to 5.0,
-    "goblet-stand" to 2.5, "dumbbell-stand" to 2.5, "chair-stand" to 2.0,
-    "glute-bridge" to 1.0, "seated-knee" to 1.0, "seated-heel" to 0.5,
-    "machine-press" to 4.5, "dumbbell-bench" to 4.5, "dumbbell-floor" to 3.5,
-    "wall-press" to 1.5, "incline-push" to 3.0, "machine-row" to 4.5,
-    "band-pull" to 2.5, "band-row" to 3.0, "dumbbell-row" to 4.5,
-    "barbell-curl" to 5.0, "scapular-set" to 0.5, "tandem" to 1.5,
-    "seated-balance" to 0.5, "ankle-mobility" to 0.0, "hand-mobility" to 0.0,
-    "breath" to 0.0, "bike" to 2.5, "walk" to 2.0, "seated-march" to 1.0,
-    "cooldown-stretch" to 0.0, "reverse-lunge" to 3.0, "dumbbell-rdl" to 5.5,
-    "overhead-press" to 3.5, "band-press" to 3.0, "one-arm-standing-row" to 4.0,
-    "single-leg-reach" to 3.5, "bodyweight-squat" to 3.5,
-    "dumbbell-goblet-squat" to 4.5, "kettlebell-goblet-squat" to 5.0,
-    "split-squat" to 5.5, "single-leg-bridge" to 4.5, "hip-thrust" to 4.5,
-    "barbell-deadlift" to 8.0, "pushup" to 5.5, "standing-press" to 5.5,
-    "barbell-bench" to 7.5, "dumbbell-curl" to 3.5, "superman" to 3.5,
-    "plank" to 4.5, "bird-dog" to 2.5, "arm-circles" to 0.5,
-    "standing-calf-raise" to 2.5, "prone-w" to 2.5, "standing-ankle-rock" to 1.0,
-    "bulgarian-split-squat" to 7.0, "dumbbell-lateral-raise" to 3.5,
-    "dumbbell-triceps-extension" to 4.0, "dumbbell-reverse-fly" to 4.5,
-    "hammer-curl" to 3.5, "side-plank" to 5.0, "dead-bug" to 2.5,
-)
+internal const val SLOW_TEMPO = "Lower or release for 3 seconds. Keep breathing."
+
+internal fun Prescription.hasSlowEccentric(): Boolean = tempo == SLOW_TEMPO
 
 internal fun difficultyPreset(level: Int) = listOf(2.5, 4.5, 7.0, 8.5)[level.coerceIn(0, 3)]
 
@@ -43,42 +21,105 @@ internal fun Profile.afterTrainingFeedback(feedback: Int): Profile {
     return copy(trainingScore = (trainingTarget() + change).coerceIn(0.0, 10.0), tweak = 0)
 }
 
-internal fun exerciseDifficulty(exerciseId: String, load: Load): Double {
-    val base = movementDifficulty[exerciseId] ?: return 0.0
-    val kg = (load.grams ?: 0).toDouble() * load.pieces / 1000.0
-    val extra = when (load.kind) {
-        LoadKind.BODYWEIGHT -> 0.0
-        LoadKind.BAND -> (load.band?.ordinal ?: 0) * 0.35
-        LoadKind.DUMBBELL, LoadKind.KETTLEBELL -> ((kg - 4.0) / 12.0).coerceIn(0.0, 3.0)
-        LoadKind.BARBELL, LoadKind.MACHINE -> ((kg - 20.0) / 20.0).coerceIn(0.0, 3.0)
-    }
-    return (base + extra).coerceAtMost(10.0)
+internal enum class ExerciseForm(val modifier: Double) {
+    SUPPORTED(-0.5), ASSISTED(-1.0), STANDARD(0.0), UNILATERAL(0.5), DEFICIT_OR_EXPLOSIVE(1.0),
 }
 
+internal fun ExerciseRating.effectiveDifficulty(
+    relativeLoad: Double? = null,
+    perceivedEffort: Double? = null,
+    target: Int = 0,
+    unit: TargetUnit = TargetUnit.REPS,
+    slowEccentric: Boolean = false,
+    intensityTechnique: Boolean = false,
+    form: ExerciseForm = ExerciseForm.STANDARD,
+    externallyLoaded: Boolean = false,
+): Double {
+    val loadModifier = if (type == ScalingType.WEIGHTED || (type == ScalingType.BODYWEIGHT && externallyLoaded)) {
+        when {
+            relativeLoad != null -> when {
+                relativeLoad < 0.50 -> -1.5
+                relativeLoad <= 0.60 -> -0.5
+                relativeLoad <= 0.75 -> 0.0
+                relativeLoad < 0.83 -> 1.0
+                relativeLoad < 0.90 -> 1.5
+                else -> 2.0
+            }
+            perceivedEffort != null -> when {
+                perceivedEffort < 5 -> -1.5
+                perceivedEffort < 6 -> -0.5
+                perceivedEffort < 8 -> 0.0
+                perceivedEffort < 9 -> 1.0
+                perceivedEffort < 9.5 -> 1.5
+                else -> 2.0
+            }
+            else -> 0.0
+        }
+    } else 0.0
+    val highVolume = slowEccentric || when (unit) {
+        TargetUnit.REPS -> target >= 13
+        TargetUnit.SECONDS -> target >= 60
+    }
+    val volumeModifier = if (intensityTechnique) 1.0 else if (highVolume) 0.5 else 0.0
+    return (base + loadModifier + volumeModifier + form.modifier).coerceIn(minimum, maximum)
+}
+
+internal fun Profile.exerciseDifficulty(
+    exerciseId: String,
+    load: Load,
+    target: Int = 0,
+    unit: TargetUnit = TargetUnit.REPS,
+    effort: Int? = null,
+    slowEccentric: Boolean = false,
+): Double {
+    val rating = ExerciseDifficultyCatalog.find(exerciseId) ?: return 0.0
+    val form = when (exerciseId) {
+        "wall-press", "seated-balance", "scapular-set" -> ExerciseForm.ASSISTED
+        "incline-push", "seated-knee", "seated-heel", "seated-march", "overhead-press",
+        "tandem", "single-leg-reach", "dumbbell-row", "one-arm-standing-row" -> ExerciseForm.SUPPORTED
+        "split-squat", "bulgarian-split-squat", "single-leg-bridge", "dumbbell-floor", "side-plank" ->
+            ExerciseForm.UNILATERAL
+        else -> ExerciseForm.STANDARD
+    }
+    return rating.effectiveDifficulty(
+        relativeLoad = relativeLoad(exerciseId, load),
+        perceivedEffort = effort?.toDouble(),
+        target = target,
+        unit = unit,
+        slowEccentric = slowEccentric,
+        form = form,
+        externallyLoaded = load.kind != LoadKind.BODYWEIGHT,
+    )
+}
+
+// Without a max or measured effort, score the intended effort of a planned set.
+private fun Profile.intendedEffort(): Int = when {
+    trainingTarget() < 3.5 -> 4
+    trainingTarget() < 5.5 -> 5
+    trainingTarget() < 8.0 -> 6
+    else -> 7
+}
+
+internal fun Profile.planningDifficulty(exerciseId: String, load: Load): Double =
+    exerciseDifficulty(exerciseId, load, effort = intendedEffort())
+
+internal fun Profile.exerciseDifficulty(rx: Prescription): Double = exerciseDifficulty(
+    rx.exercise.id, rx.load, rx.target(), rx.exercise.targetUnit,
+    effort = intendedEffort(), slowEccentric = rx.hasSlowEccentric(),
+)
+
 /** Set-weighted average of work, independent of time spent warming up or cooling down. */
-internal fun SessionPlan.averageDifficulty(): Double {
+internal fun SessionPlan.averageDifficulty(profile: Profile = Profile()): Double {
     val work = exercises.filter { it.exercise.countsAsTraining() }
     if (work.isEmpty()) return 0.0
-    return work.sumOf {
-        val volume = (it.sets - 1).coerceIn(0, 3) * 0.25
-        min(10.0, exerciseDifficulty(it.exercise.id, it.load) + volume) * it.sets
-    } / work.sumOf(Prescription::sets).coerceAtLeast(1)
+    return work.sumOf { profile.exerciseDifficulty(it) * it.sets } / work.sumOf(Prescription::sets).coerceAtLeast(1)
 }
+
+internal fun Workout.averageRecordedDifficulty(): Double? =
+    sets.filter { it.exercise.countsAsTraining() }.mapNotNull(SetLog::effectiveDifficulty)
+        .average().takeIf(Double::isFinite)
 
 internal fun Workout.hasTrainingSets(): Boolean = sets.any { it.exercise.countsAsTraining() }
 
 private fun Exercise.countsAsTraining(): Boolean =
-    movementById(id)?.role == MovementRole.MAIN && movementDifficulty.getValue(id) >= 1.5
-
-internal fun Profile.needsConservativeVolume(): Boolean =
-    (personal.ageYears ?: if (age == AgeRange.AGE_70_PLUS) 70 else 0) >= 70 && experience != Experience.REGULAR
-
-internal fun Profile.startingLoadLimit(): Int? {
-    val weight = personal.bodyWeightGrams ?: return null
-    val ratio = when (experience) {
-        Experience.NEW -> 0.25
-        Experience.RETURNING -> 0.50
-        Experience.REGULAR -> 0.90
-    }
-    return (weight * ratio).toInt()
-}
+    movementById(id)?.role == MovementRole.MAIN && (ExerciseDifficultyCatalog.find(id)?.base ?: 0.0) >= 1.5

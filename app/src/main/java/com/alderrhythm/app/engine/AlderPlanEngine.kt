@@ -4,7 +4,6 @@ import com.alderrhythm.app.domain.*
 import java.util.BitSet
 
 internal const val MAX_PRESCRIPTION_LOAD_OPTIONS = 128
-private const val SLOW_TEMPO = "Lower or release for 3 seconds. Keep breathing."
 
 private data class Exposure(val workout: Workout, val sets: List<SetLog>, val target: Prescription)
 private data class Candidate(val movement: Movement, val loads: List<Load>, val exposures: List<Exposure>)
@@ -147,7 +146,7 @@ class AlderPlanEngine : PlanEngine {
         val lighter = workout.plan.lighter || workout.checkIn.needsLighterSession(profile)
         val role = movementById(current.exercise.id)?.role ?: MovementRole.MAIN
         val adjusted = profile.forLighterSession(lighter)
-        val currentDifficulty = exerciseDifficulty(current.exercise.id, current.load)
+        val currentDifficulty = profile.exerciseDifficulty(current)
         return candidates(adjusted, current.exercise.focus, trainingConstraints(profile, lighter), history, role)
             .filter { it.movement.exercise.id != current.exercise.id }
             .map { candidate ->
@@ -157,7 +156,7 @@ class AlderPlanEngine : PlanEngine {
                     MovementRole.MAIN -> prescribe(adjusted, candidate, lighter)
                 }.withPersonalSetup(profile)
             }
-            .sortedBy { kotlin.math.abs(exerciseDifficulty(it.exercise.id, it.load) - currentDifficulty) }
+            .sortedBy { kotlin.math.abs(adjusted.exerciseDifficulty(it) - currentDifficulty) }
             .take(5)
     }
 
@@ -227,7 +226,7 @@ class AlderPlanEngine : PlanEngine {
     }
 
     private fun distanceToTarget(profile: Profile, candidate: Candidate): Double {
-        val score = exerciseDifficulty(candidate.movement.exercise.id, preferredLoad(profile, candidate))
+        val score = profile.planningDifficulty(candidate.movement.exercise.id, preferredLoad(profile, candidate))
         val target = profile.trainingTarget()
         return kotlin.math.abs(score - target) + (score - target).coerceAtLeast(0.0) * 0.5
     }
@@ -236,7 +235,7 @@ class AlderPlanEngine : PlanEngine {
         val target = profile.trainingTarget()
         if (target < 3.5) return candidate.loads.first()
         return candidate.loads.lastOrNull {
-            exerciseDifficulty(candidate.movement.exercise.id, it) <= target + 0.25
+            profile.planningDifficulty(candidate.movement.exercise.id, it) <= target + 0.25
         } ?: candidate.loads.first()
     }
 
@@ -275,7 +274,7 @@ class AlderPlanEngine : PlanEngine {
             .filter { it.exercise.focus == focus }
             .filter { movement ->
                 val ceiling = if (constrained) minOf(profile.trainingTarget() + 1.5, 5.0) else profile.trainingTarget() + 1.5
-                movementDifficulty.getValue(movement.exercise.id) <= ceiling
+                requireNotNull(ExerciseDifficultyCatalog.find(movement.exercise.id)).minimum <= ceiling
             }
             .filter { !it.spinalBending || !profile.health.boneDensityConcern }
             .filter { !it.impact || (!profile.health.pelvicFloorSymptoms && (!profile.health.boneDensityConcern || profile.health.boneImpactCleared)) }
@@ -289,32 +288,30 @@ class AlderPlanEngine : PlanEngine {
             }
             .mapNotNull { movement ->
                 val ceiling = profile.trainingTarget() + 1.5
+                val id = movement.exercise.id
                 val owned = availableLoads(movement, profile.equipment, constrained)
+                    .filter { profile.relativeLoadAllowed(id, it, constrained) }
                 val first = owned.firstOrNull() ?: return@mapNotNull null
                 val exposures = if (focus in strength) recentExposures(movement, first, finished) else emptyList()
                 val lastLoad = exposures.firstOrNull()?.sets?.last()?.load
                 val loads = owned.filter {
-                    exerciseDifficulty(movement.exercise.id, it) <= ceiling ||
+                    profile.planningDifficulty(id, it) <= ceiling ||
                         (profile.trainingScore == null && lastLoad != null && loadRank(it) <= loadRank(lastLoad))
                 }.take(MAX_PRESCRIPTION_LOAD_OPTIONS)
                 if (loads.isEmpty()) return@mapNotNull null
+                val hasRelativeBaseline = profile.relativeLoad(id, first) != null
                 val canStart = if (lastLoad == null) {
-                    val withinFocusHistory = lastFocusLoad == null ||
+                    val withinFocusHistory = hasRelativeBaseline || lastFocusLoad == null ||
                         first.kind != lastFocusLoad.kind ||
                         loadRank(first) <= loadRank(lastFocusLoad)
-                    val fitsPersonalLimit = profile.startingLoadLimit()?.let {
-                        (first.grams ?: 0).toLong() * first.pieces <= it
-                    } ?: true
-                    withinFocusHistory && fitsPersonalLimit && conservativeStartingLoad(first, profile)
+                    withinFocusHistory && (hasRelativeBaseline || conservativeStartingLoad(first, profile))
                 } else {
                     loads.any { loadRank(it) <= loadRank(lastLoad) }
                 }
                 if (!canStart) return@mapNotNull null
-                val limit = profile.startingLoadLimit()
                 val filteredLoads = if (lastLoad == null) {
                     loads.filter { load ->
-                        (limit == null || (load.grams ?: 0).toLong() * load.pieces <= limit) &&
-                            (profile.trainingTarget() < 3.5 || conservativeStartingLoad(load, profile))
+                        hasRelativeBaseline || profile.trainingTarget() < 3.5 || conservativeStartingLoad(load, profile)
                     }
                 } else loads
                 Candidate(movement, filteredLoads, exposures)
@@ -367,7 +364,7 @@ class AlderPlanEngine : PlanEngine {
         val shortSession = profile.minutesPerSession < 20
         val setCount = when {
             lighter || target < 3.0 && profile.experience == Experience.NEW -> 1
-            target < 5.5 || shortSession || profile.needsConservativeVolume() -> 2
+            target < 5.5 || shortSession -> 2
             target < 8.0 -> 3
             else -> 4
         }

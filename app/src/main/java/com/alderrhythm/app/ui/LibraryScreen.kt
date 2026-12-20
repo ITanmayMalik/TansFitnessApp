@@ -106,7 +106,8 @@ internal fun LibraryScreen(
         val plan = remember(quick, profile, history) { engine.buildGuidedSession(quick, profile ?: Profile(), history) }
         if (plan != null) ModalBottomSheet(onDismissRequest = { routinePreview = null }) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(quick.title, style = MaterialTheme.typography.headlineSmall)

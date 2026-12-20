@@ -65,6 +65,16 @@ data class PersonalDetails(
     val photoJpegBase64: String? = null,
 )
 
+/** Total external load, in grams. A null rep count means a previously known one-rep max. */
+@Serializable
+data class StrengthEntry(val totalGrams: Int, val reps: Int? = null)
+
+@Serializable
+data class StrengthProfile(
+    val reported: Map<String, StrengthEntry> = emptyMap(),
+    val estimatedMaxGrams: Map<String, Int> = emptyMap(),
+)
+
 @Serializable
 data class Profile(
     val stage: MenopauseStage = MenopauseStage.UNSURE,
@@ -84,6 +94,7 @@ data class Profile(
     val equipment: Equipment = Equipment(),
     val trainingScore: Double? = null,
     val personal: PersonalDetails = PersonalDetails(),
+    val strength: StrengthProfile = StrengthProfile(),
 )
 
 @Serializable
@@ -168,6 +179,8 @@ data class SetLog(
     val amount: Int,
     val effort: Int,
     val loggedAt: Long,
+    val effortReported: Boolean = false,
+    val effectiveDifficulty: Double? = null,
 )
 
 @Serializable
@@ -182,6 +195,7 @@ data class Workout(
     val skippedSlots: Set<Int> = emptySet(),
     /** How it felt: -1 too easy, 0 just right, 1 too hard. */
     val feedback: Int? = null,
+    val recordedDifficulty: Double? = null,
 )
 
 /** The single number shown to the user: the middle of the range (seconds are rounded to 5). */
