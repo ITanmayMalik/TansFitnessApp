@@ -34,6 +34,8 @@ interface FitnessRepository {
 
     suspend fun setReducedMotion(enabled: Boolean)
 
+    suspend fun setThemeMode(mode: String)
+
     suspend fun setRestDay(isoDate: String?)
 
     suspend fun startWorkout(dayIndex: Int, checkIn: CheckIn): Workout

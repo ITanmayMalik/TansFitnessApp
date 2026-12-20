@@ -40,6 +40,7 @@ import kotlinx.serialization.json.Json
 private val Context.fitnessPreferences by preferencesDataStore("alder_preferences")
 private val restKey = intPreferencesKey("rest_seconds")
 private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
+private val themeModeKey = stringPreferencesKey("theme_mode")
 private val restDayKey = stringPreferencesKey("rest_day_date")
 private val followersEnabledKey = booleanPreferencesKey("followers_enabled")
 private val mapboxTokenKey = stringPreferencesKey("mapbox_public_token")
@@ -100,6 +101,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         rows.toFitnessState().copy(
             restSeconds = prefs[restKey]?.coerceIn(15, 120) ?: 60,
             reducedMotion = prefs[reducedMotionKey] ?: false,
+            themeMode = prefs[themeModeKey]?.takeIf { it in setOf("LIGHT", "DARK", "SYSTEM") } ?: "LIGHT",
             restDayDate = prefs[restDayKey]?.takeIf(String::isNotBlank),
             followersEnabled = prefs[followersEnabledKey] ?: false,
             mapboxToken = prefs[mapboxTokenKey].orEmpty(),
@@ -136,6 +138,11 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
 
     override suspend fun setReducedMotion(enabled: Boolean) {
         preferences.edit { it[reducedMotionKey] = enabled }
+    }
+
+    override suspend fun setThemeMode(mode: String) {
+        require(mode in setOf("LIGHT", "DARK", "SYSTEM")) { "Unknown theme." }
+        preferences.edit { it[themeModeKey] = mode }
     }
 
     override suspend fun setRestDay(isoDate: String?) {

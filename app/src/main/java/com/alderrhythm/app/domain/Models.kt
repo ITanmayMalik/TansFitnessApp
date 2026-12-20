@@ -230,4 +230,6 @@ data class FitnessState(
     val cheeredWorkoutIds: Set<String> = emptySet(),
     val mapboxToken: String = "",
     val stepGoal: Int = 7_500,
+    /** LIGHT (default), DARK or SYSTEM. */
+    val themeMode: String = "LIGHT",
 )

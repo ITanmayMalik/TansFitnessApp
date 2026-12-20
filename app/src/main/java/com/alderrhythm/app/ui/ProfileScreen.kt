@@ -43,6 +43,8 @@ internal fun ProfileScreen(
     onFollowersEnabledChange: (Boolean) -> Unit,
     onMapboxTokenChange: (String) -> Unit,
     onReducedMotionChange: (Boolean) -> Unit,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit,
     onOpenOnboarding: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
@@ -456,6 +458,17 @@ internal fun ProfileScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Toggle("Reduced motion for animated coach", initialReducedMotion, onReducedMotionChange)
+            Text("Appearance", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("LIGHT" to "Light", "DARK" to "Dark", "SYSTEM" to "System default").forEach { (mode, label) ->
+                    FilterChip(
+                        selected = themeMode == mode,
+                        onClick = { onThemeModeChange(mode) },
+                        label = { Text(label) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
         }
 
         // Backups Card

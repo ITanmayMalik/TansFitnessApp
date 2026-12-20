@@ -68,7 +68,7 @@ private data class CoachPalette(
 
 @Composable
 private fun rememberCoachPalette(): CoachPalette {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDark.current
     return remember(dark) {
         if (dark) {
             CoachPalette(

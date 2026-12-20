@@ -54,7 +54,7 @@ internal fun HistoryScreen(
     onToggleBuddyCheer: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDark.current
     val today = remember { LocalDate.now() }
     val points = remember(state, today) { GamificationEngine.pointsSummary(state, today) }
     val badges = remember(state, today) { GamificationEngine.badges(state, today) }

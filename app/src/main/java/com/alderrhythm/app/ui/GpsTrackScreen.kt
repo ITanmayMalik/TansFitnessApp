@@ -393,7 +393,7 @@ internal fun OfflineFadedRouteMap(
     modifier: Modifier = Modifier,
     mini: Boolean = false,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDark.current
     val bg = if (dark) Color(0xFF1A1A27) else Color(0xFFF3F4F8)
     val road = if (dark) Color(0xFF2B2A3E) else Color(0xFFFFFFFF)
     val park = if (dark) Color(0xFF203028) else Color(0xFFDDEBD8)

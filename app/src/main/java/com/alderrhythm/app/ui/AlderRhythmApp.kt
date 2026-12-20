@@ -52,7 +52,7 @@ private val checkInSaver = listSaver<CheckIn, Int>(
 @Composable
 fun AlderRhythmApp(repository: FitnessRepository, engine: PlanEngine, timer: RestTimer) {
     val snapshot by repository.state.collectAsStateWithLifecycle(initialValue = null)
-    AlderTheme {
+    AlderTheme(snapshot?.themeMode ?: "LIGHT") {
         val state = snapshot
         if (state == null) {
             Box(
@@ -191,6 +191,8 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                     if (token.isNotBlank()) "Mapbox key saved locally for Faded style." else "Mapbox key cleared — using offline map."
                 }
             },
+            themeMode = state.themeMode,
+            onThemeModeChange = { mode -> submit { repository.setThemeMode(mode); null } },
             onReducedMotionChange = { enabled ->
                 submit {
                     repository.setReducedMotion(enabled)

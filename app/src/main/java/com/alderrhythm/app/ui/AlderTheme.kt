@@ -143,10 +143,25 @@ private val AlderTypography = defaults.copy(
     labelSmall = defaults.labelSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 11.sp),
 )
 
+internal val LocalIsDark = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
-internal fun AlderTheme(content: @Composable () -> Unit) {
+internal fun AlderTheme(mode: String = "LIGHT", content: @Composable () -> Unit) {
+    val dark = when (mode) { "DARK" -> true; "SYSTEM" -> isSystemInDarkTheme(); else -> false }
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            val window = (view.context as? android.app.Activity)?.window
+            if (window != null) {
+                val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalIsDark provides dark) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) NightColors else DayColors,
+        colorScheme = if (dark) NightColors else DayColors,
         typography = AlderTypography,
         shapes = Shapes(
             extraSmall = RoundedCornerShape(10.dp),
@@ -157,4 +172,5 @@ internal fun AlderTheme(content: @Composable () -> Unit) {
         ),
         content = content,
     )
+    }
 }
