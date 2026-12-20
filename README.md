@@ -1,6 +1,6 @@
-# SteadyRise
+# Custom Fitness App
 
-SteadyRise (formerly Alder Rhythm) is an offline Android app for planning and logging home strength, walking/cardio, mobility, and restorative workouts through perimenopause and postmenopause. It adapts structured sessions (warm-up, strength, walking/cardio, balance, mobility, and cool-down) using your local profile, equipment inventory, daily check-ins, and past sets.
+Custom Fitness App is a privacy-first, local-only Android fitness app designed for women in perimenopause and postmenopause. It combines progressive home strength, walking/cardio, mobility, and restorative workouts with a live follow-along animated coach, gamified points and badges, step and calorie tracking, optional local accountability buddies, and GPS ride/walk tracking using Mapbox's **Faded** map style (`mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl`).
 
 ## Build
 
@@ -10,32 +10,31 @@ Open this folder in an Android Studio release that supports Android Gradle Plugi
 .\gradlew.bat test assembleDebug
 ```
 
-On macOS or Linux, use `./gradlew test assembleDebug`. The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Mapbox `Faded` Public Key Setup (Optional)
+
+All workout, health, step, calorie, badge, follower, and GPS route data stays 100% locally on your phone (no backend). `INTERNET` permission is used strictly to load client-side Mapbox map tiles when a public token (`pk.…`) is provided:
+
+1. **At build time**: Add `MAPBOX_PUBLIC_TOKEN=pk.your_token_here` in gitignored `local.properties`, **or**
+2. **At runtime (no rebuild needed)**: Open **Track → Mapbox key** or **Profile → Mapbox Public Token** and paste your `pk.…` token.
+
+Without a token (or offline), the Track tab renders a built-in `Faded`-styled vector route map locally so GPS tracking and simulation still work out of the box.
 
 ## On-device data
 
-Room stores the health profile, equipment, active workout, and workout history (preserving existing data under the original `com.alderrhythm.app` application ID and `alder.db` database). DataStore stores the rest duration, reduced-motion preference, and rest-day note. The app has no Internet permission. Use the backup options in Profile to export a JSON file with the system file picker. That file contains sensitive information in readable form, so choose where to keep it. Import merges workout history and keeps an existing profile.
+Room (`alder.db`, schema v1) stores the health profile, equipment, active workout, workout history, GPS routes, daily steps/calories logs, and optional local accountability circle under the original `com.alderrhythm.app` application ID so existing data is preserved. DataStore stores rest duration, reduced motion, rest day note, step goal, optional followers toggle, and the local Mapbox public token.
 
-## Research & exercise guidance
+## Research & medical guidance
 
-- [Women’s Health Concern / British Menopause Society — Exercise in menopause (Sept 2026)](https://www.womens-health-concern.org/wp-content/uploads/2026/09/29-NEW-WHC-FACTSHEET-Exercise-in-menopause-SEPT2026-B.pdf): recommends combining strength, walking/steps, and restorative movement, starting with manageable activity and progressing gradually.
-- [NHS Physical activity guidelines for adults aged 19 to 64](https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/): recommends muscle-strengthening activity on at least two days a week and aiming for 150 minutes of moderate activity (or 75 minutes vigorous) spread across the week. SteadyRise treats this as a gradual individual goal, never a mandatory starting prescription.
-- [Royal Osteoporosis Society guidance on exercising safely for bones](https://theros.org.uk/information-and-support/exercise/how-to-exercise-safely-for-bones/)
-- [St George’s University Hospitals NHS guidance on pelvic organ prolapse](https://www.stgeorges.nhs.uk/service/living-with-and-beyond-cancer-2/supporting-pelvic-health-abdominal-related-concerns-sparc/pelvic-organ-prolapse-saprc/)
-- [American Heart Association guidance on activity and high blood pressure](https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure)
+- [Women’s Health Concern / British Menopause Society — Exercise in menopause (Sept 2026)](https://www.womens-health-concern.org/wp-content/uploads/2026/09/29-NEW-WHC-FACTSHEET-Exercise-in-menopause-SEPT2026-B.pdf): recommends strength, walking/steps, and restorative movement, starting with manageable activity and progressing gradually.
+- [NHS Physical activity guidelines for adults aged 19 to 64](https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/): recommends muscle-strengthening activity on at least two days weekly and building gradually toward 150 minutes of moderate activity (or 75 minutes vigorous) per week. Custom Fitness App treats this as a gradual goal, never a mandatory starting prescription.
+- [Royal Osteoporosis Society — Exercising safely for bones](https://theros.org.uk/information-and-support/exercise/how-to-exercise-safely-for-bones/)
+- [St George’s University Hospitals NHS — Pelvic organ prolapse](https://www.stgeorges.nhs.uk/service/living-with-and-beyond-cancer-2/supporting-pelvic-health-abdominal-related-concerns-sparc/pelvic-organ-prolapse-saprc/)
+- [American Heart Association — Activity and high blood pressure](https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure)
 
-SteadyRise provides general fitness guidance only. For individual restrictions, medical conditions, osteoporosis or prior fractures, heart or blood-pressure concerns, or pelvic-floor symptoms, seek advice from a qualified clinician or pelvic-health physiotherapist.
+Custom Fitness App provides general fitness guidance only. Consult a clinician or pelvic-health physiotherapist for individual medical conditions, bone-density concerns, heart/BP concerns, or pelvic-floor symptoms.
 
-## Animated coach
+## Animated coach & home catalog
 
-Every workout movement (including all 29 home and historical definitions) includes an articulated 60 fps animated coach demonstration drawn on-device with Compose Canvas:
-- Shows clear studio props (chair, wall, counter, bench, mat, stationary bike), equipment (dumbbells, kettlebell, barbell, elastic resistance band), breathing cues, and synced live form cues.
-- Supports play/pause, manual step forward/back, pace toggle (`0.75×` / `1×`), accessible descriptions, written form checklists, and automatic reduced-motion mode (respecting both the in-app toggle and system animator duration scale).
-
-## Reference library & still illustrations
-
-The offline Library contains 586 home exercise entries selected from [Free Exercise DB at revision a304abf2](https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1), distributed under The Unlicense. Search by name or filter by category, muscle, equipment, or illustration availability (117 of 586 have verified CC0 still illustrations from [Open Exercise Illustrations at revision 2786aefa](https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732); unmatched entries are explicitly marked as pending). Still illustrations are AI-generated and have not been reviewed by a qualified coach.
-
-## Dashboard artwork
-
-[alder_training_hero.jpg](app/src/main/res/drawable-nodpi/alder_training_hero.jpg) was created with the built-in ImageGen tool for decorative editorial framing without specific exercise instruction.
+All **35** curated home and historical workout movements feature bespoke sculpted vector animated coach demonstrations with play/pause, stepping, pace (`0.75×`/`1×`), target-muscle highlights, breathing cues, accessible text, and reduced-motion support. Every entry in the extended **586**-exercise home catalog (sourced from [Free Exercise DB at revision a304abf2](https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1), Unlicense) also resolves to a live animated coach demonstration instead of static photos.

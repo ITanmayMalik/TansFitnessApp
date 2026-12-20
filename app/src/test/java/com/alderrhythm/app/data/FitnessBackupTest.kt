@@ -79,4 +79,22 @@ class FitnessBackupTest {
         val legacyJson = encoded.replace("\"skippedSlots\":[1],", "").replace(",\"skippedSlots\":[1]", "")
         assertTrue(decodeBackup(legacyJson).workouts.single().skippedSlots.isEmpty())
     }
+
+    @Test fun validatesExpandedDaysAndSessionMinutes() {
+        val validShort = profile.copy(daysPerWeek = 7, minutesPerSession = 5)
+        assertEquals(7, decodeBackup(encodeBackup(FitnessBackup(1, validShort, emptyList(), 60))).profile?.daysPerWeek)
+        val validLong = profile.copy(daysPerWeek = 1, minutesPerSession = 120)
+        assertEquals(120, decodeBackup(encodeBackup(FitnessBackup(1, validLong, emptyList(), 60))).profile?.minutesPerSession)
+
+        listOf(
+            profile.copy(daysPerWeek = 0),
+            profile.copy(daysPerWeek = 8),
+            profile.copy(minutesPerSession = 4),
+            profile.copy(minutesPerSession = 121),
+        ).forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                decodeBackup(fitnessJson.encodeToString(FitnessBackup(1, invalid, emptyList(), 60)))
+            }
+        }
+    }
 }

@@ -17,6 +17,15 @@ internal data class Movement(
     val beginnerFriendly: Boolean = false,
 )
 
+internal data class GuidedQuickWorkout(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val category: String,
+    val minutes: Int,
+    val exerciseIds: List<String>,
+)
+
 private fun movement(
     id: String, name: String, focus: Focus, directions: String, vararg joints: Joint,
     gear: Gear = Gear.NONE, pieces: Int = 1, machine: Machine? = null,
@@ -102,6 +111,26 @@ internal val movements = listOf(
         "Stand lightly supported near a wall or chair. Step one foot back to feel a gentle calf stretch while opening your chest. Switch sides halfway.",
         Joint.SHOULDER, Joint.ANKLE, Joint.FOOT,
         timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+
+    // 6 additional home movements appended after existing 29 (preserves legacy selection order and painful-joint invariants)
+    movement("reverse-lunge", "Supported reverse lunge", Focus.LOWER_BODY,
+        "Hold a sturdy counter lightly. Step one foot back, lower gently within comfort, then exhale and return tall. The target is per side.",
+        *lower, beginnerFriendly = true),
+    movement("dumbbell-rdl", "Dumbbell hip hinge", Focus.LOWER_BODY,
+        "Stand tall with weights at your thighs. Push your hips back with a long spine, then exhale and stand tall.",
+        *lower, *upper, gear = Gear.DUMBBELL, pieces = 2),
+    movement("overhead-press", "Seated dumbbell shoulder press", Focus.PUSH,
+        "Sit tall on a firm chair with one dumbbell at shoulder height. Exhale to press gently overhead, then lower with control. The target is per side.",
+        *upper, gear = Gear.DUMBBELL),
+    movement("band-press", "Standing band chest press", Focus.PUSH,
+        "Anchor an undamaged band behind your upper back. Stand staggered, exhale to press straight forward, and return slowly.",
+        *upper, gear = Gear.BAND, beginnerFriendly = true),
+    movement("one-arm-standing-row", "Chair-supported dumbbell row", Focus.PULL,
+        "Place one hand on a firm chair seat with a neutral back. Exhale and pull your elbow toward your ribs, then lower slowly. The target is per side.",
+        *upper, Joint.BACK, gear = Gear.DUMBBELL),
+    movement("single-leg-reach", "Supported single-leg balance", Focus.BALANCE,
+        "Stand beside a counter with fingertips resting lightly. Lift one foot slightly off the floor while keeping hips level. Switch sides halfway.",
+        *lower, timed = true, beginnerFriendly = true),
 )
 
 internal fun movementById(id: String): Movement? = movements.firstOrNull { it.exercise.id == id }
@@ -116,6 +145,84 @@ internal fun sessionPhase(exercise: Exercise): SessionPhase = when (exercise.id)
         Focus.MOBILITY -> SessionPhase.MOBILITY
     }
 }
+
+internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id) {
+    "warmup-march" -> "Hips, Knees & Circulation"
+    "warmup-rolls" -> "Shoulders & Upper Back"
+    "leg-press", "goblet-stand", "dumbbell-stand", "chair-stand", "reverse-lunge" -> "Glutes, Quads & Hips"
+    "glute-bridge", "dumbbell-rdl" -> "Glutes, Hamstrings & Hips"
+    "seated-knee" -> "Quads & Knee Control"
+    "seated-heel", "ankle-mobility" -> "Calves & Ankles"
+    "machine-press", "dumbbell-bench", "dumbbell-floor", "wall-press", "incline-push", "band-press" -> "Chest, Shoulders & Arms"
+    "overhead-press" -> "Shoulders & Triceps"
+    "machine-row", "band-pull", "band-row", "dumbbell-row", "one-arm-standing-row", "scapular-set" -> "Upper Back & Posture"
+    "barbell-curl" -> "Biceps & Forearms"
+    "tandem", "seated-balance", "single-leg-reach" -> "Core, Hips & Balance"
+    "hand-mobility" -> "Wrists & Hands"
+    "breath" -> "Pelvic Floor & Calm Breath"
+    "cooldown-stretch" -> "Calves, Chest & Recovery"
+    "bike", "walk", "seated-march" -> "Heart & Endurance"
+    else -> when (exercise.focus) {
+        Focus.LOWER_BODY -> "Glutes, Quads & Hips"
+        Focus.PUSH -> "Chest, Shoulders & Arms"
+        Focus.PULL -> "Upper Back & Posture"
+        Focus.BALANCE -> "Core & Stability"
+        Focus.MOBILITY -> "Joints & Mobility"
+        Focus.CARDIO -> "Heart & Endurance"
+    }
+}
+
+/** Curated 5-15 minute quick workouts tailored to user equipment & health rules. */
+internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
+    GuidedQuickWorkout(
+        id = "quick-5-spark",
+        title = "5-Min Morning Spark",
+        subtitle = "Wake up joints, posture & circulation",
+        category = "5-Min Quick",
+        minutes = 5,
+        exerciseIds = listOf("warmup-rolls", "chair-stand", "wall-press", "scapular-set", "breath"),
+    ),
+    GuidedQuickWorkout(
+        id = "quick-10-bone",
+        title = "10-Min Bone & Joint Strength",
+        subtitle = "Spine-neutral lower, push & pull",
+        category = "Strength",
+        minutes = 10,
+        exerciseIds = listOf("warmup-march", "dumbbell-stand", "wall-press", "band-row", "tandem", "cooldown-stretch"),
+    ),
+    GuidedQuickWorkout(
+        id = "quick-12-upper",
+        title = "12-Min Upper Body & Posture",
+        subtitle = "Shoulder, chest & upper-back focus",
+        category = "Strength",
+        minutes = 12,
+        exerciseIds = listOf("warmup-rolls", "incline-push", "overhead-press", "band-pull", "scapular-set", "breath"),
+    ),
+    GuidedQuickWorkout(
+        id = "quick-15-lower",
+        title = "15-Min Lower Body & Glutes",
+        subtitle = "Steady leg strength & ankle support",
+        category = "Strength",
+        minutes = 15,
+        exerciseIds = listOf("warmup-march", "chair-stand", "glute-bridge", "reverse-lunge", "seated-heel", "cooldown-stretch"),
+    ),
+    GuidedQuickWorkout(
+        id = "quick-8-pelvic",
+        title = "8-Min Pelvic-Safe Core & Calm",
+        subtitle = "Gentle low-strain breath & stability",
+        category = "Mobility & Calm",
+        minutes = 8,
+        exerciseIds = listOf("warmup-rolls", "glute-bridge", "seated-balance", "ankle-mobility", "breath"),
+    ),
+    GuidedQuickWorkout(
+        id = "quick-15-walk",
+        title = "15-Min Indoor Walk & Mobility",
+        subtitle = "Conversational cardio & joint ease",
+        category = "Cardio",
+        minutes = 15,
+        exerciseIds = listOf("warmup-march", "walk", "seated-march", "tandem", "cooldown-stretch", "breath"),
+    ),
+)
 
 /** Gradual weekly moderate-activity target aligned toward NHS 150 min/week guidance, not a mandatory starting rule. */
 internal fun gradualWeeklyMinutesGoal(experience: Experience): Int = when (experience) {

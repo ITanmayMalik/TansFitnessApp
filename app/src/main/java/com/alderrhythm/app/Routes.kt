@@ -2,6 +2,7 @@ package com.alderrhythm.app
 
 object Routes {
     const val PLAN = "plan"
+    const val TRACK = "track"
     const val ONBOARDING = "onboarding"
     const val CHECK_IN = "check-in/{day}"
     const val PREVIEW = "preview/{day}"

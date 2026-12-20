@@ -8,54 +8,139 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+// Pump House Figma tokens (GZWUohgTq2zv8TCddbeBWw) + WCAG AA contrast adjustments for small text.
+internal val PumpCoral = Color(0xFFFF6079)
+internal val PumpCoralLight = Color(0xFFFF889C)
+internal val PumpCoralDeep = Color(0xFFC81D4E) // ~5.9:1 contrast on white for buttons and small links
+internal val PumpBlush = Color(0xFFFFF0F3)
+internal val PumpBlushStrong = Color(0xFFFFDFE4)
+internal val PumpInk = Color(0xFF040415)
+internal val PumpInkSurface = Color(0xFF161626)
+internal val PumpGold = Color(0xFFFFB432)
+internal val PumpMuted = Color(0xFF56556B) // ~6.8:1 contrast on white
+
+internal fun pumpHeroGradient(): Brush = Brush.linearGradient(
+    colors = listOf(PumpCoral, Color(0xFFFF7A91), Color(0xFFFF96A8)),
+)
+
+internal fun pumpBadgeGradient(): Brush = Brush.linearGradient(
+    colors = listOf(PumpCoral, Color(0xFFFF9AA9)),
+)
+
+internal fun pumpRewardGradient(dark: Boolean): Brush = if (dark) {
+    Brush.linearGradient(listOf(Color(0xFF3A1626), Color(0xFF281322)))
+} else {
+    Brush.linearGradient(listOf(Color(0xFFFFEDF1), Color(0xFFFFF6F8)))
+}
+
 private val DayColors = lightColorScheme(
-    primary = Color(0xFF862650), onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFD9E7), onPrimaryContainer = Color(0xFF420D2A),
-    secondary = Color(0xFF655083), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEDE0FF), onSecondaryContainer = Color(0xFF271442),
-    tertiary = Color(0xFF982F46), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDADD), onTertiaryContainer = Color(0xFF3C0817),
-    background = Color(0xFFFFF7F9), onBackground = Color(0xFF271725),
-    surface = Color(0xFFFFF7F9), onSurface = Color(0xFF271725),
-    surfaceVariant = Color(0xFFF5E2EB), onSurfaceVariant = Color(0xFF5D4556),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFEFF5),
-    surfaceContainer = Color(0xFFFDE9F2), surfaceContainerHigh = Color(0xFFF5E1EC),
-    surfaceContainerHighest = Color(0xFFEDD9E5),
-    outline = Color(0xFF816878), outlineVariant = Color(0xFFDECAD8),
-    error = Color(0xFFA22943), onError = Color.White,
+    primary = PumpCoralDeep,
+    onPrimary = Color.White,
+    primaryContainer = PumpBlushStrong,
+    onPrimaryContainer = Color(0xFF3B0517),
+    secondary = PumpInk,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE9EDF7),
+    onSecondaryContainer = PumpInk,
+    tertiary = Color(0xFF9C4D00),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFF1D6),
+    onTertiaryContainer = Color(0xFF3D1D00),
+    background = Color(0xFFFCFCFE),
+    onBackground = PumpInk,
+    surface = Color(0xFFFCFCFE),
+    onSurface = PumpInk,
+    surfaceVariant = Color(0xFFF3F5FA),
+    onSurfaceVariant = PumpMuted,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = PumpBlush,
+    surfaceContainer = Color(0xFFF6F7FB),
+    surfaceContainerHigh = Color(0xFFECEFF6),
+    surfaceContainerHighest = Color(0xFFE3E7F0),
+    outline = Color(0xFF7B7A8E),
+    outlineVariant = Color(0xFFE6E8F0),
+    error = Color(0xFFB31B3A),
+    onError = Color.White,
 )
 
 private val NightColors = darkColorScheme(
-    primary = Color(0xFFFFAFCD), onPrimary = Color(0xFF510B2D),
-    primaryContainer = Color(0xFF742243), onPrimaryContainer = Color(0xFFFFD9E7),
-    secondary = Color(0xFFD8BFFA), onSecondary = Color(0xFF3A2855),
-    secondaryContainer = Color(0xFF4D3969), onSecondaryContainer = Color(0xFFEDE0FF),
-    tertiary = Color(0xFFFFB2BF), onTertiary = Color(0xFF5B172A),
-    tertiaryContainer = Color(0xFF77243B), onTertiaryContainer = Color(0xFFFFDADD),
-    background = Color(0xFF1A111C), onBackground = Color(0xFFF9E8F1),
-    surface = Color(0xFF1A111C), onSurface = Color(0xFFF9E8F1),
-    surfaceVariant = Color(0xFF493746), onSurfaceVariant = Color(0xFFE3CEDB),
-    surfaceContainerLowest = Color(0xFF150D18), surfaceContainerLow = Color(0xFF231928),
-    surfaceContainer = Color(0xFF2B1F31), surfaceContainerHigh = Color(0xFF35273B),
-    surfaceContainerHighest = Color(0xFF403045),
-    outline = Color(0xFFA88EA0), outlineVariant = Color(0xFF583F51),
-    error = Color(0xFFFFB0B9), onError = Color(0xFF5F1528),
+    primary = Color(0xFFFF7E96),
+    onPrimary = Color(0xFF470016),
+    primaryContainer = Color(0xFF6B1531),
+    onPrimaryContainer = Color(0xFFFFDFE4),
+    secondary = Color(0xFFE9EDF7),
+    onSecondary = PumpInk,
+    secondaryContainer = Color(0xFF25243A),
+    onSecondaryContainer = Color(0xFFF0F2FA),
+    tertiary = PumpGold,
+    onTertiary = Color(0xFF3A2400),
+    tertiaryContainer = Color(0xFF4E3408),
+    onTertiaryContainer = Color(0xFFFFE7BA),
+    background = Color(0xFF0E0D16),
+    onBackground = Color(0xFFF7F4F8),
+    surface = Color(0xFF0E0D16),
+    onSurface = Color(0xFFF7F4F8),
+    surfaceVariant = Color(0xFF242336),
+    onSurfaceVariant = Color(0xFFD0CEE0),
+    surfaceContainerLowest = Color(0xFF13121E),
+    surfaceContainerLow = PumpInkSurface,
+    surfaceContainer = Color(0xFF1E1D2F),
+    surfaceContainerHigh = Color(0xFF27263B),
+    surfaceContainerHighest = Color(0xFF32314A),
+    outline = Color(0xFF8C8AA2),
+    outlineVariant = Color(0xFF32314A),
+    error = Color(0xFFFFB0BE),
+    onError = Color(0xFF560017),
 )
 
 private val defaults = Typography()
 private val AlderTypography = defaults.copy(
-    displaySmall = defaults.displaySmall.copy(fontFamily = FontFamily.Serif, fontSize = 40.sp, lineHeight = 43.sp),
-    headlineLarge = defaults.headlineLarge.copy(fontFamily = FontFamily.Serif, fontSize = 33.sp, lineHeight = 38.sp),
-    headlineMedium = defaults.headlineMedium.copy(fontFamily = FontFamily.Serif, fontSize = 28.sp, lineHeight = 34.sp),
-    titleLarge = defaults.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-    titleMedium = defaults.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    labelLarge = defaults.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+    displaySmall = defaults.displaySmall.copy(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.8).sp,
+    ),
+    headlineLarge = defaults.headlineLarge.copy(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.5).sp,
+    ),
+    headlineMedium = defaults.headlineMedium.copy(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 23.sp,
+        lineHeight = 29.sp,
+        letterSpacing = (-0.3).sp,
+    ),
+    titleLarge = defaults.titleLarge.copy(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+    ),
+    titleMedium = defaults.titleMedium.copy(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+    ),
+    bodyLarge = defaults.bodyLarge.copy(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 22.sp),
+    bodyMedium = defaults.bodyMedium.copy(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = defaults.bodySmall.copy(fontFamily = FontFamily.SansSerif, fontSize = 12.sp, lineHeight = 17.sp),
+    labelLarge = defaults.labelLarge.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+    labelMedium = defaults.labelMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+    labelSmall = defaults.labelSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 11.sp),
 )
 
 @Composable
@@ -64,9 +149,11 @@ internal fun AlderTheme(content: @Composable () -> Unit) {
         colorScheme = if (isSystemInDarkTheme()) NightColors else DayColors,
         typography = AlderTypography,
         shapes = Shapes(
-            extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
-            medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp),
-            extraLarge = RoundedCornerShape(32.dp),
+            extraSmall = RoundedCornerShape(10.dp),
+            small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(30.dp),
         ),
         content = content,
     )

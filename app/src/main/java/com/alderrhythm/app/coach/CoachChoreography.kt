@@ -17,6 +17,8 @@ internal enum class CoachProp { NONE, CHAIR, WALL, BENCH, MAT, COUNTER, STATIONA
 
 internal enum class CoachEquipment { NONE, DUMBBELL_PAIR, DUMBBELL_SINGLE, KETTLEBELL, BARBELL, RESISTANCE_BAND }
 
+internal enum class TargetZone { GLUTES_LEGS, CHEST_ARMS, UPPER_BACK, SHOULDERS, CORE_PELVIS, CALVES_ANKLES, FULL_BODY }
+
 internal enum class BreathPhase(val label: String) {
     INHALE("Inhale"),
     EXHALE("Exhale"),
@@ -1415,6 +1417,279 @@ internal object CoachCatalog {
             formChecklist = listOf("Keep your torso tall and steady.", "Lead with your elbows.", "Historical movement archived from prior sessions."),
             accessibilityDescription = "Animated coach demonstrating a seated machine row movement.",
         ),
+
+        // --- 6 additional curated home movements ---
+        CoachRoutine(
+            exerciseId = "reverse-lunge",
+            title = "Supported reverse lunge",
+            view = CoachView.SIDE,
+            prop = CoachProp.COUNTER,
+            equipment = CoachEquipment.NONE,
+            cycleSeconds = 4.6f,
+            keyframes = listOf(
+                CoachKeyframe(
+                    0.0f, "Tall start", "Rest fingertips lightly on a sturdy counter.", BreathPhase.INHALE,
+                    standingSidePose(pelvisX = 0.46f, pelvisY = 0.49f, elbowL = p(0.56f, 0.49f), handL = p(0.69f, 0.54f), elbowR = p(0.54f, 0.50f), handR = p(0.67f, 0.54f)),
+                ),
+                CoachKeyframe(
+                    0.48f, "Step back & lower", "Inhale, step one foot back and lower within comfort.", BreathPhase.INHALE,
+                    CoachPose(
+                        head = p(0.46f, 0.28f), neck = p(0.45f, 0.35f),
+                        shoulderL = p(0.45f, 0.40f), shoulderR = p(0.44f, 0.41f),
+                        elbowL = p(0.56f, 0.50f), elbowR = p(0.54f, 0.51f),
+                        handL = p(0.69f, 0.54f), handR = p(0.67f, 0.54f),
+                        pelvis = p(0.44f, 0.60f),
+                        kneeL = p(0.56f, 0.62f), kneeR = p(0.32f, 0.77f),
+                        ankleL = p(0.56f, 0.83f), ankleR = p(0.22f, 0.82f),
+                        footL = p(0.62f, 0.85f), footR = p(0.26f, 0.85f),
+                    ),
+                ),
+                CoachKeyframe(
+                    1.0f, "Press tall", "Exhale and drive through your front heel to stand.", BreathPhase.EXHALE,
+                    standingSidePose(pelvisX = 0.46f, pelvisY = 0.49f, elbowL = p(0.56f, 0.49f), handL = p(0.69f, 0.54f), elbowR = p(0.54f, 0.50f), handR = p(0.67f, 0.54f)),
+                ),
+            ),
+            formChecklist = listOf(
+                "Keep your front knee stacked comfortably over the foot.",
+                "Use light counter support for steady balance.",
+                "Step back only as far as feels comfortable.",
+            ),
+            accessibilityDescription = "Animated coach stepping one foot back into a gentle counter-supported reverse lunge and exhaling back up.",
+        ),
+
+        CoachRoutine(
+            exerciseId = "dumbbell-rdl",
+            title = "Dumbbell hip hinge",
+            view = CoachView.SIDE,
+            prop = CoachProp.NONE,
+            equipment = CoachEquipment.DUMBBELL_PAIR,
+            cycleSeconds = 4.6f,
+            keyframes = listOf(
+                CoachKeyframe(
+                    0.0f, "Tall posture", "Hold dumbbells beside thighs with a long spine.", BreathPhase.INHALE,
+                    standingSidePose(pelvisX = 0.48f, pelvisY = 0.50f, elbowL = p(0.49f, 0.44f), handL = p(0.52f, 0.56f), elbowR = p(0.47f, 0.45f), handR = p(0.50f, 0.57f)),
+                ),
+                CoachKeyframe(
+                    0.5f, "Hinge hips back", "Push hips behind you while keeping weights close to legs.", BreathPhase.INHALE,
+                    CoachPose(
+                        head = p(0.64f, 0.34f), neck = p(0.59f, 0.38f),
+                        shoulderL = p(0.55f, 0.42f), shoulderR = p(0.54f, 0.43f),
+                        elbowL = p(0.55f, 0.54f), elbowR = p(0.54f, 0.55f),
+                        handL = p(0.55f, 0.66f), handR = p(0.54f, 0.67f),
+                        pelvis = p(0.36f, 0.51f),
+                        kneeL = p(0.46f, 0.68f), kneeR = p(0.44f, 0.68f),
+                        ankleL = p(0.46f, 0.83f), ankleR = p(0.44f, 0.83f),
+                        footL = p(0.53f, 0.85f), footR = p(0.51f, 0.85f),
+                    ),
+                ),
+                CoachKeyframe(
+                    1.0f, "Return upright", "Exhale, squeeze glutes gently, and stand tall.", BreathPhase.EXHALE,
+                    standingSidePose(pelvisX = 0.48f, pelvisY = 0.50f, elbowL = p(0.49f, 0.44f), handL = p(0.52f, 0.56f), elbowR = p(0.47f, 0.45f), handR = p(0.50f, 0.57f)),
+                ),
+            ),
+            formChecklist = listOf(
+                "Keep your back flat and neck aligned with your spine.",
+                "Let the knees stay softly bent as hips move back.",
+                "Avoid rounding forward or straining your lower back.",
+            ),
+            accessibilityDescription = "Animated coach standing with dumbbells performing a controlled hip hinge while maintaining a flat back.",
+        ),
+
+        CoachRoutine(
+            exerciseId = "overhead-press",
+            title = "Seated dumbbell shoulder press",
+            view = CoachView.FRONT,
+            prop = CoachProp.CHAIR,
+            equipment = CoachEquipment.DUMBBELL_SINGLE,
+            cycleSeconds = 4.2f,
+            keyframes = listOf(
+                CoachKeyframe(
+                    0.0f, "Rack at shoulder", "Sit tall with one dumbbell resting at shoulder height.", BreathPhase.INHALE,
+                    CoachPose(
+                        head = p(0.50f, 0.22f), neck = p(0.50f, 0.29f),
+                        shoulderL = p(0.42f, 0.34f), shoulderR = p(0.58f, 0.34f),
+                        elbowL = p(0.32f, 0.40f), elbowR = p(0.62f, 0.48f),
+                        handL = p(0.33f, 0.29f), handR = p(0.60f, 0.58f),
+                        pelvis = p(0.50f, 0.58f),
+                        kneeL = p(0.42f, 0.64f), kneeR = p(0.58f, 0.64f),
+                        ankleL = p(0.42f, 0.83f), ankleR = p(0.58f, 0.83f),
+                        footL = p(0.40f, 0.85f), footR = p(0.60f, 0.85f),
+                    ),
+                ),
+                CoachKeyframe(
+                    0.5f, "Press overhead", "Exhale and press straight upward without arching ribs.", BreathPhase.EXHALE,
+                    CoachPose(
+                        head = p(0.50f, 0.22f), neck = p(0.50f, 0.29f),
+                        shoulderL = p(0.42f, 0.34f), shoulderR = p(0.58f, 0.34f),
+                        elbowL = p(0.39f, 0.22f), elbowR = p(0.62f, 0.48f),
+                        handL = p(0.41f, 0.11f), handR = p(0.60f, 0.58f),
+                        pelvis = p(0.50f, 0.58f),
+                        kneeL = p(0.42f, 0.64f), kneeR = p(0.58f, 0.64f),
+                        ankleL = p(0.42f, 0.83f), ankleR = p(0.58f, 0.83f),
+                        footL = p(0.40f, 0.85f), footR = p(0.60f, 0.85f),
+                    ),
+                ),
+                CoachKeyframe(
+                    1.0f, "Lower smoothly", "Inhale and return gently to shoulder height.", BreathPhase.INHALE,
+                    CoachPose(
+                        head = p(0.50f, 0.22f), neck = p(0.50f, 0.29f),
+                        shoulderL = p(0.42f, 0.34f), shoulderR = p(0.58f, 0.34f),
+                        elbowL = p(0.32f, 0.40f), elbowR = p(0.62f, 0.48f),
+                        handL = p(0.33f, 0.29f), handR = p(0.60f, 0.58f),
+                        pelvis = p(0.50f, 0.58f),
+                        kneeL = p(0.42f, 0.64f), kneeR = p(0.58f, 0.64f),
+                        ankleL = p(0.42f, 0.83f), ankleR = p(0.58f, 0.83f),
+                        footL = p(0.40f, 0.85f), footR = p(0.60f, 0.85f),
+                    ),
+                ),
+            ),
+            formChecklist = listOf(
+                "Keep ribs stacked softly over your pelvis.",
+                "Stop at a pain-free overhead height.",
+                "Switch sides for the same target reps.",
+            ),
+            accessibilityDescription = "Animated coach seated on a firm chair pressing a single dumbbell overhead and lowering slowly.",
+        ),
+
+        CoachRoutine(
+            exerciseId = "band-press",
+            title = "Standing band chest press",
+            view = CoachView.SIDE,
+            prop = CoachProp.NONE,
+            equipment = CoachEquipment.RESISTANCE_BAND,
+            cycleSeconds = 3.8f,
+            keyframes = listOf(
+                CoachKeyframe(
+                    0.0f, "Band at chest", "Staggered stance, elbows softly tucked at mid-chest.", BreathPhase.INHALE,
+                    standingSidePose(
+                        pelvisX = 0.46f, pelvisY = 0.50f,
+                        elbowL = p(0.38f, 0.38f), handL = p(0.49f, 0.36f),
+                        elbowR = p(0.37f, 0.39f), handR = p(0.48f, 0.37f),
+                        kneeL = p(0.54f, 0.68f), ankleL = p(0.56f, 0.83f), footL = p(0.62f, 0.85f),
+                        kneeR = p(0.41f, 0.68f), ankleR = p(0.36f, 0.83f), footR = p(0.42f, 0.85f),
+                    ),
+                ),
+                CoachKeyframe(
+                    0.5f, "Press straight forward", "Exhale and press hands forward smoothly.", BreathPhase.EXHALE,
+                    standingSidePose(
+                        pelvisX = 0.46f, pelvisY = 0.50f,
+                        elbowL = p(0.57f, 0.36f), handL = p(0.71f, 0.35f),
+                        elbowR = p(0.56f, 0.37f), handR = p(0.70f, 0.36f),
+                        kneeL = p(0.54f, 0.68f), ankleL = p(0.56f, 0.83f), footL = p(0.62f, 0.85f),
+                        kneeR = p(0.41f, 0.68f), ankleR = p(0.36f, 0.83f), footR = p(0.42f, 0.85f),
+                    ),
+                ),
+                CoachKeyframe(
+                    1.0f, "Controlled return", "Inhale and ease your elbows back with tension.", BreathPhase.INHALE,
+                    standingSidePose(
+                        pelvisX = 0.46f, pelvisY = 0.50f,
+                        elbowL = p(0.38f, 0.38f), handL = p(0.49f, 0.36f),
+                        elbowR = p(0.37f, 0.39f), handR = p(0.48f, 0.37f),
+                        kneeL = p(0.54f, 0.68f), ankleL = p(0.56f, 0.83f), footL = p(0.62f, 0.85f),
+                        kneeR = p(0.41f, 0.68f), ankleR = p(0.36f, 0.83f), footR = p(0.42f, 0.85f),
+                    ),
+                ),
+            ),
+            formChecklist = listOf(
+                "Inspect your band for nicks before pressing.",
+                "Keep shoulders relaxed down and away from ears.",
+                "Press smoothly without locking the elbows harshly.",
+            ),
+            accessibilityDescription = "Animated coach standing in a staggered stance pressing a resistance band forward at chest height.",
+        ),
+
+        CoachRoutine(
+            exerciseId = "one-arm-standing-row",
+            title = "Chair-supported dumbbell row",
+            view = CoachView.SIDE,
+            prop = CoachProp.CHAIR,
+            equipment = CoachEquipment.DUMBBELL_SINGLE,
+            cycleSeconds = 4.0f,
+            keyframes = listOf(
+                CoachKeyframe(
+                    0.0f, "Long supported spine", "Free hand resting firmly on the chair seat.", BreathPhase.INHALE,
+                    CoachPose(
+                        head = p(0.62f, 0.38f), neck = p(0.56f, 0.41f),
+                        shoulderL = p(0.52f, 0.44f), shoulderR = p(0.51f, 0.45f),
+                        elbowL = p(0.52f, 0.58f), elbowR = p(0.50f, 0.54f),
+                        handL = p(0.52f, 0.72f), handR = p(0.45f, 0.64f),
+                        pelvis = p(0.34f, 0.48f),
+                        kneeL = p(0.37f, 0.66f), kneeR = p(0.28f, 0.67f),
+                        ankleL = p(0.37f, 0.83f), ankleR = p(0.24f, 0.83f),
+                        footL = p(0.43f, 0.85f), footR = p(0.30f, 0.85f),
+                    ),
+                ),
+                CoachKeyframe(
+                    0.5f, "Pull elbow back", "Exhale and draw dumbbell toward your hip pocket.", BreathPhase.EXHALE,
+                    CoachPose(
+                        head = p(0.62f, 0.38f), neck = p(0.56f, 0.41f),
+                        shoulderL = p(0.52f, 0.44f), shoulderR = p(0.51f, 0.45f),
+                        elbowL = p(0.38f, 0.41f), elbowR = p(0.50f, 0.54f),
+                        handL = p(0.45f, 0.52f), handR = p(0.45f, 0.64f),
+                        pelvis = p(0.34f, 0.48f),
+                        kneeL = p(0.37f, 0.66f), kneeR = p(0.28f, 0.67f),
+                        ankleL = p(0.37f, 0.83f), ankleR = p(0.24f, 0.83f),
+                        footL = p(0.43f, 0.85f), footR = p(0.30f, 0.85f),
+                    ),
+                ),
+                CoachKeyframe(
+                    1.0f, "Lower with control", "Inhale and straighten your arm slowly.", BreathPhase.INHALE,
+                    CoachPose(
+                        head = p(0.62f, 0.38f), neck = p(0.56f, 0.41f),
+                        shoulderL = p(0.52f, 0.44f), shoulderR = p(0.51f, 0.45f),
+                        elbowL = p(0.52f, 0.58f), elbowR = p(0.50f, 0.54f),
+                        handL = p(0.52f, 0.72f), handR = p(0.45f, 0.64f),
+                        pelvis = p(0.34f, 0.48f),
+                        kneeL = p(0.37f, 0.66f), kneeR = p(0.28f, 0.67f),
+                        ankleL = p(0.37f, 0.83f), ankleR = p(0.24f, 0.83f),
+                        footL = p(0.43f, 0.85f), footR = p(0.30f, 0.85f),
+                    ),
+                ),
+            ),
+            formChecklist = listOf(
+                "Keep your trunk level — avoid twisting as you pull.",
+                "Squeeze the shoulder blade gently back at the top.",
+                "Repeat evenly on the opposite arm.",
+            ),
+            accessibilityDescription = "Animated coach resting one hand on a chair while rowing a dumbbell toward the hip with the opposite arm.",
+        ),
+
+        CoachRoutine(
+            exerciseId = "single-leg-reach",
+            title = "Supported single-leg balance",
+            view = CoachView.FRONT,
+            prop = CoachProp.COUNTER,
+            equipment = CoachEquipment.NONE,
+            cycleSeconds = 4.6f,
+            keyframes = listOf(
+                CoachKeyframe(
+                    0.0f, "Balanced stance", "Light hand on counter; hips level and tall.", BreathPhase.INHALE,
+                    standingFrontPose(elbowL = p(0.36f, 0.44f), handL = p(0.29f, 0.52f)),
+                ),
+                CoachKeyframe(
+                    0.45f, "Lift right foot", "Exhale and gently lift one knee while standing tall.", BreathPhase.STEADY,
+                    standingFrontPose(
+                        elbowL = p(0.36f, 0.44f), handL = p(0.29f, 0.52f),
+                        kneeRY = 0.58f, footRY = 0.74f,
+                        hipShiftX = -0.02f,
+                    ),
+                ),
+                CoachKeyframe(
+                    0.95f, "Return & switch", "Set foot down quietly and repeat on the other side.", BreathPhase.EXHALE,
+                    standingFrontPose(
+                        elbowL = p(0.36f, 0.44f), handL = p(0.29f, 0.52f),
+                        kneeLY = 0.58f, footLY = 0.74f,
+                        hipShiftX = 0.02f,
+                    ),
+                ),
+            ),
+            formChecklist = listOf(
+                "Keep eyes focused softly ahead at eye level.",
+                "Hold the counter as lightly or firmly as needed.",
+                "Keep your standing knee softly unlocked.",
+            ),
+            accessibilityDescription = "Animated coach standing beside a support surface practicing gentle alternating single-leg balance lifts.",
+        ),
     )
 
     private val byId = routines.associateBy { it.exerciseId }
@@ -1422,9 +1697,90 @@ internal object CoachCatalog {
     fun find(exerciseId: String): CoachRoutine? = byId[exerciseId]
     fun allRoutines(): List<CoachRoutine> = routines
 
+    fun targetZoneFor(routine: CoachRoutine): TargetZone {
+        val id = routine.exerciseId.lowercase()
+        val title = routine.title.lowercase()
+        return when {
+            id in setOf("chair-stand", "dumbbell-stand", "goblet-stand", "glute-bridge", "leg-press", "reverse-lunge", "dumbbell-rdl", "seated-knee") -> TargetZone.GLUTES_LEGS
+            id in setOf("seated-heel", "ankle-mobility", "cooldown-stretch") -> TargetZone.CALVES_ANKLES
+            id in setOf("overhead-press", "warmup-rolls") -> TargetZone.SHOULDERS
+            id in setOf("wall-press", "incline-push", "dumbbell-bench", "dumbbell-floor", "machine-press", "band-press") -> TargetZone.CHEST_ARMS
+            id in setOf("band-pull", "band-row", "dumbbell-row", "machine-row", "one-arm-standing-row", "scapular-set", "barbell-curl") -> TargetZone.UPPER_BACK
+            id in setOf("breath", "tandem", "seated-balance", "single-leg-reach") -> TargetZone.CORE_PELVIS
+            id in setOf("warmup-march", "walk", "bike", "seated-march") -> TargetZone.FULL_BODY
+            "glute" in title || "squat" in title || "lunge" in title || "deadlift" in title -> TargetZone.GLUTES_LEGS
+            "calf" in title || "heel" in title || "ankle" in title -> TargetZone.CALVES_ANKLES
+            "shoulder" in title || "overhead" in title || "lateral raise" in title -> TargetZone.SHOULDERS
+            "row" in title || "pull" in title || "curl" in title -> TargetZone.UPPER_BACK
+            "press" in title || "push" in title || "chest" in title -> TargetZone.CHEST_ARMS
+            "breath" in title || "balance" in title || "core" in title || "ab" in title -> TargetZone.CORE_PELVIS
+            else -> TargetZone.FULL_BODY
+        }
+    }
+
+    /** Maps every curated AND extended ReferenceCatalog exercise (586 total) to a live animated CoachRoutine. */
+    fun resolveForAnyExercise(
+        id: String,
+        name: String,
+        primaryMuscles: List<String> = emptyList(),
+        equipment: String? = null,
+        category: String? = null,
+    ): CoachRoutine {
+        byId[id]?.let { return it }
+        val text = "${name.lowercase()} ${primaryMuscles.joinToString(" ").lowercase()} ${equipment.orEmpty().lowercase()} ${category.orEmpty().lowercase()}"
+        val eqOverride: CoachEquipment? = when {
+            "barbell" in text || "e-z curl" in text -> CoachEquipment.BARBELL
+            "kettlebell" in text -> CoachEquipment.KETTLEBELL
+            "band" in text -> CoachEquipment.RESISTANCE_BAND
+            "dumbbell" in text -> if ("one-arm" in text || "single" in text) CoachEquipment.DUMBBELL_SINGLE else CoachEquipment.DUMBBELL_PAIR
+            else -> null
+        }
+        val baseId = when {
+            "bike" in text || "cycl" in text -> "bike"
+            "walk" in text || "treadmill" in text || "jog" in text || "sprint" in text -> "walk"
+            "march" in text -> "warmup-march"
+            "breath" in text -> "breath"
+            "bridge" in text || "thrust" in text || "hip lift" in text -> "glute-bridge"
+            "lunge" in text || "split squat" in text || "step-up" in text || "step up" in text -> "reverse-lunge"
+            "deadlift" in text || "good morning" in text || "romanian" in text || "rdl" in text || "swing" in text -> "dumbbell-rdl"
+            "calf" in text || "heel raise" in text || "ankle" in text -> "seated-heel"
+            "squat" in text || "chair" in text || "sit to stand" in text || "leg press" in text -> when (eqOverride) {
+                CoachEquipment.KETTLEBELL -> "goblet-stand"
+                CoachEquipment.DUMBBELL_PAIR, CoachEquipment.DUMBBELL_SINGLE -> "dumbbell-stand"
+                else -> "chair-stand"
+            }
+            "leg extension" in text || "knee extension" in text || "quad" in text -> "seated-knee"
+            "floor press" in text -> "dumbbell-floor"
+            "bench press" in text || "flyes" in text || "chest fly" in text || "pullover" in text -> "dumbbell-bench"
+            "pushup" in text || "push-up" in text || "push up" in text || "plank" in text || "dip" in text -> "incline-push"
+            "shoulder press" in text || "overhead" in text || "military" in text || "arnold" in text || "lateral raise" in text || "front raise" in text || "shrug" in text -> "overhead-press"
+            "chest press" in text || "band press" in text -> "band-press"
+            "pull-apart" in text || "rear delt" in text || "face pull" in text -> "band-pull"
+            "seated row" in text || "band row" in text -> "band-row"
+            "row" in text -> "one-arm-standing-row"
+            "curl" in text || "bicep" in text -> "barbell-curl"
+            "wrist" in text || "forearm" in text || "grip" in text || "finger" in text -> "hand-mobility"
+            "shoulder" in text && "stretch" in text -> "warmup-rolls"
+            "stretch" in text || "mobility" in text || "yoga" in text -> "cooldown-stretch"
+            "balance" in text || "staggered" in text || "single-leg" in text -> "single-leg-reach"
+            "ab" in text || "crunch" in text || "core" in text || "dead bug" in text || "bird dog" in text || "glute" in text -> "glute-bridge"
+            "chest" in text || "tricep" in text -> "wall-press"
+            "back" in text || "lat" in text -> "scapular-set"
+            else -> "warmup-march"
+        }
+        val base = byId[baseId] ?: routines.first()
+        val resolvedEquip = eqOverride ?: base.equipment
+        return base.copy(
+            exerciseId = id,
+            title = name,
+            equipment = if (base.prop == CoachProp.STATIONARY_BIKE || base.prop == CoachProp.WALL) base.equipment else resolvedEquip,
+            accessibilityDescription = "Animated coach demonstrating $name.",
+        )
+    }
+
     fun sample(routine: CoachRoutine, rawPhase: Float): CoachSample {
         val phase = rawPhase.coerceIn(0f, 1f)
-        if (routine.exerciseId == "bike") {
+        if (routine.prop == CoachProp.STATIONARY_BIKE) {
             val angleDeg = (phase * 360f) % 360f
             val stepIdx = if (phase < 0.5f) 0 else 1
             val kf = routine.keyframes[stepIdx]

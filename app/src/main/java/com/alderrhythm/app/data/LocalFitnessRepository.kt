@@ -37,8 +37,16 @@ private val Context.fitnessPreferences by preferencesDataStore("alder_preference
 private val restKey = intPreferencesKey("rest_seconds")
 private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
 private val restDayKey = stringPreferencesKey("rest_day_date")
+private val followersEnabledKey = booleanPreferencesKey("followers_enabled")
+private val mapboxTokenKey = stringPreferencesKey("mapbox_public_token")
+private val stepGoalKey = intPreferencesKey("step_goal")
+
 private const val profileKey = "profile"
+private const val followersKey = "followers"
+private const val cheersKey = "cheers"
 private fun workoutKey(id: String) = "workout/$id"
+private fun gpsKey(id: String) = "gps/$id"
+private fun dailyKey(isoDate: String) = "daily/$isoDate"
 
 internal val fitnessJson = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
@@ -84,10 +92,14 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
     private val restSeconds = prefsFlow.map { it[restKey]?.coerceIn(15, 120) ?: 60 }
 
     override val state = combine(records.observe(), prefsFlow) { rows, prefs ->
+        val goal = prefs[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
         rows.toFitnessState().copy(
             restSeconds = prefs[restKey]?.coerceIn(15, 120) ?: 60,
             reducedMotion = prefs[reducedMotionKey] ?: false,
             restDayDate = prefs[restDayKey]?.takeIf(String::isNotBlank),
+            followersEnabled = prefs[followersEnabledKey] ?: false,
+            mapboxToken = prefs[mapboxTokenKey].orEmpty(),
+            stepGoal = goal,
         )
     }.onStart {
         database.withTransaction {
@@ -136,6 +148,13 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
             "This workout is deferred based on your profile or check-in."
         }
         Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), plan, checkIn).also { putWorkout(it) }
+    }
+
+    override suspend fun startCustomWorkout(plan: SessionPlan): Workout = database.withTransaction {
+        val current = records.snapshot().toFitnessState()
+        check(current.draft == null) { "Finish the active workout before starting another." }
+        require(plan.exercises.isNotEmpty()) { "This guided workout has no available movements for your current selections." }
+        Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), plan, CheckIn()).also { putWorkout(it) }
     }
 
     override suspend fun startRestorativeSession(): Workout = database.withTransaction {
@@ -217,15 +236,27 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
         database.withTransaction { putWorkout(workout) }
     }
 
-    override suspend fun recordSet(workoutId: String, slot: Int, expectedExerciseId: String, expectedSetsInSlot: Int, load: Load, amount: Int, effort: Int) {
+    override suspend fun recordSet(
+        workoutId: String,
+        slot: Int,
+        expectedExerciseId: String,
+        expectedSetsInSlot: Int,
+        load: Load,
+        amount: Int,
+        effort: Int,
+    ) {
         database.withTransaction {
             val workout = records.snapshot().toFitnessState().activeWorkout(workoutId)
             val prescription = requireNotNull(workout.plan.exercises.getOrNull(slot)) { "Select a workout exercise." }
             val setsInSlot = workout.sets.count { it.slot == slot }
-            check(prescription.exercise.id == expectedExerciseId && setsInSlot == expectedSetsInSlot) { "The workout changed. Review the current set before logging it." }
+            check(prescription.exercise.id == expectedExerciseId && setsInSlot == expectedSetsInSlot) {
+                "The workout changed. Review the current set before logging it."
+            }
             check(setsInSlot < prescription.sets) { "All sets for this exercise are logged." }
             require(load in prescription.loadOptions) { "Choose a load listed for this exercise." }
-            require(validAmount(amount, prescription.exercise.targetUnit) && effort in 1..10) { "Enter a valid amount and an effort from 1 to 10." }
+            require(validAmount(amount, prescription.exercise.targetUnit) && effort in 1..10) {
+                "Enter a valid amount and an effort from 1 to 10."
+            }
             val log = SetLog(slot, prescription.exercise, load, amount, effort, maxOf(workout.startedAt, System.currentTimeMillis()))
             putWorkout(workout.copy(sets = workout.sets + log, skippedSlots = workout.skippedSlots - slot))
         }
@@ -240,6 +271,128 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
                 slot !in workout.skippedSlots && workout.sets.count { it.slot == slot } < prescription.sets
             }
             putWorkout(workout.finish(endedEarly = incomplete))
+        }
+    }
+
+    override suspend fun saveGpsSession(session: GpsSession) {
+        require(session.durationSeconds >= 0 && session.distanceMeters >= 0.0) { "Invalid GPS session values." }
+        database.withTransaction {
+            records.put(FitnessRecord(gpsKey(session.id), fitnessJson.encodeToString(session)))
+        }
+    }
+
+    override suspend fun updateSteps(isoDate: String, steps: Int) {
+        val safeSteps = steps.coerceIn(0, 200_000)
+        val goal = prefsFlow.first()[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
+        database.withTransaction {
+            val existing = records.snapshot().firstOrNull { it.key == dailyKey(isoDate) }
+                ?.let { runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull() }
+                ?: DailyWellnessLog(isoDate = isoDate, stepGoal = goal)
+            records.put(FitnessRecord(dailyKey(isoDate), fitnessJson.encodeToString(existing.copy(steps = safeSteps, stepGoal = goal))))
+        }
+    }
+
+    override suspend fun addSteps(isoDate: String, delta: Int) {
+        val goal = prefsFlow.first()[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
+        database.withTransaction {
+            val existing = records.snapshot().firstOrNull { it.key == dailyKey(isoDate) }
+                ?.let { runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull() }
+                ?: DailyWellnessLog(isoDate = isoDate, stepGoal = goal)
+            val updated = existing.copy(steps = (existing.steps + delta).coerceIn(0, 200_000), stepGoal = goal)
+            records.put(FitnessRecord(dailyKey(isoDate), fitnessJson.encodeToString(updated)))
+        }
+    }
+
+    override suspend fun setStepGoal(goal: Int) {
+        val safe = goal.coerceIn(1_000, 30_000)
+        preferences.edit { it[stepGoalKey] = safe }
+    }
+
+    override suspend fun updateCaloriesIntake(isoDate: String, calories: Int) {
+        val safe = calories.coerceIn(0, 15_000)
+        val goal = prefsFlow.first()[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
+        database.withTransaction {
+            val existing = records.snapshot().firstOrNull { it.key == dailyKey(isoDate) }
+                ?.let { runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull() }
+                ?: DailyWellnessLog(isoDate = isoDate, stepGoal = goal)
+            records.put(FitnessRecord(dailyKey(isoDate), fitnessJson.encodeToString(existing.copy(caloriesIntake = safe, stepGoal = goal))))
+        }
+    }
+
+    override suspend fun addCaloriesIntake(isoDate: String, delta: Int) {
+        val goal = prefsFlow.first()[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
+        database.withTransaction {
+            val existing = records.snapshot().firstOrNull { it.key == dailyKey(isoDate) }
+                ?.let { runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull() }
+                ?: DailyWellnessLog(isoDate = isoDate, stepGoal = goal)
+            val updated = existing.copy(caloriesIntake = (existing.caloriesIntake + delta).coerceIn(0, 15_000), stepGoal = goal)
+            records.put(FitnessRecord(dailyKey(isoDate), fitnessJson.encodeToString(updated)))
+        }
+    }
+
+    override suspend fun setFollowersEnabled(enabled: Boolean) {
+        preferences.edit { it[followersEnabledKey] = enabled }
+        if (enabled) {
+            database.withTransaction {
+                val hasFollowers = records.snapshot().any { it.key == followersKey }
+                if (!hasFollowers) {
+                    records.put(FitnessRecord(followersKey, fitnessJson.encodeToString(GamificationEngine.defaultLocalCircle())))
+                }
+            }
+        }
+    }
+
+    override suspend fun addFollowerBuddy(name: String, role: String) {
+        val cleanName = name.trim().take(40)
+        require(cleanName.isNotBlank()) { "Enter a name for your accountability buddy." }
+        val cleanRole = role.trim().take(40).ifBlank { "Workout buddy" }
+        val initials = cleanName.split(" ").filter { it.isNotBlank() }.take(2)
+            .joinToString("") { it.first().uppercase() }.ifBlank { "FB" }
+        database.withTransaction {
+            val current = readFollowers()
+            val updated = current + FollowerBuddy(
+                id = UUID.randomUUID().toString(),
+                name = cleanName,
+                role = cleanRole,
+                avatarInitials = initials,
+                weeklyWorkouts = 1,
+                weeklyCalories = 180,
+                cheeredToday = false,
+            )
+            records.put(FitnessRecord(followersKey, fitnessJson.encodeToString(updated)))
+        }
+    }
+
+    override suspend fun removeFollowerBuddy(id: String) {
+        database.withTransaction {
+            val updated = readFollowers().filterNot { it.id == id }
+            records.put(FitnessRecord(followersKey, fitnessJson.encodeToString(updated)))
+        }
+    }
+
+    override suspend fun toggleBuddyCheer(id: String) {
+        database.withTransaction {
+            val updated = readFollowers().map { buddy ->
+                if (buddy.id == id) buddy.copy(cheeredToday = !buddy.cheeredToday) else buddy
+            }
+            records.put(FitnessRecord(followersKey, fitnessJson.encodeToString(updated)))
+        }
+    }
+
+    override suspend fun toggleActivityCheer(activityId: String) {
+        database.withTransaction {
+            val current = records.snapshot().firstOrNull { it.key == cheersKey }
+                ?.let { runCatching { fitnessJson.decodeFromString<Set<String>>(it.json) }.getOrNull() }
+                .orEmpty()
+            val updated = if (activityId in current) current - activityId else current + activityId
+            records.put(FitnessRecord(cheersKey, fitnessJson.encodeToString(updated)))
+        }
+    }
+
+    override suspend fun setMapboxToken(token: String) {
+        val cleaned = token.trim()
+        preferences.edit { prefs ->
+            if (cleaned.isBlank()) prefs.remove(mapboxTokenKey) else prefs[mapboxTokenKey] = cleaned
         }
     }
 
@@ -266,15 +419,36 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
     private suspend fun putWorkout(workout: Workout) {
         records.put(FitnessRecord(workoutKey(workout.id), fitnessJson.encodeToString(workout)))
     }
+
+    private suspend fun readFollowers(): List<FollowerBuddy> =
+        records.snapshot().firstOrNull { it.key == followersKey }
+            ?.let { runCatching { fitnessJson.decodeFromString<List<FollowerBuddy>>(it.json) }.getOrNull() }
+            ?: GamificationEngine.defaultLocalCircle()
 }
 
 private fun List<FitnessRecord>.toFitnessState(): FitnessState {
     val profile = firstOrNull { it.key == profileKey }?.let { fitnessJson.decodeFromString<Profile>(it.json) }
     val workouts = filter { it.key.startsWith("workout/") }.map { fitnessJson.decodeFromString<Workout>(it.json) }
+    val gps = filter { it.key.startsWith("gps/") }.mapNotNull {
+        runCatching { fitnessJson.decodeFromString<GpsSession>(it.json) }.getOrNull()
+    }.sortedByDescending { it.startedAt }
+    val daily = filter { it.key.startsWith("daily/") }.mapNotNull {
+        runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull()
+    }.associateBy { it.isoDate }
+    val followers = firstOrNull { it.key == followersKey }?.let {
+        runCatching { fitnessJson.decodeFromString<List<FollowerBuddy>>(it.json) }.getOrNull()
+    }.orEmpty()
+    val cheers = firstOrNull { it.key == cheersKey }?.let {
+        runCatching { fitnessJson.decodeFromString<Set<String>>(it.json) }.getOrNull()
+    }.orEmpty()
     return FitnessState(
         profile = profile,
         draft = workouts.singleOrNull { it.finishedAt == null },
         history = workouts.filter { it.finishedAt != null }.sortedByDescending { it.finishedAt },
+        gpsSessions = gps,
+        dailyLogs = daily,
+        followers = followers,
+        cheeredWorkoutIds = cheers,
     )
 }
 

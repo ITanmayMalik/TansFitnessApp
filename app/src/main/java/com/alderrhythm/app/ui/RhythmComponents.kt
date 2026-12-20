@@ -1,21 +1,34 @@
 package com.alderrhythm.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.Routes
 import com.alderrhythm.app.domain.*
@@ -23,29 +36,51 @@ import java.text.NumberFormat
 
 internal enum class RhythmTab(val route: String, val title: String, val symbol: RhythmSymbol) {
     PLAN(Routes.PLAN, "Plan", RhythmSymbol.CALENDAR),
-    LIBRARY(Routes.LIBRARY, "Library", RhythmSymbol.BOOK),
-    HISTORY(Routes.HISTORY, "Activity", RhythmSymbol.CHART),
+    TRACK(Routes.TRACK, "Track", RhythmSymbol.PIN),
+    LIBRARY(Routes.LIBRARY, "Workouts", RhythmSymbol.PLAY),
+    HISTORY(Routes.HISTORY, "Activity", RhythmSymbol.TROPHY),
     PROFILE(Routes.PROFILE, "Profile", RhythmSymbol.PERSON),
 }
 
-internal enum class RhythmSymbol { CALENDAR, BOOK, CHART, PERSON, BACK, NEXT, MARK, CLOCK }
+internal enum class RhythmSymbol {
+    CALENDAR,
+    BOOK,
+    CHART,
+    PERSON,
+    BACK,
+    NEXT,
+    MARK,
+    CLOCK,
+    PIN,
+    PLAY,
+    TROPHY,
+    FLAME,
+    SHOE,
+    HEART,
+    SHARE,
+    CHECK,
+    STAR,
+    BOLT,
+    PLUS,
+    SWAP,
+    PAUSE,
+}
 
 @Composable
-internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier) {
-    val color = LocalContentColor.current
-    Canvas(modifier.size(24.dp)) {
-        val stroke = Stroke(1.7f, cap = StrokeCap.Round)
-        fun line(x: Float, y: Float, endX: Float, endY: Float) =
-            drawLine(color, Offset(x, y), Offset(endX, endY), 1.7f, StrokeCap.Round)
-        scale(size.width / 24, size.height / 24, pivot = Offset.Zero) {
+internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    Canvas(modifier.size(22.dp)) {
+        val stroke = Stroke(1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun line(x: Float, y: Float, endX: Float, endY: Float, w: Float = 1.9f) =
+            drawLine(tint, Offset(x, y), Offset(endX, endY), w, StrokeCap.Round)
+        scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             when (symbol) {
                 RhythmSymbol.CALENDAR -> {
-                    drawRoundRect(color, Offset(3f, 5f), Size(18f, 16f), CornerRadius(3f), style = stroke)
-                    line(3f, 10f, 21f, 10f)
+                    drawRoundRect(tint, Offset(3.5f, 5f), Size(17f, 15.5f), CornerRadius(3.5f), style = stroke)
+                    line(3.5f, 10f, 20.5f, 10f)
                     line(8f, 3f, 8f, 7f)
                     line(16f, 3f, 16f, 7f)
-                    line(8f, 15f, 10.5f, 17.5f)
-                    line(10.5f, 17.5f, 16f, 13.5f)
+                    line(8.2f, 14.8f, 10.6f, 17.2f)
+                    line(10.6f, 17.2f, 15.8f, 13f)
                 }
                 RhythmSymbol.BOOK -> {
                     val book = Path().apply {
@@ -57,19 +92,19 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier) {
                         lineTo(21f, 5f)
                         cubicTo(18f, 4f, 15f, 4f, 12f, 6f)
                     }
-                    drawPath(book, color, style = stroke)
+                    drawPath(book, tint, style = stroke)
                     line(12f, 6f, 12f, 21f)
                 }
                 RhythmSymbol.CHART -> {
                     line(4f, 4f, 4f, 20f)
-                    line(4f, 20f, 21f, 20f)
+                    line(4f, 20f, 20.5f, 20f)
                     line(8f, 15f, 12f, 11f)
                     line(12f, 11f, 15f, 13.5f)
-                    line(15f, 13.5f, 21f, 6.5f)
+                    line(15f, 13.5f, 20.5f, 6.5f)
                 }
                 RhythmSymbol.PERSON -> {
-                    drawCircle(color, radius = 3.5f, center = Offset(12f, 7f), style = stroke)
-                    drawArc(color, 180f, 180f, false, Offset(4.5f, 13.5f), Size(15f, 13f), style = stroke)
+                    drawCircle(tint, radius = 3.6f, center = Offset(12f, 7.3f), style = stroke)
+                    drawArc(tint, 180f, 180f, false, Offset(4.5f, 13.6f), Size(15f, 12.6f), style = stroke)
                 }
                 RhythmSymbol.BACK, RhythmSymbol.NEXT -> {
                     val end = if (symbol == RhythmSymbol.BACK) 5f else 19f
@@ -79,23 +114,156 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier) {
                     line(middle, 18f, end, 12f)
                 }
                 RhythmSymbol.MARK -> {
-                    val rise = Path().apply {
-                        moveTo(3.5f, 16.5f)
-                        cubicTo(7.5f, 16.5f, 8.8f, 11.5f, 12.2f, 11.5f)
-                        cubicTo(15.6f, 11.5f, 16.5f, 6.8f, 20.5f, 6.8f)
+                    val wave = Path().apply {
+                        moveTo(2.5f, 13.5f)
+                        lineTo(6.5f, 13.5f)
+                        lineTo(9.2f, 6.5f)
+                        lineTo(13.2f, 18f)
+                        lineTo(16.2f, 10.5f)
+                        lineTo(18.5f, 13.5f)
+                        lineTo(21.5f, 13.5f)
                     }
-                    val arc = Path().apply {
-                        moveTo(4.5f, 19.6f)
-                        cubicTo(9f, 19.6f, 12f, 15.6f, 19.5f, 14.5f)
-                    }
-                    drawPath(rise, color, style = Stroke(2.1f, cap = StrokeCap.Round))
-                    drawPath(arc, color, style = Stroke(1.5f, cap = StrokeCap.Round))
-                    drawCircle(color, 1.5f, Offset(20.1f, 4.4f))
+                    drawPath(wave, tint, style = Stroke(2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
                 RhythmSymbol.CLOCK -> {
-                    drawCircle(color, radius = 8.5f, center = Offset(12f, 12f), style = stroke)
+                    drawCircle(tint, radius = 8.5f, center = Offset(12f, 12f), style = stroke)
                     line(12f, 7f, 12f, 12f)
-                    line(12f, 12f, 15.5f, 14f)
+                    line(12f, 12f, 15.5f, 14.2f)
+                }
+                RhythmSymbol.PIN -> {
+                    val pin = Path().apply {
+                        moveTo(12f, 21f)
+                        cubicTo(7.8f, 16.4f, 5.2f, 12.8f, 5.2f, 9.6f)
+                        cubicTo(5.2f, 5.8f, 8.2f, 3f, 12f, 3f)
+                        cubicTo(15.8f, 3f, 18.8f, 5.8f, 18.8f, 9.6f)
+                        cubicTo(18.8f, 12.8f, 16.2f, 16.4f, 12f, 21f)
+                        close()
+                    }
+                    drawPath(pin, tint, style = stroke)
+                    drawCircle(tint, radius = 2.6f, center = Offset(12f, 9.6f), style = stroke)
+                }
+                RhythmSymbol.PLAY -> {
+                    val tri = Path().apply {
+                        moveTo(8.5f, 6f)
+                        lineTo(18.5f, 12f)
+                        lineTo(8.5f, 18f)
+                        close()
+                    }
+                    drawPath(tri, tint, style = Stroke(1.9f, join = StrokeJoin.Round))
+                }
+                RhythmSymbol.TROPHY -> {
+                    val cup = Path().apply {
+                        moveTo(7f, 4.5f)
+                        lineTo(17f, 4.5f)
+                        lineTo(16f, 11.2f)
+                        cubicTo(15.6f, 13.8f, 13.8f, 15f, 12f, 15f)
+                        cubicTo(10.2f, 15f, 8.4f, 13.8f, 8f, 11.2f)
+                        close()
+                    }
+                    drawPath(cup, tint, style = stroke)
+                    drawArc(tint, 90f, 180f, false, Offset(4f, 6f), Size(4.2f, 5.4f), style = stroke)
+                    drawArc(tint, -90f, 180f, false, Offset(15.8f, 6f), Size(4.2f, 5.4f), style = stroke)
+                    line(12f, 15f, 12f, 19.2f)
+                    line(8.2f, 19.5f, 15.8f, 19.5f)
+                }
+                RhythmSymbol.FLAME -> {
+                    val flame = Path().apply {
+                        moveTo(12.2f, 3.2f)
+                        cubicTo(15.4f, 6.4f, 18f, 9.4f, 18f, 13.4f)
+                        cubicTo(18f, 17.4f, 15.4f, 20.5f, 12f, 20.5f)
+                        cubicTo(8.6f, 20.5f, 6f, 17.4f, 6f, 13.6f)
+                        cubicTo(6f, 11f, 7.2f, 9f, 8.6f, 7.6f)
+                        cubicTo(8.9f, 9.4f, 9.7f, 10.2f, 10.4f, 10.2f)
+                        cubicTo(10f, 7.4f, 10.8f, 5f, 12.2f, 3.2f)
+                        close()
+                    }
+                    drawPath(flame, tint, style = stroke)
+                }
+                RhythmSymbol.SHOE -> {
+                    val shoe = Path().apply {
+                        moveTo(4f, 16.5f)
+                        lineTo(19.5f, 16.5f)
+                        cubicTo(20.6f, 16.5f, 20.8f, 14.5f, 19.2f, 13.6f)
+                        lineTo(14.5f, 11f)
+                        lineTo(11f, 7.2f)
+                        lineTo(7.4f, 9.2f)
+                        lineTo(5.6f, 7.6f)
+                        lineTo(4f, 11.4f)
+                        close()
+                    }
+                    drawPath(shoe, tint, style = stroke)
+                    line(4f, 19.3f, 19.5f, 19.3f)
+                }
+                RhythmSymbol.HEART -> {
+                    val heart = Path().apply {
+                        moveTo(12f, 19.5f)
+                        cubicTo(7f, 15.8f, 3.8f, 13f, 3.8f, 9.2f)
+                        cubicTo(3.8f, 6.6f, 5.8f, 4.8f, 8.2f, 4.8f)
+                        cubicTo(9.9f, 4.8f, 11.3f, 5.7f, 12f, 7.1f)
+                        cubicTo(12.7f, 5.7f, 14.1f, 4.8f, 15.8f, 4.8f)
+                        cubicTo(18.2f, 4.8f, 20.2f, 6.6f, 20.2f, 9.2f)
+                        cubicTo(20.2f, 13f, 17f, 15.8f, 12f, 19.5f)
+                        close()
+                    }
+                    drawPath(heart, tint, style = stroke)
+                }
+                RhythmSymbol.SHARE -> {
+                    line(12f, 15f, 12f, 4f)
+                    line(8f, 8f, 12f, 4f)
+                    line(16f, 8f, 12f, 4f)
+                    val tray = Path().apply {
+                        moveTo(5f, 13.5f)
+                        lineTo(5f, 19f)
+                        lineTo(19f, 19f)
+                        lineTo(19f, 13.5f)
+                    }
+                    drawPath(tray, tint, style = stroke)
+                }
+                RhythmSymbol.CHECK -> {
+                    line(5f, 12.6f, 10f, 17.5f, 2.3f)
+                    line(10f, 17.5f, 19.5f, 6.8f, 2.3f)
+                }
+                RhythmSymbol.STAR -> {
+                    val star = Path().apply {
+                        moveTo(12f, 3.5f)
+                        lineTo(14.6f, 8.8f)
+                        lineTo(20.4f, 9.6f)
+                        lineTo(16.2f, 13.6f)
+                        lineTo(17.2f, 19.4f)
+                        lineTo(12f, 16.6f)
+                        lineTo(6.8f, 19.4f)
+                        lineTo(7.8f, 13.6f)
+                        lineTo(3.6f, 9.6f)
+                        lineTo(9.4f, 8.8f)
+                        close()
+                    }
+                    drawPath(star, tint, style = stroke)
+                }
+                RhythmSymbol.BOLT -> {
+                    val bolt = Path().apply {
+                        moveTo(13.4f, 3f)
+                        lineTo(5.8f, 13.2f)
+                        lineTo(11.6f, 13.2f)
+                        lineTo(10.6f, 21f)
+                        lineTo(18.2f, 10.8f)
+                        lineTo(12.4f, 10.8f)
+                        close()
+                    }
+                    drawPath(bolt, tint, style = stroke)
+                }
+                RhythmSymbol.PLUS -> {
+                    line(12f, 5f, 12f, 19f, 2.2f)
+                    line(5f, 12f, 19f, 12f, 2.2f)
+                }
+                RhythmSymbol.SWAP -> {
+                    line(4.5f, 8.5f, 19.5f, 8.5f)
+                    line(16f, 5f, 19.5f, 8.5f)
+                    line(19.5f, 15.5f, 4.5f, 15.5f)
+                    line(8f, 19f, 4.5f, 15.5f)
+                }
+                RhythmSymbol.PAUSE -> {
+                    line(8.5f, 5.5f, 8.5f, 18.5f, 2.6f)
+                    line(15.5f, 5.5f, 15.5f, 18.5f, 2.6f)
                 }
             }
         }
@@ -104,22 +272,114 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
-    Surface(shadowElevation = 7.dp, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
+    Surface(shadowElevation = 10.dp, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             for (tab in RhythmTab.entries) {
-                NavigationBarItem(
-                    selected = active == tab.route,
-                    onClick = { onTab(tab.route) },
-                    icon = { RhythmIcon(tab.symbol) },
-                    label = { Text(tab.title) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
+                val selected = active == tab.route
+                val iconTint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                val textTint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                val isCenter = tab == RhythmTab.LIBRARY
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = rippleOrNull(),
+                            role = Role.Tab,
+                            onClick = { onTab(tab.route) },
+                        )
+                        .semantics { contentDescription = tab.title }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (isCenter) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) PumpCoral else MaterialTheme.colorScheme.secondary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            RhythmIcon(
+                                tab.symbol,
+                                modifier = Modifier.size(18.dp),
+                                tint = if (selected) Color.White else MaterialTheme.colorScheme.onSecondary,
+                            )
+                        }
+                    } else {
+                        RhythmIcon(tab.symbol, modifier = Modifier.size(21.dp), tint = iconTint)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            tab.title,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                            color = textTint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Box(
+                            Modifier
+                                .size(4.5.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) PumpCoral else Color.Transparent),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rippleOrNull() = ripple(bounded = true)
+
+@Composable
+internal fun SegmentedPillBar(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEachIndexed { index, title ->
+                val selected = index == selectedIndex
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .selectable(selected, role = Role.Tab) { onSelect(index) },
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+                    shadowElevation = if (selected) 2.dp else 0.dp,
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }
@@ -127,7 +387,11 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
 
 @Composable
 internal fun SectionBack(title: String, onBack: () -> Unit) {
-    TextButton(onClick = onBack, contentPadding = PaddingValues(end = 14.dp)) {
+    TextButton(
+        onClick = onBack,
+        contentPadding = PaddingValues(end = 14.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
         RhythmIcon(RhythmSymbol.BACK)
         Spacer(Modifier.width(8.dp))
         Text(title)

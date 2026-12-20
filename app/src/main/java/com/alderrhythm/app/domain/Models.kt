@@ -162,6 +162,53 @@ data class Workout(
     val skippedSlots: Set<Int> = emptySet(),
 )
 
+@Serializable
+enum class GpsActivityKind(val label: String, val met: Double) {
+    WALK("Outdoor walk", 3.8),
+    BIKE("Bike ride", 6.0),
+    INTERVAL_WALK("Brisk interval walk", 4.6),
+}
+
+@Serializable
+data class GpsPoint(
+    val lat: Double,
+    val lon: Double,
+    val timestampMs: Long,
+)
+
+@Serializable
+data class GpsSession(
+    val id: String,
+    val kind: GpsActivityKind,
+    val title: String,
+    val startedAt: Long,
+    val durationSeconds: Int,
+    val distanceMeters: Double,
+    val caloriesBurned: Int,
+    val points: List<GpsPoint> = emptyList(),
+    val cheers: Int = 0,
+)
+
+@Serializable
+data class DailyWellnessLog(
+    val isoDate: String,
+    val steps: Int = 0,
+    val stepGoal: Int = 7_500,
+    val caloriesIntake: Int = 0,
+    val manualBurnBonus: Int = 0,
+)
+
+@Serializable
+data class FollowerBuddy(
+    val id: String,
+    val name: String,
+    val role: String,
+    val avatarInitials: String,
+    val weeklyWorkouts: Int,
+    val weeklyCalories: Int,
+    val cheeredToday: Boolean = false,
+)
+
 data class FitnessState(
     val profile: Profile? = null,
     val draft: Workout? = null,
@@ -169,4 +216,11 @@ data class FitnessState(
     val restSeconds: Int = 60,
     val reducedMotion: Boolean = false,
     val restDayDate: String? = null,
+    val gpsSessions: List<GpsSession> = emptyList(),
+    val dailyLogs: Map<String, DailyWellnessLog> = emptyMap(),
+    val followersEnabled: Boolean = false,
+    val followers: List<FollowerBuddy> = emptyList(),
+    val cheeredWorkoutIds: Set<String> = emptySet(),
+    val mapboxToken: String = "",
+    val stepGoal: Int = 7_500,
 )

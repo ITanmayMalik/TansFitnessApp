@@ -1,187 +1,476 @@
 package com.alderrhythm.app.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.domain.*
-import java.text.DateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private enum class HistoryView(val title: String) { WORKOUTS("Workouts"), MOVEMENTS("By exercise") }
+private sealed interface FeedItem {
+    val key: String
+    val timestamp: Long
 
-@Composable
-internal fun HistoryScreen(history: List<Workout>, unit: WeightUnit) {
-    var view by rememberSaveable { mutableStateOf(HistoryView.WORKOUTS) }
-    var exerciseId by rememberSaveable { mutableStateOf<String?>(null) }
-    var workoutId by rememberSaveable { mutableStateOf<String?>(null) }
-    val workouts = remember(history) { history.sortedByDescending { it.startedAt } }
-    val exercises = remember(history) {
-        history.asSequence().flatMap { it.sets.asSequence() }.map { it.exercise }.distinctBy { it.id }.sortedBy { it.name }.toList()
+    data class Strength(val workout: Workout) : FeedItem {
+        override val key = "w-${workout.id}"
+        override val timestamp = workout.finishedAt ?: workout.startedAt
     }
-    val selection = exerciseId ?: workoutId
-    fun closeDetails() { exerciseId = null; workoutId = null }
-    BackHandler(enabled = selection != null, onBack = ::closeDetails)
 
-    AnimatedContent(
-        targetState = selection,
-        label = "Activity details",
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
-    ) { selected ->
-        if (selected == null) {
-            Column(Modifier.fillMaxSize()) {
-                Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Activity", style = MaterialTheme.typography.displaySmall)
+    data class Gps(val session: GpsSession) : FeedItem {
+        override val key = "g-${session.id}"
+        override val timestamp = session.startedAt
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HistoryScreen(
+    state: FitnessState,
+    unit: WeightUnit,
+    onToggleActivityCheer: (String) -> Unit,
+    onEnableFollowers: (Boolean) -> Unit,
+    onAddBuddy: (String, String) -> Unit,
+    onRemoveBuddy: (String) -> Unit,
+    onToggleBuddyCheer: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val today = remember { LocalDate.now() }
+    val points = remember(state, today) { GamificationEngine.pointsSummary(state, today) }
+    val badges = remember(state, today) { GamificationEngine.badges(state, today) }
+    val sevenDays = remember(state, today) { GamificationEngine.lastSevenDays(state, today) }
+    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Timeline, 1 = Badges, 2 = Circle
+    var showAddBuddy by rememberSaveable { mutableStateOf(false) }
+    var buddyName by rememberSaveable { mutableStateOf("") }
+    var buddyRole by rememberSaveable { mutableStateOf("") }
+
+    val feed = remember(state.history, state.gpsSessions) {
+        (state.history.map { FeedItem.Strength(it) } + state.gpsSessions.map { FeedItem.Gps(it) })
+            .sortedByDescending { it.timestamp }
+    }
+    val dateFmt = remember { DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()) }
+
+    fun shareRecap(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        runCatching { context.startActivity(Intent.createChooser(intent, "Share workout recap")) }
+    }
+
+    if (showAddBuddy) {
+        AlertDialog(
+            onDismissRequest = { showAddBuddy = false },
+            title = { Text("Add local buddy") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "${workouts.size} ${if (workouts.size == 1) "session" else "sessions"} · ${workouts.sumOf { it.sets.size }} sets logged",
+                        "Stored 100% locally on this device (no cloud account).",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    OutlinedTextField(
+                        value = buddyName,
+                        onValueChange = { buddyName = it },
+                        label = { Text("Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = buddyRole,
+                        onValueChange = { buddyRole = it },
+                        label = { Text("Goal or note (optional)") },
+                        placeholder = { Text("Morning walker") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                PrimaryTabRow(view.ordinal, containerColor = MaterialTheme.colorScheme.background) {
-                    HistoryView.entries.forEach { option ->
-                        Tab(option == view, onClick = { view = option }, text = { Text(option.title) })
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (buddyName.isNotBlank()) {
+                            onAddBuddy(buddyName.trim(), buddyRole.trim())
+                            buddyName = ""
+                            buddyRole = ""
+                            showAddBuddy = false
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddBuddy = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+            },
+        )
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Activity & Rewards", style = MaterialTheme.typography.headlineLarge)
+                SegmentedPillBar(
+                    options = listOf("Timeline", "Badges", "Circle"),
+                    selectedIndex = tab,
+                    onSelect = { tab = it },
+                )
+            }
+        }
+
+        when (tab) {
+            0 -> {
+                if (feed.isEmpty()) {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Your activity feed starts here", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    "Complete a workout or track a GPS walk/ride to earn points and unlock pink milestone badges.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
-                }
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (workouts.isEmpty() || (view == HistoryView.MOVEMENTS && exercises.isEmpty())) {
-                        item {
-                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
-                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("Your first workout awaits", style = MaterialTheme.typography.titleLarge)
-                                    Text("Completed sessions and logged sets will appear here.")
+                } else {
+                    items(feed, key = FeedItem::key) { entry ->
+                        val dateLabel = Instant.ofEpochMilli(entry.timestamp).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFmt)
+                        val cheered = entry.key in state.cheeredWorkoutIds
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 2.dp,
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                when (entry) {
+                                    is FeedItem.Strength -> {
+                                        val w = entry.workout
+                                        val kcal = GamificationEngine.estimateWorkoutCalories(w)
+                                        val pts = GamificationEngine.POINTS_PER_WORKOUT + w.sets.size * GamificationEngine.POINTS_PER_SET
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(w.plan.title, style = MaterialTheme.typography.titleLarge)
+                                            }
+                                            Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                                Text("+$pts pts", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            }
+                                        }
+                                        val status = if (w.endedEarly) "Partial · ${w.sets.size} sets" else "${w.sets.size} sets completed"
+                                        Text(
+                                            "$status · ${w.plan.minutes} min · ~$kcal kcal",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        val recapText = "Custom Fitness App: Completed ${w.plan.title} (${w.plan.minutes} min, ${w.sets.size} sets, ~$kcal kcal, +$pts pts)!"
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FilledTonalButton(
+                                                onClick = { onToggleActivityCheer(entry.key) },
+                                                modifier = Modifier.heightIn(min = 48.dp),
+                                            ) {
+                                                RhythmIcon(RhythmSymbol.HEART, modifier = Modifier.size(16.dp), tint = if (cheered) PumpCoral else MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(if (cheered) "Cheered" else "Cheer")
+                                            }
+                                            OutlinedButton(
+                                                onClick = { shareRecap(recapText) },
+                                                modifier = Modifier.heightIn(min = 48.dp),
+                                            ) {
+                                                RhythmIcon(RhythmSymbol.SHARE, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Share")
+                                            }
+                                        }
+                                    }
+                                    is FeedItem.Gps -> {
+                                        val s = entry.session
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(s.title, style = MaterialTheme.typography.titleLarge)
+                                            }
+                                            Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                                Text("+50 pts", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            }
+                                        }
+                                        OfflineFadedRouteMap(
+                                            points = s.points,
+                                            modifier = Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(16.dp)),
+                                            mini = true,
+                                        )
+                                        Text(
+                                            "${"%.2f".format(s.distanceMeters / 1000.0)} km · ${formatClock(s.durationSeconds)} · ${s.caloriesBurned} kcal",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        val recapText = "Custom Fitness App GPS: ${s.title} — ${"%.2f".format(s.distanceMeters / 1000.0)} km in ${formatClock(s.durationSeconds)} (${s.caloriesBurned} kcal)!"
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FilledTonalButton(
+                                                onClick = { onToggleActivityCheer(entry.key) },
+                                                modifier = Modifier.heightIn(min = 48.dp),
+                                            ) {
+                                                RhythmIcon(RhythmSymbol.HEART, modifier = Modifier.size(16.dp), tint = if (cheered) PumpCoral else MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(if (cheered) "Cheered" else "Cheer")
+                                            }
+                                            OutlinedButton(
+                                                onClick = { shareRecap(recapText) },
+                                                modifier = Modifier.heightIn(min = 48.dp),
+                                            ) {
+                                                RhythmIcon(RhythmSymbol.SHARE, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Share")
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
-                    } else if (view == HistoryView.WORKOUTS) {
-                        items(workouts, key = { it.id }) { workout ->
-                            HistoryRow(workout.plan.title, historyDate(workout.startedAt) + " · ${workout.sets.size} sets", workout.endedEarly) {
-                                workoutId = workout.id
+                    }
+                }
+            }
+
+            1 -> {
+                // Pump House Reward/Reward Points Hero Card
+                item {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(pumpRewardGradient(dark))
+                            .padding(20.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column {
+                                    Text("Your Vitality Points", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${points.totalPoints} pts", style = MaterialTheme.typography.displaySmall)
+                                    Text("Level ${points.level} · ${points.levelTitle}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                }
+                                Box(
+                                    Modifier.size(58.dp).clip(CircleShape).background(PumpGold),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    RhythmIcon(RhythmSymbol.TROPHY, modifier = Modifier.size(28.dp), tint = Color.White)
+                                }
+                            }
+                            LinearProgressIndicator(
+                                progress = { (points.weeklyPoints.toFloat() / points.weeklyTarget.toFloat()).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp)),
+                                color = if (dark) PumpCoral else PumpInk,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.7f),
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("This week's points", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${points.weeklyPoints}/${points.weeklyTarget} pts", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+
+                // 7-Day Activity Capsule Chart
+                item {
+                    val maxKcal = sevenDays.maxOfOrNull { it.caloriesBurned }?.coerceAtLeast(1) ?: 1
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shadowElevation = 1.dp,
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Last 7 days · Active kcal", style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                Modifier.fillMaxWidth().height(88.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
+                                sevenDays.forEachIndexed { idx, d ->
+                                    val frac = (d.caloriesBurned.toFloat() / maxKcal.toFloat()).coerceIn(0.08f, 1f)
+                                    val barColor = if (idx % 2 == 1) PumpCoral else if (dark) Color(0xFFE9EDF7) else PumpInk
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Box(
+                                            Modifier.width(14.dp).height(64.dp).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                            contentAlignment = Alignment.BottomCenter,
+                                        ) {
+                                            Box(Modifier.fillMaxWidth().fillMaxHeight(frac).clip(RoundedCornerShape(99.dp)).background(barColor))
+                                        }
+                                        Text(d.label, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 8 Pink Squircle Badges Grid (Pump House Profile/Jounery style)
+                item {
+                    Text(
+                        "Badges (${badges.count { it.unlocked }}/${badges.size} earned)",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        badges.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                pair.forEach { badge ->
+                                    Surface(
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                        shadowElevation = 1.dp,
+                                    ) {
+                                        Column(
+                                            Modifier.padding(14.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .size(58.dp)
+                                                    .clip(RoundedCornerShape(18.dp))
+                                                    .background(
+                                                        if (badge.unlocked) pumpBadgeGradient()
+                                                        else SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                                    ),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                RhythmIcon(
+                                                    badgeSymbol(badge.id),
+                                                    modifier = Modifier.size(26.dp),
+                                                    tint = if (badge.unlocked) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            Text(badge.title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                                            Text(badge.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                                            Text(
+                                                if (badge.unlocked) "Unlocked" else "${badge.current}/${badge.target}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (badge.unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                // Local-only Optional Followers / Accountability Circle (NO backend!)
+                item {
+                    if (!state.followersEnabled) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Optional local circle", style = MaterialTheme.typography.headlineMedium)
+                                Text(
+                                    "Turn on a private, on-device accountability circle to cheer buddies and keep workout motivation fun — zero backend servers, zero cloud accounts.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Button(
+                                    onClick = { onEnableFollowers(true) },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                ) { Text("Turn on local circle", fontWeight = FontWeight.Bold) }
                             }
                         }
                     } else {
-                        items(exercises, key = { it.id }) { exercise ->
-                            val appearances = workouts.count { workout -> workout.sets.any { it.exercise.id == exercise.id } }
-                            HistoryRow(exercise.name, "$appearances ${if (appearances == 1) "session" else "sessions"}") { exerciseId = exercise.id }
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Your circle (${state.followers.size})", style = MaterialTheme.typography.titleLarge)
+                                FilledTonalButton(
+                                    onClick = { showAddBuddy = true },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text("+ Add buddy") }
+                            }
+                            Text(
+                                "100% local on this device — share your recap cards anytime using Android Share.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
-            }
-        } else {
-            val exercise = exerciseId?.let { id -> exercises.firstOrNull { it.id == id } }
-            val workout = if (exercise == null) workoutId?.let { id -> workouts.firstOrNull { it.id == id } } else null
-            ScreenColumn {
-                SectionBack("All activity", ::closeDetails)
-                Text(exercise?.name ?: workout?.plan?.title ?: "Session", style = MaterialTheme.typography.headlineLarge)
-                if (exercise != null) {
-                    val sessions = workouts.mapNotNull { session ->
-                        val sets = session.sets.filter { it.exercise.id == exercise.id }
-                        if (sets.isEmpty()) null else session to sets
-                    }
-                    if (sessions.size >= 2) {
-                        val (firstSession, firstSets) = sessions.last()
-                        val (latestSession, latestSets) = sessions.first()
-                        val firstBest = firstSets.maxWith(compareBy<SetLog>({ it.load.grams ?: it.load.band?.ordinal ?: 0 }, { it.amount }))
-                        val latestBest = latestSets.maxWith(compareBy<SetLog>({ it.load.grams ?: it.load.band?.ordinal ?: 0 }, { it.amount }))
-                        val unitText = label(exercise.targetUnit).lowercase()
+                if (state.followersEnabled) {
+                    items(state.followers, key = FollowerBuddy::id) { buddy ->
+                        val isPink = state.followers.indexOf(buddy) % 2 == 0
                         Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isPink) PumpCoral else if (dark) PumpInkSurface else PumpInk,
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Best set comparison", style = MaterialTheme.typography.labelLarge)
-                                Text(
-                                    "First (${historyDate(firstSession.startedAt)}): ${firstBest.amount} $unitText · ${loadLabel(firstBest.load, unit)}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    "Latest (${historyDate(latestSession.startedAt)}): ${latestBest.amount} $unitText · ${loadLabel(latestBest.load, unit)}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
+                            Row(
+                                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(buddy.avatarInitials, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(buddy.name, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                                    Text(
+                                        "${buddy.role} · ${buddy.weeklyWorkouts} sessions · ${buddy.weeklyCalories} kcal",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color.White.copy(alpha = 0.88f),
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = { onToggleBuddyCheer(buddy.id) },
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = Color.White,
+                                        contentColor = if (isPink) PumpCoralDeep else PumpInk,
+                                    ),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                ) { Text(if (buddy.cheeredToday) "Sent ♥" else "Cheer") }
                             }
                         }
                     }
-                    sessions.forEach { (session, sets) -> SetSummary(historyDate(session.startedAt), sets, unit) }
-                } else if (workout != null) {
-                    val meta = buildList {
-                        add(historyDate(workout.startedAt))
-                        if (workout.plan.lighter) add("Lighter session")
-                        if (workout.endedEarly) add("Partial session")
-                    }.joinToString(" · ")
-                    Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val checkInNotes = listOfNotNull(
-                        workout.checkIn.sleep.takeIf { it > Severity.NONE }?.let { "Poor sleep: ${label(it)}" },
-                        workout.checkIn.lowEnergy.takeIf { it > Severity.NONE }?.let { "Low energy: ${label(it)}" },
-                        workout.checkIn.hotFlashes.takeIf { it > Severity.NONE }?.let { "Hot flashes: ${label(it)}" },
-                        workout.checkIn.jointPain.takeIf { it > Severity.NONE }?.let { "Joint pain: ${label(it)}" },
-                    )
-                    if (checkInNotes.isNotEmpty()) {
-                        Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Check-in", style = MaterialTheme.typography.labelLarge)
-                                Text(checkInNotes.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
+                    item {
+                        TextButton(
+                            onClick = { onEnableFollowers(false) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text("Hide followers circle") }
                     }
-                    workout.sets.groupBy { it.slot }.toSortedMap().values.forEach { sets ->
-                        SetSummary(sets.first().exercise.name, sets, unit)
-                    }
-                    if (workout.sets.isEmpty()) Text("No sets logged.")
                 }
             }
         }
+        item { Spacer(Modifier.height(10.dp)) }
     }
 }
-
-@Composable
-private fun HistoryRow(title: String, detail: String, partial: Boolean = false, onClick: () -> Unit) {
-    Card(
-        onClick, Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-    ) {
-        Row(
-            Modifier.padding(15.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(detail + if (partial) " · Partial" else "", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            RhythmIcon(RhythmSymbol.NEXT)
-        }
-    }
-}
-
-@Composable
-private fun SetSummary(title: String, sets: List<SetLog>, unit: WeightUnit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            sets.forEachIndexed { index, set ->
-                val amount = "${set.amount} ${label(set.exercise.targetUnit).lowercase()}"
-                Text("Set ${index + 1} · $amount · ${loadLabel(set.load, unit)} · effort ${set.effort}/10")
-            }
-        }
-    }
-}
-
-private fun historyDate(epoch: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(epoch))

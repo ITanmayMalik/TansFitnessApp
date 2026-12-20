@@ -1,9 +1,26 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+val rawMapboxToken = (
+    localProperties.getProperty("MAPBOX_PUBLIC_TOKEN")
+        ?: localProperties.getProperty("MAPBOX_ACCESS_TOKEN")
+        ?: System.getenv("MAPBOX_PUBLIC_TOKEN")
+        ?: ""
+    ).trim()
+val mapboxToken = rawMapboxToken.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.alderrhythm.app"
@@ -17,12 +34,14 @@ android {
         applicationId = "com.alderrhythm.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "2.0"
+        resValue("string", "mapbox_public_token", mapboxToken)
     }
 
     buildFeatures {
         compose = true
+        resValues = true
     }
 
     compileOptions {

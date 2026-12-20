@@ -1,390 +1,450 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package com.alderrhythm.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.alderrhythm.app.R
 import com.alderrhythm.app.domain.*
-import kotlinx.serialization.json.Json
+import java.text.NumberFormat
 import java.util.Locale
 
-private enum class ProfileSection(val title: String) { ROUTINE("Routine"), HEALTH("Health"), EQUIPMENT("Equipment") }
-
-private val profileSaver = Saver<Profile, String>(
-    save = { Json.encodeToString(it) },
-    restore = { Json.decodeFromString<Profile>(it) },
-)
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProfileScreen(
     initial: Profile,
     initialRest: Int,
-    initialReducedMotion: Boolean = false,
+    initialReducedMotion: Boolean,
+    pointsSummary: PointsSummary,
+    unlockedBadges: Int,
+    totalBadges: Int,
+    stepGoal: Int,
+    followersEnabled: Boolean,
+    mapboxToken: String,
     active: Boolean,
     onSave: (Profile, Int) -> Unit,
-    onReducedMotionChange: (Boolean) -> Unit = {},
-    onOpenOnboarding: () -> Unit = {},
+    onStepGoalChange: (Int) -> Unit,
+    onFollowersEnabledChange: (Boolean) -> Unit,
+    onMapboxTokenChange: (String) -> Unit,
+    onReducedMotionChange: (Boolean) -> Unit,
+    onOpenOnboarding: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit,
     onboarding: Boolean,
     busy: Boolean,
 ) {
-    var showGuidance by remember { mutableStateOf(false) }
-    var section by rememberSaveable { mutableStateOf(ProfileSection.ROUTINE) }
-    var profile by rememberSaveable(initial, stateSaver = profileSaver) { mutableStateOf(initial) }
-    var rest by rememberSaveable(initialRest) { mutableStateOf(initialRest.toString()) }
-    var dumbbells by rememberSaveable(initial) { mutableStateOf(stockText(initial.equipment.dumbbells, initial.unit)) }
-    var kettlebells by rememberSaveable(initial) { mutableStateOf(stockText(initial.equipment.kettlebells, initial.unit)) }
-    var plates by rememberSaveable(initial) { mutableStateOf(stockText(initial.equipment.plates, initial.unit)) }
-    var bar by rememberSaveable(initial) { mutableStateOf(initial.equipment.barbellGrams?.let { inputWeight(it, initial.unit) }.orEmpty()) }
-    var machineText by rememberSaveable(initial) {
-        mutableStateOf(ArrayList(Machine.entries.map { machine ->
-            initial.equipment.machineLoads[machine].orEmpty().sorted().joinToString { inputWeight(it, initial.unit) }
-        }))
-    }
+    val context = LocalContext.current
+    val buildToken = remember(context) { context.getString(R.string.mapbox_public_token).trim() }
+
+    var stage by rememberSaveable(initial) { mutableStateOf(initial.stage) }
+    var experience by rememberSaveable(initial) { mutableStateOf(initial.experience) }
+    var unit by rememberSaveable(initial) { mutableStateOf(initial.unit) }
+    var days by rememberSaveable(initial) { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, 7)) }
+    var minutes by rememberSaveable(initial) { mutableIntStateOf(initial.minutesPerSession.coerceIn(5, 120)) }
+    var customMinText by rememberSaveable(initial) { mutableStateOf(initial.minutesPerSession.toString()) }
+    var rest by rememberSaveable(initialRest) { mutableIntStateOf(initialRest.coerceIn(15, 120)) }
+    var stepGoalDraft by rememberSaveable(stepGoal) { mutableIntStateOf(stepGoal) }
+
+    var bone by rememberSaveable(initial) { mutableStateOf(initial.health.boneDensityConcern) }
+    var boneCleared by rememberSaveable(initial) { mutableStateOf(initial.health.boneImpactCleared) }
+    var pelvic by rememberSaveable(initial) { mutableStateOf(initial.health.pelvicFloorSymptoms) }
+    var cardio by rememberSaveable(initial) { mutableStateOf(initial.health.cardiovascularConcern) }
+    var cardioCleared by rememberSaveable(initial) { mutableStateOf(initial.health.cardiovascularCleared) }
+    var joints by rememberSaveable(initial) { mutableStateOf(initial.health.painfulJoints.toList()) }
+
+    var dumbbells by remember(initial) { mutableStateOf(initial.equipment.dumbbells) }
+    var kettlebells by remember(initial) { mutableStateOf(initial.equipment.kettlebells) }
+    var bands by rememberSaveable(initial) { mutableStateOf(initial.equipment.bands.toList()) }
+    var bench by rememberSaveable(initial) { mutableStateOf(initial.equipment.bench) }
+    var bike by rememberSaveable(initial) { mutableStateOf(Machine.STATIONARY_BIKE in initial.equipment.machines) }
+
+    var newWeightText by rememberSaveable { mutableStateOf("") }
+    var newQtyText by rememberSaveable { mutableStateOf("2") }
+    var addAsKb by rememberSaveable { mutableStateOf(false) }
+    var tokenInput by rememberSaveable(mapboxToken) { mutableStateOf(mapboxToken) }
+    var showGuidance by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun changeUnit(unit: WeightUnit) {
-        val from = profile.unit
-        if (from == unit) return
-        dumbbells = convertWeights(dumbbells, from, unit, counted = true)
-        kettlebells = convertWeights(kettlebells, from, unit, counted = true)
-        plates = convertWeights(plates, from, unit, counted = true)
-        bar = convertWeights(bar, from, unit)
-        machineText = ArrayList(machineText.map { convertWeights(it, from, unit) })
-        profile = profile.copy(unit = unit)
+    if (showGuidance) {
+        GuidanceBottomSheet(onDismiss = { showGuidance = false })
     }
 
-    val hasChanges = !onboarding && (
-        profile != initial ||
-            rest != initialRest.toString() ||
-            dumbbells != stockText(initial.equipment.dumbbells, initial.unit) ||
-            kettlebells != stockText(initial.equipment.kettlebells, initial.unit) ||
-            plates != stockText(initial.equipment.plates, initial.unit) ||
-            bar != initial.equipment.barbellGrams?.let { inputWeight(it, initial.unit) }.orEmpty()
-        )
+    val nf = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 } }
 
-    fun save() {
-        val parsedRest = rest.toIntOrNull()
-        if (parsedRest == null || parsedRest !in 15..120) {
-            section = ProfileSection.ROUTINE
-            error = "Choose a rest time from 15 to 120 seconds."
-            return
-        }
-        val unit = profile.unit
-        val updatedEquipment = runCatching {
-            val machineLoads = profile.equipment.machineLoads.toMutableMap()
-            for (machine in profile.equipment.machines) {
-                if (machine == Machine.STATIONARY_BIKE) continue
-                val entered = machineText[machine.ordinal]
-                val entries = entered.split(',').map(String::trim).filter(String::isNotEmpty)
-                if (entries.isNotEmpty()) {
-                    machineLoads[machine] = entries.map { parseWeight(it, unit) }.toSet()
-                } else if (machineLoads[machine]?.isNotEmpty() == true) {
-                    machineLoads.remove(machine)
-                }
-            }
-            profile.equipment.copy(
-                dumbbells = parseStock(dumbbells, unit),
-                kettlebells = parseStock(kettlebells, unit),
-                barbellGrams = bar.takeIf(String::isNotBlank)?.let { parseWeight(it, unit) },
-                plates = parseStock(plates, unit),
-                machineLoads = machineLoads,
-            )
-        }.getOrElse {
-            section = ProfileSection.EQUIPMENT
-            error = "Check your weights and counts. Use positive numbers, such as 5:2 for two 5 ${unit.suffix} weights."
-            return
-        }
-
-        error = null
-        onSave(profile.copy(equipment = updatedEquipment), parsedRest)
-    }
-
-    val header: @Composable () -> Unit = {
-        Column(Modifier.padding(horizontal = 22.dp).padding(top = 20.dp, bottom = 12.dp)) {
-            Text(if (onboarding) "Make it yours" else "Your profile", style = MaterialTheme.typography.displaySmall)
-            Spacer(Modifier.height(5.dp))
-            Text(
-                if (onboarding) "Set up your routine, health needs and equipment." else "Manage the details that shape your training.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(14.dp))
-            PrimaryTabRow(selectedTabIndex = section.ordinal, containerColor = MaterialTheme.colorScheme.background) {
-                ProfileSection.entries.forEach { item ->
-                    Tab(selected = item == section, onClick = { section = item; error = null }, text = { Text(item.title) })
-                }
-            }
-        }
-    }
-    val fields: @Composable ColumnScope.() -> Unit = {
-                    if (active) ProfileNotice("Changes to training or equipment close the active workout and keep its sets.")
-                    when (section) {
-                        ProfileSection.ROUTINE -> {
-                            MenuChoices("Menopause stage", MenopauseStage.entries, profile.stage) { profile = profile.copy(stage = it) }
-                            MenuChoices("Age range", AgeRange.entries, profile.age) { profile = profile.copy(age = it) }
-                            MenuChoices("Training experience", Experience.entries, profile.experience) { profile = profile.copy(experience = it) }
-                            ProfileChips("Days per week", listOf(2, 3), profile.daysPerWeek) { profile = profile.copy(daysPerWeek = it) }
-                            ProfileChips("Minutes per session", (listOf(20, 25, 30, 40, 45) + profile.minutesPerSession).distinct().sorted(), profile.minutesPerSession) {
-                                profile = profile.copy(minutesPerSession = it)
-                            }
-                            ProfileChips("Weight unit", WeightUnit.entries, profile.unit, ::changeUnit)
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Rest timer presets", style = MaterialTheme.typography.titleMedium)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(30, 45, 60, 90, 120).forEach { seconds ->
-                                        FilterChip(
-                                            selected = rest.toIntOrNull() == seconds,
-                                            onClick = { rest = seconds.toString(); error = null },
-                                            label = { Text("${seconds}s") },
-                                        )
-                                    }
-                                }
-                            }
-                            OutlinedTextField(
-                                rest, { rest = it }, Modifier.fillMaxWidth(), singleLine = true,
-                                label = { Text("Rest timer seconds") },
-                                supportingText = { Text("15–120 seconds") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            )
-                            HorizontalDivider()
-                            Toggle("Reduced motion for coach", initialReducedMotion, onReducedMotionChange)
-                            Text(
-                                "Step-by-step coach poses instead of continuous animation.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            ProfileNotice("SteadyRise offers general fitness guidance. Check with your clinician before starting or changing your routine.")
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { showGuidance = true }) { Text("Research & guidance") }
-                                OutlinedButton(onClick = onOpenOnboarding) { Text("Open guided setup") }
-                            }
-                            BackupActions(onExport, onImport, busy)
-                        }
-                        ProfileSection.HEALTH -> {
-                            val health = profile.health
-                            Text("Health considerations", style = MaterialTheme.typography.headlineMedium)
-                            Toggle("Osteoporosis or osteopenia", health.boneDensityConcern) {
-                                profile = profile.copy(health = health.copy(boneDensityConcern = it, boneImpactCleared = it && health.boneImpactCleared))
-                            }
-                            if (health.boneDensityConcern) Toggle("Clinician cleared impact exercise", health.boneImpactCleared) {
-                                profile = profile.copy(health = health.copy(boneImpactCleared = it))
-                            }
-                            Toggle("Pelvic floor or prolapse symptoms", health.pelvicFloorSymptoms) {
-                                profile = profile.copy(health = health.copy(pelvicFloorSymptoms = it))
-                            }
-                            Toggle("Heart or blood pressure concerns", health.cardiovascularConcern) {
-                                profile = profile.copy(health = health.copy(cardiovascularConcern = it, cardiovascularCleared = it && health.cardiovascularCleared))
-                            }
-                            if (health.cardiovascularConcern) Toggle("Clinician cleared exercise", health.cardiovascularCleared) {
-                                profile = profile.copy(health = health.copy(cardiovascularCleared = it))
-                            }
-                            HorizontalDivider()
-                            Text("Painful joints", style = MaterialTheme.typography.titleLarge)
-                            Joint.entries.forEach { joint ->
-                                Toggle(label(joint), joint in health.painfulJoints) {
-                                    val joints = if (it) health.painfulJoints + joint else health.painfulJoints - joint
-                                    profile = profile.copy(health = health.copy(painfulJoints = joints))
-                                }
-                            }
-                        }
-                        ProfileSection.EQUIPMENT -> {
-                            val equipment = profile.equipment
-                            val unit = profile.unit.suffix
-                            Text("Your equipment", style = MaterialTheme.typography.headlineMedium)
-                            Text("Leave equipment blank for bodyweight sessions. For weights with quantities, enter 5:2 for two 5 $unit weights. Separate sizes with commas.")
-                            EquipmentField("Dumbbells ($unit)", dumbbells, "5:2, 10:2", profile.unit, counted = true) { dumbbells = it }
-                            val dumbbellPresets = if (profile.unit == WeightUnit.LB) listOf("3:2", "5:2", "8:2", "10:2", "12:2", "15:2")
-                            else listOf("2:2", "3:2", "5:2", "8:2", "10:2")
-                            QuickStockChips("Quick-add dumbbell pairs", dumbbellPresets, dumbbells, profile.unit) { dumbbells = it }
-                            EquipmentField("Kettlebells ($unit)", kettlebells, "8:1, 12:1", profile.unit, counted = true) { kettlebells = it }
-                            val kettlebellPresets = if (profile.unit == WeightUnit.LB) listOf("10:1", "15:1", "20:1")
-                            else listOf("4:1", "8:1", "12:1")
-                            QuickStockChips("Quick-add kettlebells", kettlebellPresets, kettlebells, profile.unit) { kettlebells = it }
-                            EquipmentField("Barbell weight ($unit)", bar, "20", profile.unit, counted = false) { bar = it }
-                            EquipmentField("Plates ($unit)", plates, "2.5:2, 5:2", profile.unit, counted = true) { plates = it }
-                            Toggle("Bench", equipment.bench) { profile = profile.copy(equipment = equipment.copy(bench = it)) }
-                            HorizontalDivider()
-                            Text("Bands", style = MaterialTheme.typography.titleLarge)
-                            BandStrength.entries.forEach { band ->
-                                Toggle(label(band), band in equipment.bands) {
-                                    val bands = if (it) equipment.bands + band else equipment.bands - band
-                                    profile = profile.copy(equipment = equipment.copy(bands = bands))
-                                }
-                            }
-                            Text("Home cardio", style = MaterialTheme.typography.titleLarge)
-                            listOf(Machine.STATIONARY_BIKE).forEach { machine ->
-                                Toggle(label(machine), machine in equipment.machines) {
-                                    val machines = if (it) equipment.machines + machine else equipment.machines - machine
-                                    profile = profile.copy(equipment = equipment.copy(machines = machines))
-                                }
-                            }
-                        }
-                    }
-    }
-    val footer: @Composable () -> Unit = {
-        Surface(tonalElevation = 2.dp) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        // Pump House Profile Hero
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            shadowElevation = 2.dp,
+        ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                if (error == null && hasChanges) {
-                    Text(
-                        "Unsaved changes",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                val advancing = onboarding && section != ProfileSection.EQUIPMENT
-                Button(
-                    onClick = {
-                        if (advancing) section = ProfileSection.entries[section.ordinal + 1] else save()
-                    },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                Box(
+                    Modifier
+                        .size(74.dp)
+                        .clip(CircleShape)
+                        .background(pumpHeroGradient()),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(when {
-                        busy -> "Saving…"
-                        advancing -> "Continue to ${ProfileSection.entries[section.ordinal + 1].title.lowercase()}"
-                        onboarding -> "Build my plan"
-                        else -> "Save profile"
-                    })
+                    RhythmIcon(RhythmSymbol.MARK, modifier = Modifier.size(34.dp), tint = Color.White)
+                }
+                Text("Custom Fitness App", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    "Level ${pointsSummary.level} · ${pointsSummary.levelTitle}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${pointsSummary.totalPoints}", style = MaterialTheme.typography.titleLarge)
+                        Text("Vitality pts", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$unlockedBadges/$totalBadges", style = MaterialTheme.typography.titleLarge)
+                        Text("Badges", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("${days}d · ${minutes}m", style = MaterialTheme.typography.titleLarge)
+                        Text("Schedule", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (!onboarding) {
+                    FilledTonalButton(
+                        onClick = onOpenOnboarding,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Re-run quick setup wizard") }
                 }
             }
         }
-    }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 420.dp
-        Column(Modifier.fillMaxSize()) {
-            if (!compact) header()
-            key(section) {
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                    if (compact) header()
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        content = fields,
+
+        // Schedule & Goals Card
+        ProfileCard("Schedule & daily goals") {
+            Text("Days per week ($days)", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                (1..7).forEach { d ->
+                    FilterChip(
+                        selected = days == d,
+                        onClick = { days = d },
+                        label = { Text("$d") },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     )
-                    if (compact) footer()
                 }
             }
-            if (!compact) footer()
-        }
-    }
-    if (showGuidance) GuidanceSourcesDialog { showGuidance = false }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T : Any> MenuChoices(title: String, choices: List<T>, selected: T, onClick: (T) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            label(selected), {}, readOnly = true, singleLine = true,
-            label = { Text(title) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-        )
-        ExposedDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            choices.forEach { choice ->
-                DropdownMenuItem(text = { Text(label(choice)) }, onClick = { onClick(choice); expanded = false })
+            Text("Minutes per session ($minutes min)", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(5, 10, 15, 20, 25, 30, 45, 60).forEach { m ->
+                    FilterChip(
+                        selected = minutes == m,
+                        onClick = { minutes = m; customMinText = m.toString() },
+                        label = { Text("${m}m") },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = customMinText,
+                onValueChange = { raw ->
+                    customMinText = raw.filter(Char::isDigit).take(3)
+                    customMinText.toIntOrNull()?.takeIf { it in 5..120 }?.let { minutes = it }
+                },
+                label = { Text("Custom minutes (5–120)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("Rest timer ($rest sec)", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(30, 45, 60, 90, 120).forEach { s ->
+                    FilterChip(
+                        selected = rest == s,
+                        onClick = { rest = s },
+                        label = { Text("${s}s") },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Text("Daily step goal ($stepGoalDraft)", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(4_000, 5_000, 7_500, 10_000).forEach { goal ->
+                    FilterChip(
+                        selected = stepGoalDraft == goal,
+                        onClick = { stepGoalDraft = goal; onStepGoalChange(goal) },
+                        label = { Text("%,d".format(goal)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
             }
         }
-    }
-}
 
-@Composable
-private fun <T : Any> ProfileChips(title: String, choices: List<T>, selected: T, onClick: (T) -> Unit) {
-    Column {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            choices.forEach { item ->
-                FilterChip(selected == item, { onClick(item) }, label = { Text(label(item)) })
+        // Equipment & Exact Weights Card
+        ProfileCard("Owned equipment & weights") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WeightUnit.entries.forEach { u ->
+                    FilterChip(
+                        selected = unit == u,
+                        onClick = { unit = u },
+                        label = { Text(label(u)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun ProfileNotice(message: String) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
-        Text(message, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-}
-
-@Composable
-private fun BackupActions(onExport: () -> Unit, onImport: () -> Unit, busy: Boolean) {
-    Text("Backups", style = MaterialTheme.typography.titleLarge)
-    Text("Backup files contain readable health data. Import merges your workout history.")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        OutlinedButton(onClick = onImport, enabled = !busy) { Text("Import backup") }
-        OutlinedButton(onClick = onExport, enabled = !busy) { Text("Export backup") }
-    }
-}
-
-@Composable
-private fun EquipmentField(
-    title: String,
-    value: String,
-    example: String,
-    unit: WeightUnit,
-    counted: Boolean,
-    onChange: (String) -> Unit,
-) {
-    val feedback = if (!counted || value.isBlank()) null else {
-        runCatching { parseStock(value, unit) }.fold(
-            onSuccess = { stock ->
-                stock.joinToString(", ") { "${it.quantity} × ${inputWeight(it.grams, unit)} ${unit.suffix}" } to false
-            },
-            onFailure = {
-                "Use weight:count, such as 5:2 for two 5 ${unit.suffix} weights" to true
-            },
-        )
-    }
-    OutlinedTextField(
-        value, onChange, Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text(title) },
-        placeholder = { Text(example) },
-        isError = feedback?.second == true,
-        supportingText = feedback?.let { (text, _) -> { Text(text) } },
-    )
-}
-
-@Composable
-private fun QuickStockChips(
-    title: String,
-    presets: List<String>,
-    currentValue: String,
-    unit: WeightUnit,
-    onChange: (String) -> Unit,
-) {
-    val existingTokens = currentValue.split(',').map(String::trim).filter(String::isNotEmpty)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            presets.forEach { preset ->
-                val selected = preset in existingTokens
-                val parts = preset.split(':')
-                val labelText = "${parts[0]} ${unit.suffix} ×${parts[1]}"
-                FilterChip(
-                    selected = selected,
-                    onClick = {
-                        val updated = if (selected) existingTokens - preset else existingTokens + preset
-                        onChange(updated.joinToString(", "))
-                    },
-                    label = { Text(labelText) },
+            if (dumbbells.isNotEmpty() || kettlebells.isNotEmpty()) {
+                Text("Tap a weight chip to remove it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    dumbbells.sortedBy { it.grams }.forEach { stock ->
+                        InputChip(
+                            selected = true,
+                            onClick = { dumbbells = dumbbells - stock },
+                            label = { Text("DB ${nf.format(unit.fromGrams(stock.grams))} ${unit.suffix} ×${stock.quantity} ✕") },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                    kettlebells.sortedBy { it.grams }.forEach { stock ->
+                        InputChip(
+                            selected = true,
+                            onClick = { kettlebells = kettlebells - stock },
+                            label = { Text("KB ${nf.format(unit.fromGrams(stock.grams))} ${unit.suffix} ×${stock.quantity} ✕") },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newWeightText,
+                    onValueChange = { newWeightText = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
+                    label = { Text("Weight (${unit.suffix})") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = newQtyText,
+                    onValueChange = { newQtyText = it.filter(Char::isDigit).take(2) },
+                    label = { Text("Qty") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.width(78.dp),
                 )
             }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = !addAsKb, onClick = { addAsKb = false }, label = { Text("Dumbbell") }, modifier = Modifier.heightIn(min = 48.dp))
+                FilterChip(selected = addAsKb, onClick = { addAsKb = true }, label = { Text("Kettlebell") }, modifier = Modifier.heightIn(min = 48.dp))
+                FilledTonalButton(
+                    onClick = {
+                        val w = newWeightText.toDoubleOrNull()
+                        val qty = newQtyText.toIntOrNull()?.coerceIn(1, 20) ?: 1
+                        if (w != null && w > 0 && w <= 500) {
+                            val stock = WeightStock(unit.toGrams(w), qty)
+                            if (addAsKb) kettlebells = kettlebells.filterNot { it.grams == stock.grams } + stock
+                            else dumbbells = dumbbells.filterNot { it.grams == stock.grams } + stock
+                            newWeightText = ""
+                            error = null
+                        } else {
+                            error = "Enter a valid weight between 0.5 and 500 ${unit.suffix}."
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("+ Add weight") }
+            }
+            Text("Resistance bands", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BandStrength.entries.forEach { band ->
+                    val on = band in bands
+                    FilterChip(
+                        selected = on,
+                        onClick = { bands = if (on) bands - band else bands + band },
+                        label = { Text(label(band)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Toggle("Sturdy bench", bench) { bench = it }
+            Toggle("Stationary bike", bike) { bike = it }
+        }
+
+        // Health & Safety Card
+        ProfileCard("Health & joint comfort") {
+            Text("Experience", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Experience.entries.forEach { exp ->
+                    FilterChip(
+                        selected = experience == exp,
+                        onClick = { experience = exp },
+                        label = { Text(label(exp)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Text("Stage", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MenopauseStage.entries.forEach { st ->
+                    FilterChip(
+                        selected = stage == st,
+                        onClick = { stage = st },
+                        label = { Text(label(st)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Toggle("Bone density concern", bone) { bone = it }
+            if (bone) Toggle("Clinician cleared light impact", boneCleared) { boneCleared = it }
+            Toggle("Pelvic floor symptoms", pelvic) { pelvic = it }
+            Toggle("Heart or blood pressure concern", cardio) { cardio = it }
+            if (cardio) Toggle("Clinician cleared exercise", cardioCleared) { cardioCleared = it }
+            Text("Sensitive joints", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Joint.entries.forEach { joint ->
+                    val on = joint in joints
+                    FilterChip(
+                        selected = on,
+                        onClick = { joints = if (on) joints - joint else joints + joint },
+                        label = { Text(label(joint)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            TextButton(onClick = { showGuidance = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Research & medical guidance")
+            }
+        }
+
+        // Save Profile Button
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (active) {
+            Text(
+                "Changing training inputs archives your active workout as a partial session with its logged sets.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Button(
+            enabled = !busy,
+            onClick = {
+                val updated = initial.copy(
+                    stage = stage,
+                    experience = experience,
+                    daysPerWeek = days.coerceIn(1, 7),
+                    minutesPerSession = minutes.coerceIn(5, 120),
+                    unit = unit,
+                    health = HealthFlags(
+                        boneDensityConcern = bone,
+                        boneImpactCleared = bone && boneCleared,
+                        pelvicFloorSymptoms = pelvic,
+                        painfulJoints = joints.toSet(),
+                        cardiovascularConcern = cardio,
+                        cardiovascularCleared = cardio && cardioCleared,
+                    ),
+                    equipment = initial.equipment.copy(
+                        dumbbells = dumbbells,
+                        kettlebells = kettlebells,
+                        bands = bands.toSet(),
+                        bench = bench,
+                        machines = if (bike) setOf(Machine.STATIONARY_BIKE) else emptySet(),
+                    ),
+                )
+                onSave(updated, rest)
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+        ) { Text(if (busy) "Saving…" else "Save profile & plan", fontWeight = FontWeight.Bold) }
+
+        // Mapbox Faded & Local Privacy Settings
+        ProfileCard("Mapbox Faded GPS & privacy") {
+            Text(
+                "Style: mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl (Faded)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                when {
+                    mapboxToken.isNotBlank() -> "Live token saved locally on this device."
+                    buildToken.isNotBlank() -> "Live token loaded from local.properties."
+                    else -> "No key set yet — Track tab uses the built-in offline Faded route map."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = tokenInput,
+                onValueChange = { tokenInput = it },
+                label = { Text("Mapbox public token (pk.…)") },
+                placeholder = { Text("pk.eyJ1…") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FilledTonalButton(
+                onClick = { onMapboxTokenChange(tokenInput.trim()) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Save Mapbox key locally") }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Toggle("Optional local followers circle", followersEnabled, onFollowersEnabledChange)
+            Text(
+                "100% local on-device — zero backend servers or cloud accounts.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Toggle("Reduced motion for animated coach", initialReducedMotion, onReducedMotionChange)
+        }
+
+        // Backups Card
+        ProfileCard("Local backups") {
+            Text(
+                "Export or import JSON backups using Android's file picker.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = onExport,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text("Export") }
+                FilledTonalButton(
+                    onClick = onImport,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text("Import") }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun ProfileCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            content()
         }
     }
 }

@@ -268,6 +268,32 @@ class AlderPlanEngineTest {
         assertTrue(gentleSession.exercises.any { it.exercise.id == "warmup-rolls" })
     }
 
+    @Test fun expandedScheduleSupports1To7Days5To120MinPreviewAndTop5Alternatives() {
+        val fiveMin = Profile(daysPerWeek = 5, minutesPerSession = 5)
+        val fiveDayPlan = engine.weekly(fiveMin, emptyList())
+        assertEquals(5, fiveDayPlan.days.size)
+        assertTrue(fiveDayPlan.days.all { it.minutes == 5 })
+
+        val oneDay = engine.weekly(Profile(daysPerWeek = 1, minutesPerSession = 90), emptyList())
+        assertEquals(1, oneDay.days.size)
+        assertEquals(90, oneDay.days.single().minutes)
+
+        val blocked = Profile(daysPerWeek = 3, health = HealthFlags(cardiovascularConcern = true, cardiovascularCleared = false))
+        assertTrue(engine.weekly(blocked, emptyList()).days.isEmpty())
+        val preview = engine.previewWeekly(blocked, emptyList())
+        assertEquals(3, preview.days.size)
+        assertTrue(preview.notices.first().contains("clearance", ignoreCase = true))
+
+        val loaded = Profile(equipment = Equipment(dumbbells = listOf(WeightStock(3_000, 2)), bands = setOf(BandStrength.LIGHT)))
+        val bone = loaded.copy(health = HealthFlags(boneDensityConcern = true))
+        val boneSession = engine.weekly(bone, emptyList()).days.first()
+        assertTrue(boneSession.exercises.none { it.exercise.id == "dumbbell-rdl" || it.exercise.id == "one-arm-standing-row" })
+        val lowerSlot = boneSession.exercises.indexOfFirst { it.exercise.focus == Focus.LOWER_BODY }
+        val alts = engine.alternatives(bone, Workout("alt", 10, boneSession, CheckIn()), lowerSlot, emptyList())
+        assertTrue(alts.size in 1..5)
+        assertTrue(alts.none { it.exercise.id == "dumbbell-rdl" })
+    }
+
     private fun buildHistory(profile: Profile, sessions: Int): List<Workout> {
         val history = mutableListOf<Workout>()
         repeat(sessions) { i ->

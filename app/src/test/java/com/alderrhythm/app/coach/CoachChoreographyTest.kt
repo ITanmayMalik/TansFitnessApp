@@ -13,12 +13,34 @@ class CoachChoreographyTest {
 
     @Test
     fun everyHomeAndHistoricalMovementHasAnAnimatedCoachRoutine() {
-        assertEquals(29, movements.size)
+        assertEquals(35, movements.size)
         for (movement in movements) {
             val routine = CoachCatalog.find(movement.exercise.id)
             assertNotNull("Missing coach routine for ${movement.exercise.id}", routine)
         }
         assertEquals(movements.size, CoachCatalog.allRoutines().size)
+    }
+
+    @Test
+    fun all586ReferenceExercisesResolveToValidAnimatedCoachRoutines() {
+        val assets = listOf(java.io.File("src/main/assets"), java.io.File("app/src/main/assets"))
+            .first(java.io.File::isDirectory)
+        val catalog = com.alderrhythm.app.catalog.ReferenceCatalog.read(
+            java.io.File(assets, com.alderrhythm.app.catalog.ReferenceCatalog.ASSET_PATH).inputStream(),
+        )
+        assertEquals(586, catalog.size)
+        val all = catalog.browse().flatMap { it.exercises }
+        assertEquals(586, all.size)
+        for (ex in all) {
+            val routine = CoachCatalog.resolveForAnyExercise(ex.id, ex.name, ex.primaryMuscles, ex.equipment, ex.category)
+            assertTrue("Missing keyframes for ${ex.id}", routine.keyframes.size >= 2)
+            assertTrue("Missing title for ${ex.id}", routine.title.isNotBlank())
+            val samples = (0 until 10).map { CoachCatalog.sample(routine, it / 10f).pose }
+            val first = samples.first().allLandmarks()
+            val maxMove = samples.maxOf { pose -> first.zip(pose.allLandmarks()).maxOf { (a, b) -> a.distanceTo(b) } }
+            val breathDelta = samples.maxOf { it.chestExpansion } - samples.minOf { it.chestExpansion }
+            assertTrue("${ex.id} animation must move (move=$maxMove, breath=$breathDelta)", maxMove > 0.025f || breathDelta > 0.02f)
+        }
     }
 
     @Test

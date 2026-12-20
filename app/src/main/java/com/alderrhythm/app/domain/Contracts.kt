@@ -7,6 +7,9 @@ const val MAX_BACKUP_CHARS = 25_000_000
 interface PlanEngine {
     fun weekly(profile: Profile, history: List<Workout>): WeeklyPlan
 
+    /** Always provides a readable home-plan preview even when clinician clearance is pending. */
+    fun previewWeekly(profile: Profile, history: List<Workout>): WeeklyPlan = weekly(profile, history)
+
     fun session(profile: Profile, dayIndex: Int, checkIn: CheckIn, history: List<Workout>): SessionPlan?
 
     fun alternatives(
@@ -31,6 +34,8 @@ interface FitnessRepository {
 
     suspend fun startWorkout(dayIndex: Int, checkIn: CheckIn): Workout
 
+    suspend fun startCustomWorkout(plan: SessionPlan): Workout
+
     suspend fun startRestorativeSession(): Workout
 
     suspend fun substitute(workoutId: String, slot: Int, exerciseId: String)
@@ -52,6 +57,30 @@ interface FitnessRepository {
     )
 
     suspend fun finishWorkout(workoutId: String)
+
+    suspend fun saveGpsSession(session: GpsSession)
+
+    suspend fun updateSteps(isoDate: String, steps: Int)
+
+    suspend fun addSteps(isoDate: String, delta: Int)
+
+    suspend fun setStepGoal(goal: Int)
+
+    suspend fun updateCaloriesIntake(isoDate: String, calories: Int)
+
+    suspend fun addCaloriesIntake(isoDate: String, delta: Int)
+
+    suspend fun setFollowersEnabled(enabled: Boolean)
+
+    suspend fun addFollowerBuddy(name: String, role: String)
+
+    suspend fun removeFollowerBuddy(id: String)
+
+    suspend fun toggleBuddyCheer(id: String)
+
+    suspend fun toggleActivityCheer(activityId: String)
+
+    suspend fun setMapboxToken(token: String)
 
     suspend fun exportBackup(): String
 

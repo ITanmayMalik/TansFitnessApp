@@ -4,21 +4,17 @@
     android:viewportHeight="108"
     android:viewportWidth="108"
     android:width="108dp">
-    <path android:fillColor="#51243E" android:pathData="M0,0H108V108H0Z" />
-    <!-- Rising horizon wave -->
+    <path android:fillColor="#FF6079" android:pathData="M0,0H108V108H0Z" />
+    <path android:fillColor="#FF7E93" android:pathData="M0,62C28,38 72,38 108,58V108H0Z" />
+    <!-- Dynamic pulse wave -->
     <path
-        android:pathData="M24,69C36,69 40,51 54,51C68,51 72,33 84,33"
-        android:strokeColor="#FFD9E7"
+        android:pathData="M22,60H36L45,39L57,71L66,50L73,60H86"
+        android:strokeColor="#FFFFFF"
         android:strokeLineCap="round"
-        android:strokeWidth="6.5" />
-    <!-- Soft lower rhythm arc -->
+        android:strokeLineJoin="round"
+        android:strokeWidth="6.8" />
+    <!-- Spark dot -->
     <path
-        android:pathData="M24,80C38,80 48,66 64,66C73,66 79,60 84,56"
-        android:strokeColor="#D9BDF7"
-        android:strokeLineCap="round"
-        android:strokeWidth="4.2" />
-    <!-- Botanical sunrise dot -->
-    <path
-        android:fillColor="#FFD9E7"
-        android:pathData="M84,26m-5,0a5,5 0,1 0,10 0a5,5 0,1 0,-10 0" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M82,30m-5.5,0a5.5,5.5 0,1 0,11 0a5.5,5.5 0,1 0,-11 0" />
 </vector>

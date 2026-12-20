@@ -23,7 +23,7 @@ internal fun decodeBackup(contents: String): FitnessBackup {
     val backup = try {
         fitnessJson.decodeFromString<FitnessBackup>(contents)
     } catch (_: SerializationException) {
-        throw IllegalArgumentException("This is not a valid SteadyRise backup.")
+        throw IllegalArgumentException("This is not a valid Custom Fitness App backup.")
     }
     require(backup.version == 1) { "This backup version is unsupported." }
     require(backup.restSeconds in 15..120) { "The backup has an invalid rest time." }
@@ -38,7 +38,9 @@ internal fun decodeBackup(contents: String): FitnessBackup {
 }
 
 internal fun validateProfile(profile: Profile) {
-    require(profile.daysPerWeek in 2..3 && profile.minutesPerSession in 10..60) { "Choose 2 or 3 days and 10 to 60 minutes per session." }
+    require(profile.daysPerWeek in 1..7 && profile.minutesPerSession in 5..120) {
+        "Choose 1 to 7 days and 5 to 120 minutes per session."
+    }
     val equipment = profile.equipment
     require(listOf(equipment.dumbbells, equipment.kettlebells, equipment.plates).all { it.size <= 128 } &&
         equipment.machineLoads.values.all { it.size <= 128 }) { "Enter up to 128 weight entries per equipment type." }
@@ -79,8 +81,8 @@ private fun validateWorkout(workout: Workout) {
     require(workout.id.matches(Regex("[A-Za-z0-9_-]{1,128}")) && workout.startedAt > 0) { "The backup has an invalid workout identifier or date." }
     require(workout.finishedAt == null || workout.finishedAt >= workout.startedAt) { "The backup has an invalid workout end date." }
     val plan = workout.plan
-    require(plan.dayIndex in 0..2 && plan.title.isNotBlank() && plan.title.length <= 256 &&
-        plan.minutes in 5..60 && plan.exercises.size in 1..12) { "The backup has an invalid workout plan." }
+    require(plan.dayIndex in 0..6 && plan.title.isNotBlank() && plan.title.length <= 256 &&
+        plan.minutes in 3..120 && plan.exercises.size in 1..12) { "The backup has an invalid workout plan." }
     require(workout.skippedSlots.all { it in plan.exercises.indices }) { "The backup has an invalid skipped movement." }
     for (prescription in plan.exercises) {
         val (exercise, load, loads, sets, minimum, maximum, tempo) = prescription
