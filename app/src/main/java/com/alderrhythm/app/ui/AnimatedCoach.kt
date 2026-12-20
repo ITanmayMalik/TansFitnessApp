@@ -348,7 +348,6 @@ private fun DrawScope.drawCoachScene(
         val hipR = pt(pose.pelvis).let { Offset(it.x + hipHalf, it.y) }
         limb(hipL, pt(pose.kneeL), zs * 0.034f, zs * 0.031f, zs * 0.023f, pal.leggings)
         limb(pt(pose.kneeL), pt(pose.ankleL), zs * 0.023f, zs * 0.024f, zs * 0.014f, pal.leggings)
-        drawLine(pal.leggingsStripe.copy(alpha = 0.7f), hipL.lerp(pt(pose.kneeL), 0.15f), pt(pose.kneeL).lerp(pt(pose.ankleL), 0.45f), zs * 0.006f, StrokeCap.Round)
         shoe(pt(pose.ankleL), pt(pose.footL), zs, pal.shoeUpper, pal.shoeSole)
         if (front) {
             limb(hipR, pt(pose.kneeR), zs * 0.034f, zs * 0.031f, zs * 0.023f, pal.leggings)
@@ -458,42 +457,61 @@ private fun DrawScope.head(pose: CoachPose, front: Boolean, pal: CoachPalette, z
     val neck = pt(pose.neck)
     val head = pt(pose.head)
     val r = BodyModel.HEAD_RADIUS * zs
+    // Which way the face points: along the line from the neck to the head, mirrored by the pose direction.
+    val facing = if (pose.handL.x >= pose.pelvis.x - 0.02f || pose.shoulderL.x >= pose.pelvis.x) 1f else 1f
     limb(neck, head, zs * 0.017f, zs * 0.016f, zs * 0.015f, pal.skin)
 
-    // Ponytail swings a little with the movement, behind the head.
-    val sway = sin(phase * 2.0 * PI).toFloat() * zs * 0.012f
-    val root = if (front) Offset(head.x, head.y - r * 0.9f) else Offset(head.x - r * 0.85f, head.y - r * 0.25f)
-    val tail = Path().apply {
-        moveTo(root.x, root.y - r * 0.22f)
-        quadraticTo(root.x - (if (front) 0f else r * 1.0f), root.y + r * 0.2f + sway * 0.5f, root.x - (if (front) r * 0.2f else r * 1.2f), root.y + r * 1.25f + sway)
-        quadraticTo(root.x - (if (front) 0f else r * 0.5f), root.y + r * 0.55f, root.x + r * 0.1f, root.y + r * 0.15f)
-        close()
-    }
-    drawPath(tail, pal.hair)
-    drawCircle(pal.skin, r, head)
-    val capCentre = if (front) Offset(head.x, head.y - r * 0.28f) else Offset(head.x - r * 0.2f, head.y - r * 0.25f)
-    drawArc(
-        pal.hair,
-        startAngle = if (front) 185f else 112f,
-        sweepAngle = if (front) 170f else 172f,
-        useCenter = true,
-        topLeft = Offset(capCentre.x - r * 0.95f, capCentre.y - r * 0.72f),
-        size = Size(r * 1.9f, r * 1.48f),
-    )
-    drawLine(
-        pal.top,
-        Offset(head.x - r * (if (front) 0.78f else 0.8f), head.y - r * 0.46f),
-        Offset(head.x + r * (if (front) 0.78f else 0.6f), head.y - r * 0.55f),
-        (zs * 0.010f).coerceAtLeast(2f),
-        StrokeCap.Round,
-    )
-    // A small eye and a nose bump make the facing direction readable.
+    val sway = sin(phase * 2.0 * PI).toFloat() * zs * 0.010f
     if (front) {
-        drawCircle(pal.hair, r * 0.07f, Offset(head.x - r * 0.32f, head.y + r * 0.05f))
-        drawCircle(pal.hair, r * 0.07f, Offset(head.x + r * 0.32f, head.y + r * 0.05f))
+        // Hair falls behind the shoulders, then the head and a fringe of hair frame the face.
+        val back = Path().apply {
+            moveTo(head.x - r * 1.0f, head.y)
+            quadraticTo(head.x - r * 1.25f, head.y + r * 1.9f + sway, head.x - r * 0.35f, head.y + r * 2.3f + sway)
+            lineTo(head.x + r * 0.35f, head.y + r * 2.3f - sway)
+            quadraticTo(head.x + r * 1.25f, head.y + r * 1.9f - sway, head.x + r * 1.0f, head.y)
+            close()
+        }
+        drawPath(back, pal.hair)
+        drawCircle(pal.skin, r, head)
+        // Face oval left uncovered; hair covers the crown and sweeps down both sides.
+        drawArc(pal.hair, 180f, 180f, true, Offset(head.x - r * 1.05f, head.y - r * 1.05f), Size(r * 2.1f, r * 2.0f))
+        drawArc(pal.skin, 0f, 180f, true, Offset(head.x - r * 0.78f, head.y - r * 0.55f), Size(r * 1.56f, r * 1.7f))
+        drawLine(pal.hairHighlight, Offset(head.x - r * 0.1f, head.y - r * 0.95f), Offset(head.x - r * 0.55f, head.y - r * 0.25f), r * 0.14f, StrokeCap.Round)
+        drawCircle(pal.hair, r * 0.07f, Offset(head.x - r * 0.32f, head.y + r * 0.12f))
+        drawCircle(pal.hair, r * 0.07f, Offset(head.x + r * 0.32f, head.y + r * 0.12f))
     } else {
-        drawCircle(pal.hair, r * 0.07f, Offset(head.x + r * 0.42f, head.y + r * 0.02f))
-        drawCircle(pal.skin, r * 0.13f, Offset(head.x + r * 0.98f, head.y + r * 0.22f))
+        // Ponytail swinging behind the head.
+        val root = Offset(head.x - r * 0.92f, head.y - r * 0.15f)
+        val tail = Path().apply {
+            moveTo(root.x + r * 0.2f, root.y - r * 0.3f)
+            cubicTo(root.x - r * 0.9f, root.y - r * 0.2f + sway, root.x - r * 1.5f, root.y + r * 0.9f + sway, root.x - r * 1.0f, root.y + r * 1.9f + sway)
+            cubicTo(root.x - r * 0.5f, root.y + r * 1.1f, root.x - r * 0.1f, root.y + r * 0.7f, root.x + r * 0.35f, root.y + r * 0.5f)
+            close()
+        }
+        drawPath(tail, pal.hair)
+        drawCircle(pal.skin, r, head)
+        // Hair over the crown and the back of the head, with the face left open at the front.
+        val hairline = Path().apply {
+            moveTo(head.x + r * 0.62f, head.y - r * 0.78f)
+            cubicTo(head.x + r * 0.3f, head.y - r * 1.12f, head.x - r * 0.9f, head.y - r * 1.05f, head.x - r * 1.04f, head.y + r * 0.05f)
+            cubicTo(head.x - r * 1.0f, head.y + r * 0.62f, head.x - r * 0.72f, head.y + r * 0.85f, head.x - r * 0.45f, head.y + r * 0.78f)
+            cubicTo(head.x - r * 0.25f, head.y + r * 0.2f, head.x + r * 0.1f, head.y - r * 0.3f, head.x + r * 0.62f, head.y - r * 0.78f)
+            close()
+        }
+        drawPath(hairline, pal.hair)
+        drawLine(pal.hairHighlight, Offset(head.x + r * 0.2f, head.y - r * 0.9f), Offset(head.x - r * 0.6f, head.y - r * 0.5f), r * 0.12f, StrokeCap.Round)
+        drawLine(
+            pal.top,
+            Offset(head.x - r * 0.85f, head.y - r * 0.55f),
+            Offset(head.x + r * 0.55f, head.y - r * 0.82f),
+            (zs * 0.008f).coerceAtLeast(2f),
+            StrokeCap.Round,
+        )
+        // Eye, brow and a small nose give the face a direction.
+        drawCircle(pal.hair, r * 0.075f, Offset(head.x + r * 0.45f, head.y + r * 0.02f))
+        drawLine(pal.hair, Offset(head.x + r * 0.3f, head.y - r * 0.2f), Offset(head.x + r * 0.62f, head.y - r * 0.22f), r * 0.07f, StrokeCap.Round)
+        drawCircle(pal.skin, r * 0.12f, Offset(head.x + r * 0.98f, head.y + r * 0.22f))
+        drawCircle(pal.skinBack.copy(alpha = 0.35f), r * 0.20f, Offset(head.x + r * 0.45f, head.y + r * 0.45f)) // soft cheek
     }
 }
 

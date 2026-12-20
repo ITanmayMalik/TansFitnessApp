@@ -95,7 +95,7 @@ internal fun dailyLogsToImport(current: FitnessState, backup: FitnessBackup): Li
     }
 
 internal fun validateProfile(profile: Profile) {
-    require(profile.daysPerWeek in 1..7 && profile.minutesPerSession in 5..120) {
+    require(profile.daysPerWeek in 1..14 && profile.minutesPerSession in 5..120) {
         "Choose 1 to 7 days and 5 to 120 minutes per session."
     }
     val equipment = profile.equipment

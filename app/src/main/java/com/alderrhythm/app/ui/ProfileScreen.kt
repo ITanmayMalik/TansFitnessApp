@@ -20,6 +20,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.R
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.WeekSchedule
+import com.alderrhythm.app.engine.level
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -53,7 +55,9 @@ internal fun ProfileScreen(
     var stage by rememberSaveable(initial) { mutableStateOf(initial.stage) }
     var experience by rememberSaveable(initial) { mutableStateOf(initial.experience) }
     var unit by rememberSaveable(initial) { mutableStateOf(initial.unit) }
-    var days by rememberSaveable(initial) { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, 7)) }
+    var days by rememberSaveable(initial) { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS)) }
+    var trainDays by rememberSaveable(initial) { mutableStateOf(WeekSchedule.effectiveDays(initial).toList()) }
+    var difficulty by rememberSaveable(initial) { mutableIntStateOf(initial.level()) }
     var minutes by rememberSaveable(initial) { mutableIntStateOf(initial.minutesPerSession.coerceIn(5, 120)) }
     var customMinText by rememberSaveable(initial) { mutableStateOf(initial.minutesPerSession.toString()) }
     var rest by rememberSaveable(initialRest) { mutableIntStateOf(initialRest.coerceIn(15, 120)) }
@@ -145,13 +149,53 @@ internal fun ProfileScreen(
 
         // Schedule & Goals Card
         ProfileCard("Schedule & daily goals") {
-            Text("Days per week ($days)", style = MaterialTheme.typography.labelLarge)
+            Text("Workouts per week ($days)", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                (1..7).forEach { d ->
+                (1..WeekSchedule.MAX_SESSIONS).forEach { d ->
                     FilterChip(
                         selected = days == d,
-                        onClick = { days = d },
+                        onClick = {
+                            days = d
+                            val keep = trainDays.size in WeekSchedule.minDaysFor(d)..minOf(d, 7)
+                            trainDays = WeekSchedule.effectiveDays(
+                                initial.copy(daysPerWeek = d, trainingDays = if (keep) trainDays.toSet() else emptySet()),
+                            ).toList()
+                        },
                         label = { Text("$d") },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Text("Training days (the rest are days off)", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { i, name ->
+                    val d = i + 1
+                    val on = d in trainDays
+                    FilterChip(
+                        selected = on,
+                        onClick = {
+                            trainDays = when {
+                                on -> trainDays - d
+                                trainDays.size < minOf(days, 7) -> trainDays + d
+                                else -> trainDays
+                            }
+                        },
+                        label = { Text(name) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            val dayRule = "${WeekSchedule.minDaysFor(days)}–${minOf(days, 7)} days"
+            if (trainDays.size !in WeekSchedule.minDaysFor(days)..minOf(days, 7)) {
+                Text("Pick $dayRule for $days workouts a week.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            Text("Difficulty", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Gentle", "Steady", "Challenging", "Advanced").forEachIndexed { level, name ->
+                    FilterChip(
+                        selected = difficulty == level,
+                        onClick = { difficulty = level },
+                        label = { Text(name) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
@@ -345,12 +389,14 @@ internal fun ProfileScreen(
             )
         }
         Button(
-            enabled = !busy,
+            enabled = !busy && trainDays.size in WeekSchedule.minDaysFor(days)..minOf(days, 7),
             onClick = {
                 val updated = initial.copy(
                     stage = stage,
                     experience = experience,
-                    daysPerWeek = days.coerceIn(1, 7),
+                    daysPerWeek = days.coerceIn(1, WeekSchedule.MAX_SESSIONS),
+                    trainingDays = trainDays.toSet(),
+                    difficulty = difficulty,
                     minutesPerSession = minutes.coerceIn(5, 120),
                     unit = unit,
                     health = HealthFlags(

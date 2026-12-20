@@ -1,6 +1,6 @@
 # Custom Fitness App
 
-Custom Fitness App is a privacy-first, local-only Android fitness app designed for women in perimenopause and postmenopause. It combines progressive home strength, walking/cardio, mobility, and restorative workouts with a live follow-along animated coach, gamified points and badges, step and calorie tracking, optional local accountability buddies, and GPS ride/walk tracking using Mapbox's **Faded** map style (`mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl`).
+Custom Fitness App is a privacy-first, local-only Android fitness app designed for women in perimenopause and postmenopause. It combines progressive home strength, walking/cardio, mobility, and restorative workouts with a live follow-along animated coach, gamified points and badges, step tracking from the phone sensor, a weekly plan with your chosen training days, and difficulty that adapts to how each workout felt, optional local accountability buddies, and GPS ride/walk tracking using Mapbox's **Faded** map style (`mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl`).
 
 ## Build
 
@@ -23,7 +23,7 @@ With an empty token, the Track tab renders a built-in `Faded`-styled vector rout
 
 ## On-device data
 
-Room (`alder.db`, schema v1) stores the health profile, equipment, active workout, workout history, GPS routes, daily steps/calories logs, and optional local accountability circle under the original `com.alderrhythm.app` application ID so existing data is preserved. DataStore stores rest duration, reduced motion, rest day note, step goal, optional followers toggle, and the local Mapbox public token.
+Room (`alder.db`, schema v1) stores the health profile, equipment, active workout, workout history, GPS routes, daily step logs, and optional local accountability circle under the original `com.alderrhythm.app` application ID so existing data is preserved. DataStore stores rest duration, reduced motion, rest day note, step goal, optional followers toggle, and the local Mapbox public token.
 
 Backup export/import covers the profile, workout history, active workout sets, rest duration, GPS sessions and daily step and calorie logs. The file is unencrypted and contains route locations. If it would exceed the import size limit, the oldest route maps are left out and their totals are kept. Importing keeps existing values on the phone and fills only what is missing. Local buddies, cheers and the other settings are not included. An unsaved GPS route survives rotation and tab navigation while the app process is alive.
 

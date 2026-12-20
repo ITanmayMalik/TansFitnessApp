@@ -60,7 +60,12 @@ data class Profile(
     val stage: MenopauseStage = MenopauseStage.UNSURE,
     val age: AgeRange = AgeRange.PREFER_NOT_TO_SAY,
     val experience: Experience = Experience.NEW,
+    /** Sessions per week, 1..14 (more than 7 means two sessions on some days). */
     val daysPerWeek: Int = 2,
+    /** Days of the week the user trains, as java.time.DayOfWeek values 1 (Mon) to 7 (Sun). Empty = pick sensible defaults. */
+    val trainingDays: Set<Int> = emptySet(),
+    /** 0 gentle, 1 steady, 2 challenging, 3 advanced. Null = derived from experience. */
+    val difficulty: Int? = null,
     val minutesPerSession: Int = 25,
     val unit: WeightUnit = WeightUnit.LB,
     val health: HealthFlags = HealthFlags(),
@@ -79,7 +84,7 @@ data class CheckIn(
 )
 
 @Serializable
-enum class Focus { LOWER_BODY, PUSH, PULL, BALANCE, MOBILITY, CARDIO }
+enum class Focus { LOWER_BODY, PUSH, PULL, BALANCE, MOBILITY, CARDIO, CORE }
 
 @Serializable
 enum class SessionPhase(val title: String) {
@@ -160,6 +165,8 @@ data class Workout(
     val finishedAt: Long? = null,
     val endedEarly: Boolean = false,
     val skippedSlots: Set<Int> = emptySet(),
+    /** How it felt: -1 too easy, 0 just right, 1 too hard. */
+    val feedback: Int? = null,
 )
 
 @Serializable

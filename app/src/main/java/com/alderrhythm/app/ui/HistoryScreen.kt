@@ -134,14 +134,14 @@ internal fun HistoryScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Activity & Rewards", style = MaterialTheme.typography.headlineLarge)
                 SegmentedPillBar(
-                    options = listOf("Timeline", "Badges", "Circle"),
+                    options = listOf("Summary", "Timeline", "Circle"),
                     selectedIndex = tab,
                     onSelect = { tab = it },
                 )
             }
         }
 
-        when (tab) {
+        when (when (tab) { 0 -> 1; 1 -> 0; else -> 2 }) {
             0 -> {
                 if (feed.isEmpty()) {
                     item {
@@ -173,7 +173,6 @@ internal fun HistoryScreen(
                                 when (entry) {
                                     is FeedItem.Strength -> {
                                         val w = entry.workout
-                                        val kcal = GamificationEngine.estimateWorkoutCalories(w)
                                         val pts = GamificationEngine.POINTS_PER_WORKOUT + w.sets.size * GamificationEngine.POINTS_PER_SET
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
@@ -186,11 +185,11 @@ internal fun HistoryScreen(
                                         }
                                         val status = if (w.endedEarly) "Partial · ${w.sets.size} sets" else "${w.sets.size} sets completed"
                                         Text(
-                                            "$status · ${w.plan.minutes} min · ~$kcal kcal",
+                                            "$status · ${w.plan.minutes} min" + when (w.feedback) { -1 -> " · felt easy"; 1 -> " · felt hard"; 0 -> " · felt just right"; else -> "" },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        val recapText = "Custom Fitness App: Completed ${w.plan.title} (${w.plan.minutes} min, ${w.sets.size} sets, ~$kcal kcal, +$pts pts)!"
+                                        val recapText = "Custom Fitness App: Completed ${w.plan.title} (${w.plan.minutes} min, ${w.sets.size} sets, +$pts pts)!"
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             FilledTonalButton(
                                                 onClick = { onToggleActivityCheer(entry.key) },
@@ -227,11 +226,11 @@ internal fun HistoryScreen(
                                             mini = true,
                                         )
                                         Text(
-                                            "${"%.2f".format(s.distanceMeters / 1000.0)} km · ${formatClock(s.durationSeconds)} · ${s.caloriesBurned} kcal",
+                                            "${"%.2f".format(s.distanceMeters / 1000.0)} km · ${formatClock(s.durationSeconds)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        val recapText = "Custom Fitness App GPS: ${s.title} — ${"%.2f".format(s.distanceMeters / 1000.0)} km in ${formatClock(s.durationSeconds)} (${s.caloriesBurned} kcal)!"
+                                        val recapText = "Custom Fitness App GPS: ${s.title} — ${"%.2f".format(s.distanceMeters / 1000.0)} km in ${formatClock(s.durationSeconds)}!"
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             FilledTonalButton(
                                                 onClick = { onToggleActivityCheer(entry.key) },
@@ -296,9 +295,31 @@ internal fun HistoryScreen(
                     }
                 }
 
+                // This week at a glance
+                item {
+                    val weekDays = sevenDays
+                    val weekStart = today.minusDays(6)
+                    val zone = ZoneId.systemDefault()
+                    val weekWorkouts = state.history.count { w -> w.finishedAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() >= weekStart } == true }
+                    val weekMinutes = weekDays.sumOf { it.minutes }
+                    val weekSteps = weekDays.sumOf { it.steps }
+                    val weekKm = state.gpsSessions.filter { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() >= weekStart }.sumOf { it.distanceMeters } / 1000.0
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 1.dp) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Past 7 days", style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                SummaryStat("$weekWorkouts", "Workouts")
+                                SummaryStat("$weekMinutes", "Active min")
+                                SummaryStat("%,d".format(weekSteps), "Steps")
+                                SummaryStat("%.1f".format(weekKm), "km")
+                            }
+                        }
+                    }
+                }
+
                 // 7-Day Activity Capsule Chart
                 item {
-                    val maxKcal = sevenDays.maxOfOrNull { it.caloriesBurned }?.coerceAtLeast(1) ?: 1
+                    val maxKcal = sevenDays.maxOfOrNull { it.steps }?.coerceAtLeast(1) ?: 1
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
@@ -306,14 +327,14 @@ internal fun HistoryScreen(
                         shadowElevation = 1.dp,
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Last 7 days · Active kcal", style = MaterialTheme.typography.titleMedium)
+                            Text("Last 7 days · Steps", style = MaterialTheme.typography.titleMedium)
                             Row(
                                 Modifier.fillMaxWidth().height(88.dp),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.Bottom,
                             ) {
                                 sevenDays.forEachIndexed { idx, d ->
-                                    val frac = (d.caloriesBurned.toFloat() / maxKcal.toFloat()).coerceIn(0.08f, 1f)
+                                    val frac = (d.steps.toFloat() / maxKcal.toFloat()).coerceIn(0.08f, 1f)
                                     val barColor = if (idx % 2 == 1) PumpCoral else if (dark) Color(0xFFE9EDF7) else PumpInk
                                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Box(
@@ -445,7 +466,7 @@ internal fun HistoryScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(buddy.name, style = MaterialTheme.typography.titleMedium, color = Color.White)
                                     Text(
-                                        "${buddy.role} · ${buddy.weeklyWorkouts} sessions · ${buddy.weeklyCalories} kcal",
+                                        "${buddy.role} · ${buddy.weeklyWorkouts} sessions",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.White.copy(alpha = 0.88f),
                                     )
@@ -472,5 +493,13 @@ internal fun HistoryScreen(
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
+    }
+}
+
+@Composable
+private fun SummaryStat(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

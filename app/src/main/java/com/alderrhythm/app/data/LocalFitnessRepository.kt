@@ -17,6 +17,7 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.withTransaction
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.level
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.HomeTraining
 import com.alderrhythm.app.engine.guidedQuickWorkouts
@@ -265,7 +266,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         }
     }
 
-    override suspend fun finishWorkout(workoutId: String) {
+    override suspend fun finishWorkout(workoutId: String, feedback: Int?) {
         database.withTransaction {
             val current = records.snapshot().toFitnessState()
             if (current.history.any { it.id == workoutId }) return@withTransaction
@@ -273,7 +274,15 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             val incomplete = workout.plan.exercises.withIndex().any { (slot, prescription) ->
                 slot !in workout.skippedSlots && workout.sets.count { it.slot == slot } < prescription.sets
             }
-            putWorkout(workout.finish(endedEarly = incomplete))
+            putWorkout(workout.finish(endedEarly = incomplete).copy(feedback = feedback))
+            val profile = current.profile
+            if (profile != null && feedback != null && feedback != 0) {
+                // Too easy raises the level one step; too hard lowers it one step.
+                val next = (profile.level() - feedback).coerceIn(0, 3)
+                if (next != profile.level()) {
+                    records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile.copy(difficulty = next))))
+                }
+            }
         }
     }
 

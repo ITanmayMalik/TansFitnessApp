@@ -26,7 +26,7 @@ class AlderPlanEngineTest {
         val plan = engine.weekly(Profile(daysPerWeek = 3), emptyList())
         assertEquals(3, plan.days.size)
         plan.days.forEach { day ->
-            assertEquals(Focus.entries.toSet(), day.exercises.map { it.exercise.focus }.toSet())
+            assertEquals(Focus.entries.toSet() - Focus.CORE, day.exercises.map { it.exercise.focus }.toSet())
             assertTrue(day.exercises.all { it.loadOptions == listOf(Load()) })
         }
         assertNull(engine.session(Profile(), 2, CheckIn(), emptyList()))

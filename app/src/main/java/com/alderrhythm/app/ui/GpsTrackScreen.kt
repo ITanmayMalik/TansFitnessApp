@@ -252,7 +252,7 @@ internal fun GpsTrackScreen(
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Est. burn: $estCalories kcal", style = MaterialTheme.typography.labelLarge)
+                        Text("${"%.2f".format(distanceMeters / 1000.0)} km", style = MaterialTheme.typography.labelLarge)
                         val paceSpeed = if (elapsedSec > 0 && distanceMeters > 0) {
                             if (kind == GpsActivityKind.BIKE) {
                                 "%.1f km/h".format((distanceMeters / 1000.0) / (elapsedSec / 3600.0))
@@ -373,7 +373,7 @@ internal fun GpsTrackScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(route.title, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "${"%.2f".format(route.distanceMeters / 1000.0)} km · ${formatClock(route.durationSeconds)} · ${route.caloriesBurned} kcal",
+                                    "${"%.2f".format(route.distanceMeters / 1000.0)} km · ${formatClock(route.durationSeconds)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

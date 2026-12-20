@@ -37,7 +37,7 @@ internal fun WorkoutScreen(
     onSubstitute: (Int, String) -> Unit,
     onSkip: (Int) -> Unit,
     onUnskip: (Int) -> Unit,
-    onFinish: () -> Unit,
+    onFinish: (Int?) -> Unit,
     onBack: () -> Unit,
     busy: Boolean,
 ) {
@@ -58,6 +58,7 @@ internal fun WorkoutScreen(
     var showSwapSheet by rememberSaveable { mutableStateOf(false) }
     var showLoadPicker by rememberSaveable { mutableStateOf(false) }
     var showOverviewSheet by rememberSaveable { mutableStateOf(false) }
+    var showFeedback by rememberSaveable { mutableStateOf(false) }
 
     // Live workout elapsed clock (seconds since startedAt)
     var elapsedSec by remember(w.startedAt) {
@@ -99,6 +100,22 @@ internal fun WorkoutScreen(
         idx > slot && idx !in w.skippedSlots && w.sets.count { it.slot == idx } < exercises[idx].sets
     } ?: exercises.indices.firstOrNull { idx ->
         idx != slot && idx !in w.skippedSlots && w.sets.count { it.slot == idx } < exercises[idx].sets
+    }
+
+    if (showFeedback) {
+        AlertDialog(
+            onDismissRequest = { showFeedback = false },
+            title = { Text("How did that workout feel?") },
+            text = { Text("Your answer sets how hard the next workouts are.") },
+            confirmButton = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { showFeedback = false; onFinish(-1) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Too easy, make it harder") }
+                    FilledTonalButton(onClick = { showFeedback = false; onFinish(0) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Just right") }
+                    FilledTonalButton(onClick = { showFeedback = false; onFinish(1) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Too hard, ease off") }
+                    TextButton(onClick = { showFeedback = false; onFinish(null) }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Skip") }
+                }
+            },
+        )
     }
 
     if (showSwapSheet) {
@@ -407,7 +424,7 @@ internal fun WorkoutScreen(
             ) {
                 when {
                     allDone -> Button(
-                        onClick = onFinish,
+                        onClick = { showFeedback = true },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     ) { Text("Finish workout", fontWeight = FontWeight.ExtraBold) }
@@ -435,7 +452,7 @@ internal fun WorkoutScreen(
                 }
                 if (!allDone) {
                     TextButton(
-                        onClick = onFinish,
+                        onClick = { showFeedback = true },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("End & save workout") }

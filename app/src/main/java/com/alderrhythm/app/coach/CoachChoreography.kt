@@ -226,7 +226,7 @@ private fun standingFrontPose(
 
 internal object CoachCatalog {
 
-    private val routines: List<CoachRoutine> = listOf(
+    private val baseRoutines: List<CoachRoutine> = listOf(
         // --- Warm-ups ---
         CoachRoutine(
             exerciseId = "warmup-march",
@@ -1696,6 +1696,8 @@ internal object CoachCatalog {
         ),
     )
 
+    private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines(baseRoutines)
+
     private val byId = routines.associateBy { it.exerciseId }
 
     fun find(exerciseId: String): CoachRoutine? = byId[exerciseId]
@@ -1942,4 +1944,179 @@ internal object CoachCatalog {
             accessibilityDescription = a11y,
         )
     }
+}
+
+
+// ---- Progressive gym movements ------------------------------------------------------------------
+
+private fun unitVec(from: Vec2, to: Vec2): Vec2 {
+    val d = hypot(to.x - from.x, to.y - from.y).coerceAtLeast(1e-4f)
+    return Vec2((to.x - from.x) / d, (to.y - from.y) / d)
+}
+
+/** A side-view pose from the few points that matter; the body model supplies every bone length. */
+private fun sidePose(
+    pelvis: Vec2, shoulder: Vec2, hand: Vec2, elbow: Vec2, knee: Vec2, ankle: Vec2,
+    toeDir: Vec2 = p(1f, 0.25f), head: Vec2? = null, chest: Float = 0f,
+): CoachPose {
+    val dir = unitVec(pelvis, shoulder)
+    val neck = p(shoulder.x + dir.x * 0.04f, shoulder.y + dir.y * 0.04f)
+    val skull = head ?: p(neck.x + dir.x * 0.075f, neck.y + dir.y * 0.075f)
+    val toe = p(ankle.x + toeDir.x * 0.085f, ankle.y + toeDir.y * 0.085f)
+    return CoachPose(
+        head = skull, neck = neck,
+        shoulderL = shoulder, shoulderR = p(shoulder.x - 0.01f, shoulder.y + 0.004f),
+        elbowL = elbow, elbowR = p(elbow.x - 0.01f, elbow.y),
+        handL = hand, handR = p(hand.x - 0.01f, hand.y),
+        pelvis = pelvis,
+        kneeL = knee, kneeR = p(knee.x - 0.008f, knee.y),
+        ankleL = ankle, ankleR = p(ankle.x - 0.01f, ankle.y),
+        footL = toe, footR = p(toe.x - 0.01f, toe.y),
+        chestExpansion = chest,
+    )
+}
+
+private fun squatRoutine(id: String, title: String, equipment: CoachEquipment, a11y: String): CoachRoutine {
+    val held = equipment == CoachEquipment.KETTLEBELL || equipment == CoachEquipment.DUMBBELL_SINGLE
+    val up = sidePose(
+        pelvis = p(0.45f, 0.50f), shoulder = p(0.46f, 0.285f),
+        hand = if (held) p(0.55f, 0.34f) else p(0.70f, 0.30f),
+        elbow = if (held) p(0.50f, 0.40f) else p(0.58f, 0.30f),
+        knee = p(0.48f, 0.67f), ankle = p(0.47f, 0.835f),
+    )
+    val down = sidePose(
+        pelvis = p(0.37f, 0.645f), shoulder = p(0.49f, 0.46f),
+        hand = if (held) p(0.58f, 0.50f) else p(0.72f, 0.45f),
+        elbow = if (held) p(0.53f, 0.57f) else p(0.60f, 0.46f),
+        knee = p(0.56f, 0.66f), ankle = p(0.47f, 0.835f), chest = 0.012f,
+    )
+    return CoachRoutine(
+        exerciseId = id, title = title, view = CoachView.SIDE, prop = CoachProp.NONE, equipment = equipment,
+        cycleSeconds = 4.2f,
+        keyframes = listOf(
+            CoachKeyframe(0.0f, "Stand tall", "Feet shoulder-width apart, chest proud.", BreathPhase.INHALE, up),
+            CoachKeyframe(0.45f, "Sit back and down", "Hips back, knees tracking over toes.", BreathPhase.INHALE, down),
+            CoachKeyframe(0.55f, "Pause", "Keep your heels planted.", BreathPhase.STEADY, down),
+            CoachKeyframe(1.0f, "Drive up", "Exhale and push the floor away.", BreathPhase.EXHALE, up),
+        ),
+        formChecklist = listOf("Keep your heels down.", "Chest tall, back flat.", "Knees track over your toes."),
+        accessibilityDescription = a11y,
+    )
+}
+
+private fun pushupRoutine(): CoachRoutine {
+    val up = sidePose(
+        pelvis = p(0.479f, 0.643f), shoulder = p(0.683f, 0.56f), hand = p(0.70f, 0.82f), elbow = p(0.69f, 0.69f),
+        knee = p(0.325f, 0.706f), ankle = p(0.17f, 0.77f), toeDir = p(0.45f, 0.9f), head = p(0.79f, 0.525f),
+    )
+    val down = sidePose(
+        pelvis = p(0.501f, 0.728f), shoulder = p(0.72f, 0.70f), hand = p(0.70f, 0.82f), elbow = p(0.60f, 0.77f),
+        knee = p(0.335f, 0.749f), ankle = p(0.17f, 0.77f), toeDir = p(0.45f, 0.9f), head = p(0.825f, 0.67f),
+    )
+    return CoachRoutine(
+        exerciseId = "pushup", title = "Push-up", view = CoachView.SIDE, prop = CoachProp.MAT,
+        equipment = CoachEquipment.NONE, cycleSeconds = 3.8f,
+        keyframes = listOf(
+            CoachKeyframe(0.0f, "Strong line", "Head to heels in one straight line.", BreathPhase.INHALE, up),
+            CoachKeyframe(0.5f, "Lower", "Elbows about 45 degrees from your ribs.", BreathPhase.INHALE, down),
+            CoachKeyframe(1.0f, "Press", "Exhale and push the floor away.", BreathPhase.EXHALE, up),
+        ),
+        formChecklist = listOf("Body in one straight line.", "Elbows about 45 degrees.", "Lower to just above the floor."),
+        accessibilityDescription = "Animated coach lowering into a floor push-up and pressing back up in one straight line.",
+    )
+}
+
+private fun plankRoutine(): CoachRoutine {
+    val a = sidePose(
+        pelvis = p(0.482f, 0.725f), shoulder = p(0.70f, 0.695f), hand = p(0.835f, 0.82f), elbow = p(0.70f, 0.82f),
+        knee = p(0.316f, 0.748f), ankle = p(0.15f, 0.77f), toeDir = p(0.45f, 0.9f), head = p(0.81f, 0.66f), chest = 0.004f,
+    )
+    val b = a.copy(pelvis = p(0.482f, 0.715f), chestExpansion = 0.03f)
+    return CoachRoutine(
+        exerciseId = "plank", title = "Forearm plank", view = CoachView.SIDE, prop = CoachProp.MAT,
+        equipment = CoachEquipment.NONE, cycleSeconds = 4.0f,
+        keyframes = listOf(
+            CoachKeyframe(0.0f, "Brace", "Squeeze glutes and brace your abs.", BreathPhase.INHALE, a),
+            CoachKeyframe(0.5f, "Hold steady", "Breathe slowly without sagging.", BreathPhase.EXHALE, b),
+            CoachKeyframe(1.0f, "Hold", "Keep the line from head to heels.", BreathPhase.INHALE, a),
+        ),
+        formChecklist = listOf("Elbows under shoulders.", "Do not let hips sag.", "Breathe steadily."),
+        accessibilityDescription = "Animated coach holding a straight forearm plank while breathing steadily.",
+    )
+}
+
+private fun supermanRoutine(): CoachRoutine {
+    val down = sidePose(
+        pelvis = p(0.46f, 0.80f), shoulder = p(0.67f, 0.795f), hand = p(0.92f, 0.80f), elbow = p(0.80f, 0.80f),
+        knee = p(0.30f, 0.805f), ankle = p(0.13f, 0.805f), toeDir = p(-1f, 0.1f), head = p(0.765f, 0.79f),
+    )
+    val up = sidePose(
+        pelvis = p(0.46f, 0.79f), shoulder = p(0.67f, 0.745f), hand = p(0.92f, 0.67f), elbow = p(0.80f, 0.71f),
+        knee = p(0.31f, 0.75f), ankle = p(0.15f, 0.70f), toeDir = p(-1f, -0.2f), head = p(0.765f, 0.70f), chest = 0.01f,
+    )
+    return CoachRoutine(
+        exerciseId = "superman", title = "Prone superman raise", view = CoachView.SIDE, prop = CoachProp.MAT,
+        equipment = CoachEquipment.NONE, cycleSeconds = 4.2f,
+        keyframes = listOf(
+            CoachKeyframe(0.0f, "Lie long", "Face down, arms reaching forward.", BreathPhase.INHALE, down),
+            CoachKeyframe(0.4f, "Lift", "Exhale and lift arms, chest and legs a little.", BreathPhase.EXHALE, up),
+            CoachKeyframe(0.6f, "Hold", "Squeeze your back and glutes.", BreathPhase.STEADY, up),
+            CoachKeyframe(1.0f, "Lower", "Come down slowly.", BreathPhase.INHALE, down),
+        ),
+        formChecklist = listOf("Look at the floor.", "Lift only a little.", "Squeeze back and glutes."),
+        accessibilityDescription = "Animated coach lying face down lifting arms, chest and legs slightly off the mat, then lowering.",
+    )
+}
+
+private fun birdDogRoutine(): CoachRoutine {
+    val base = sidePose(
+        pelvis = p(0.46f, 0.665f), shoulder = p(0.675f, 0.60f), hand = p(0.68f, 0.83f), elbow = p(0.68f, 0.72f),
+        knee = p(0.46f, 0.83f), ankle = p(0.295f, 0.83f), toeDir = p(-1f, 0.1f),
+        head = p(0.76f, 0.58f),
+    )
+    val reach = base.copy(
+        handL = p(0.93f, 0.585f), elbowL = p(0.80f, 0.59f),
+        ankleR = p(0.13f, 0.665f), kneeR = p(0.295f, 0.665f), footR = p(0.05f, 0.67f),
+    )
+    return CoachRoutine(
+        exerciseId = "bird-dog", title = "Bird dog", view = CoachView.SIDE, prop = CoachProp.MAT,
+        equipment = CoachEquipment.NONE, cycleSeconds = 5.0f,
+        keyframes = listOf(
+            CoachKeyframe(0.0f, "Hands and knees", "Back flat, hands under shoulders.", BreathPhase.INHALE, base),
+            CoachKeyframe(0.4f, "Reach long", "Arm and opposite leg level with your back.", BreathPhase.EXHALE, reach),
+            CoachKeyframe(0.6f, "Pause", "Keep your hips square.", BreathPhase.STEADY, reach),
+            CoachKeyframe(1.0f, "Return", "Slowly come back, then switch sides.", BreathPhase.INHALE, base),
+        ),
+        formChecklist = listOf("Keep your back flat.", "Hips stay square.", "Move slowly and switch sides."),
+        accessibilityDescription = "Animated coach on hands and knees reaching one arm forward and the opposite leg back, then returning.",
+    )
+}
+
+private fun progressiveRoutines(base: List<CoachRoutine>): List<CoachRoutine> {
+    fun alias(from: String, id: String, title: String, equipment: CoachEquipment? = null): CoachRoutine {
+        val src = base.first { it.exerciseId == from }
+        return src.copy(
+            exerciseId = id, title = title, equipment = equipment ?: src.equipment,
+            accessibilityDescription = "Animated coach demonstrating $title.",
+        )
+    }
+    return listOf(
+        squatRoutine("bodyweight-squat", "Bodyweight squat", CoachEquipment.NONE,
+            "Animated coach squatting down until the thighs are level, then standing tall."),
+        squatRoutine("dumbbell-goblet-squat", "Dumbbell goblet squat", CoachEquipment.DUMBBELL_SINGLE,
+            "Animated coach holding a dumbbell at the chest while squatting down and standing."),
+        squatRoutine("kettlebell-goblet-squat", "Kettlebell goblet squat", CoachEquipment.KETTLEBELL,
+            "Animated coach holding a kettlebell at the chest while squatting down and standing."),
+        alias("reverse-lunge", "split-squat", "Split squat"),
+        alias("glute-bridge", "single-leg-bridge", "Single-leg glute bridge"),
+        alias("glute-bridge", "hip-thrust", "Dumbbell hip thrust", CoachEquipment.DUMBBELL_SINGLE),
+        alias("dumbbell-rdl", "barbell-deadlift", "Barbell deadlift", CoachEquipment.BARBELL),
+        pushupRoutine(),
+        alias("overhead-press", "standing-press", "Standing dumbbell shoulder press", CoachEquipment.DUMBBELL_PAIR),
+        alias("dumbbell-bench", "barbell-bench", "Barbell bench press", CoachEquipment.BARBELL),
+        alias("barbell-curl", "dumbbell-curl", "Dumbbell biceps curl", CoachEquipment.DUMBBELL_PAIR),
+        plankRoutine(),
+        birdDogRoutine(),
+        supermanRoutine(),
+    )
 }

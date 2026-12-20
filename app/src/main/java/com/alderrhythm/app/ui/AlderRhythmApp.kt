@@ -257,30 +257,7 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                             }
                         },
                         onResume = { controller.navigate(Routes.WORKOUT) { launchSingleTop = true } },
-                        onStartQuickSpark = {
-                            submit {
-                                val quick = guidedQuickWorkouts.first()
-                                val session = alderEngine.buildGuidedSession(quick, currentProfile, current.history)
-                                    ?: error("No quick movements available for your current profile.")
-                                repository.startCustomWorkout(session)
-                                controller.navigate(Routes.WORKOUT) { launchSingleTop = true }
-                                null
-                            }
-                        },
-                        onStartRestorative = {
-                            submit {
-                                repository.startRestorativeSession()
-                                controller.navigate(Routes.WORKOUT) { launchSingleTop = true }
-                                null
-                            }
-                        },
                         onOpenTrack = { openTab(Routes.TRACK) },
-                        onRestDay = { isoDate ->
-                            submit {
-                                repository.setRestDay(isoDate)
-                                if (isoDate != null) "Rest day noted. Take it easy today." else null
-                            }
-                        },
                         onAddSteps = { iso, delta ->
                             submit {
                                 repository.addSteps(iso, delta)
@@ -291,18 +268,6 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                             submit {
                                 repository.updateSteps(iso, steps)
                                 "Steps updated."
-                            }
-                        },
-                        onAddFuel = { iso, delta ->
-                            submit {
-                                repository.addCaloriesIntake(iso, delta)
-                                null
-                            }
-                        },
-                        onSetFuel = { iso, kcal ->
-                            submit {
-                                repository.updateCaloriesIntake(iso, kcal)
-                                "Calorie fuel updated."
                             }
                         },
                     )
@@ -473,9 +438,9 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                                 null
                             }
                         },
-                        onFinish = {
+                        onFinish = { feedback ->
                             submit {
-                                repository.finishWorkout(workout.id)
+                                repository.finishWorkout(workout.id, feedback)
                                 timer.cancel()
                                 openTab(Routes.HISTORY, restore = false)
                                 "Workout saved (+60 vitality pts)!"

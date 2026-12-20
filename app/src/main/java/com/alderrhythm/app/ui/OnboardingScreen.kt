@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.WeekSchedule
+import com.alderrhythm.app.engine.suggestedLevel
 import java.text.NumberFormat
 
 private enum class EquipKind(val title: String) {
@@ -45,8 +47,10 @@ private enum class EquipKind(val title: String) {
 private enum class Step(val question: String, val hint: String, val symbol: RhythmSymbol) {
     EXPERIENCE("How active have you been lately?", "This sets your starting level.", RhythmSymbol.BOLT),
     STAGE("Where are you in menopause?", "Optional. Pick the closest answer.", RhythmSymbol.FLAME),
-    DAYS("How many days a week can you train?", "Choose what feels doable.", RhythmSymbol.CALENDAR),
+    DAYS("How many workouts a week?", "Up to 14. Above 7 means two workouts on some days.", RhythmSymbol.CALENDAR),
+    DAY_PICKER("Which days do you want to train?", "The days you leave out are your days off.", RhythmSymbol.CALENDAR),
     MINUTES("How long should a session be?", "Short sessions count too.", RhythmSymbol.CLOCK),
+    DIFFICULTY("How hard should workouts be?", "You can change this any time, and we adjust after each workout.", RhythmSymbol.BOLT),
     HEALTH("Anything we should work around?", "Select all that apply.", RhythmSymbol.HEART),
     BONE_CLEARANCE("Has a clinician cleared you for light impact?", "Until then, plans stay low impact.", RhythmSymbol.CHECK),
     HEART_CLEARANCE("Has a clinician cleared you to exercise?", "Workouts stay locked until you have clearance.", RhythmSymbol.HEART),
@@ -78,7 +82,15 @@ internal fun OnboardingScreen(
     var step by rememberSaveable { mutableStateOf(Step.EXPERIENCE) }
     var experience by rememberSaveable { mutableStateOf(initial.experience) }
     var stage by rememberSaveable { mutableStateOf(initial.stage) }
-    var days by rememberSaveable { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, 7)) }
+    var days by rememberSaveable { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS)) }
+    var trainDays by rememberSaveable {
+        mutableStateOf(
+            WeekSchedule.effectiveDays(initial.copy(daysPerWeek = initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS))).toList(),
+        )
+    }
+    var difficultyChoice by rememberSaveable { mutableIntStateOf(initial.difficulty ?: -1) }
+    val difficulty = if (difficultyChoice >= 0) difficultyChoice else experience.suggestedLevel()
+    val dayCountOk = trainDays.size in WeekSchedule.minDaysFor(days)..minOf(days, 7)
     var minutes by rememberSaveable { mutableIntStateOf(initial.minutesPerSession.coerceIn(5, 120)) }
     val presetMinutes = listOf(5, 10, 15, 20, 25, 30, 45, 60)
     var showCustomMin by rememberSaveable { mutableStateOf(minutes !in presetMinutes) }
@@ -131,7 +143,9 @@ internal fun OnboardingScreen(
         stage = stage,
         age = initial.age,
         experience = experience,
-        daysPerWeek = days.coerceIn(1, 7),
+        daysPerWeek = days.coerceIn(1, WeekSchedule.MAX_SESSIONS),
+        trainingDays = trainDays.toSet(),
+        difficulty = difficulty,
         minutesPerSession = minutes.coerceIn(5, 120),
         unit = unit,
         health = HealthFlags(
@@ -236,13 +250,55 @@ internal fun OnboardingScreen(
                         Option("Not sure or prefer not to say", null, stage == MenopauseStage.UNSURE) { stage = MenopauseStage.UNSURE }
                     }
 
-                    Step.DAYS -> (1..7).chunked(4).forEach { row ->
+                    Step.DAYS -> (1..WeekSchedule.MAX_SESSIONS).chunked(4).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { d ->
-                                Tile("$d", if (d == 1) "day" else "days", days == d, Modifier.weight(1f)) { days = d }
+                                Tile("$d", if (d == 1) "workout" else "workouts", days == d, Modifier.weight(1f)) {
+                                    days = d
+                                    // Re-suggest days whenever the count changes so the pick always fits.
+                                    trainDays = WeekSchedule.effectiveDays(
+                                        initial.copy(daysPerWeek = d, trainingDays = trainDays.toSet().takeIf { it.size in WeekSchedule.minDaysFor(d)..minOf(d, 7) } ?: emptySet()),
+                                    ).toList()
+                                }
                             }
                             repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
+                    }
+
+                    Step.DAY_PICKER -> {
+                        val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                        val most = minOf(days, 7)
+                        val least = WeekSchedule.minDaysFor(days)
+                        Text(
+                            if (least == most) "Pick $most days." else "Pick $least to $most days.",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        (1..7).chunked(4).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                row.forEach { d ->
+                                    val on = d in trainDays
+                                    Tile(names[d - 1], if (on) "Train" else "Off", on, Modifier.weight(1f), multi = true) {
+                                        trainDays = if (on) trainDays - d else if (trainDays.size < most) trainDays + d else trainDays
+                                    }
+                                }
+                                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                        if (days > 7) {
+                            Text(
+                                "With $days workouts a week, ${days - trainDays.size.coerceAtLeast(1)} of your days get two shorter workouts, one morning and one evening.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Step.DIFFICULTY -> {
+                        Option("Gentle", "Low-load moves, bodyweight and light weights", difficulty == 0) { difficultyChoice = 0 }
+                        Option("Steady", "A mix of bodyweight and light-to-moderate weights", difficulty == 1) { difficultyChoice = 1 }
+                        Option("Challenging", "Gym-style lifts, 3 sets, heavier owned weights", difficulty == 2) { difficultyChoice = 2 }
+                        Option("Advanced", "Barbell and heavy compound lifts, 4 sets", difficulty == 3) { difficultyChoice = 3 }
                     }
 
                     Step.MINUTES -> {
@@ -340,7 +396,7 @@ internal fun OnboardingScreen(
         }
 
         Button(
-            enabled = !busy && (step != Step.JOINTS || joints.isNotEmpty()),
+            enabled = !busy && (step != Step.JOINTS || joints.isNotEmpty()) && (step != Step.DAY_PICKER || dayCountOk),
             onClick = { if (last) onComplete(buildProfile(), initialRest, initialReducedMotion) else step = steps[index + 1] },
             modifier = Modifier
                 .fillMaxWidth()

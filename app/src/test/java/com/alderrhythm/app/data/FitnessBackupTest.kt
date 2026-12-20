@@ -133,14 +133,14 @@ class FitnessBackupTest {
     }
 
     @Test fun validatesExpandedDaysAndSessionMinutes() {
-        val validShort = profile.copy(daysPerWeek = 7, minutesPerSession = 5)
-        assertEquals(7, decodeBackup(encodeBackup(FitnessBackup(1, validShort, emptyList(), 60))).profile?.daysPerWeek)
+        val validShort = profile.copy(daysPerWeek = 14, minutesPerSession = 5)
+        assertEquals(14, decodeBackup(encodeBackup(FitnessBackup(1, validShort, emptyList(), 60))).profile?.daysPerWeek)
         val validLong = profile.copy(daysPerWeek = 1, minutesPerSession = 120)
         assertEquals(120, decodeBackup(encodeBackup(FitnessBackup(1, validLong, emptyList(), 60))).profile?.minutesPerSession)
 
         listOf(
             profile.copy(daysPerWeek = 0),
-            profile.copy(daysPerWeek = 8),
+            profile.copy(daysPerWeek = 15),
             profile.copy(minutesPerSession = 4),
             profile.copy(minutesPerSession = 121),
         ).forEach { invalid ->

@@ -15,6 +15,12 @@ internal data class Movement(
     val requiresBench: Boolean = false,
     val role: MovementRole = MovementRole.MAIN,
     val beginnerFriendly: Boolean = false,
+    /** 0 easy .. 3 advanced; a movement is offered once the user's level reaches its rank. */
+    val rank: Int = 0,
+    /** True for movements added with the harder programme; the original gentle plan never draws on them. */
+    val added: Boolean = false,
+    val impact: Boolean = false,
+    val spinalBending: Boolean = false,
 )
 
 internal data class GuidedQuickWorkout(
@@ -32,15 +38,16 @@ private fun movement(
     timed: Boolean = false, bench: Boolean = false,
     role: MovementRole = MovementRole.MAIN,
     beginnerFriendly: Boolean = false,
+    rank: Int = 0, added: Boolean = false, impact: Boolean = false, spinalBending: Boolean = false,
 ) = Movement(
     Exercise(id, name, focus, directions, if (timed) TargetUnit.SECONDS else TargetUnit.REPS),
-    joints.toSet(), gear, pieces, machine, bench, role, beginnerFriendly,
+    joints.toSet(), gear, pieces, machine, bench, role, beginnerFriendly, rank, added, impact, spinalBending,
 )
 
 private val lower = arrayOf(Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT)
 private val upper = arrayOf(Joint.NECK, Joint.SHOULDER, Joint.ELBOW, Joint.WRIST)
 
-internal val movements = listOf(
+private val baseMovements = listOf(
     // Warm-up movements (timed, gentle joint preparation)
     movement("warmup-march", "Gentle warm-up march", Focus.MOBILITY,
         "March easily in place with relaxed arm swings. Breathe naturally and keep the pace gentle to warm up your joints and circulation.",
@@ -133,6 +140,61 @@ internal val movements = listOf(
         *lower, timed = true, beginnerFriendly = true),
 )
 
+private val progressiveMovements = listOf(
+    // Lower body
+    movement("bodyweight-squat", "Bodyweight squat", Focus.LOWER_BODY,
+        "Feet shoulder-width apart. Sit your hips back and down until your thighs are about level, keeping your chest tall and heels down. Exhale as you stand.",
+        *lower, rank = 1, added = true),
+    movement("dumbbell-goblet-squat", "Dumbbell goblet squat", Focus.LOWER_BODY,
+        "Hold one dumbbell upright against your chest. Squat down between your hips with your chest tall, then drive through your heels to stand.",
+        *lower, *upper, gear = Gear.DUMBBELL, rank = 1, added = true),
+    movement("kettlebell-goblet-squat", "Kettlebell goblet squat", Focus.LOWER_BODY,
+        "Hold the kettlebell by the horns against your chest. Squat deep while keeping your elbows inside your knees, then stand tall.",
+        *lower, *upper, gear = Gear.KETTLEBELL, rank = 2, added = true),
+    movement("split-squat", "Split squat", Focus.LOWER_BODY,
+        "Take a long stride and keep your feet planted. Lower your back knee toward the floor, then press through your front heel to rise. Do all reps on one side, then switch.",
+        *lower, rank = 2, added = true),
+    movement("single-leg-bridge", "Single-leg glute bridge", Focus.LOWER_BODY,
+        "Lie on your back with one foot planted and the other leg extended. Drive your hips up with your glute, hold for a beat, then lower slowly. The target is per side.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, rank = 2, added = true),
+    movement("hip-thrust", "Dumbbell hip thrust", Focus.LOWER_BODY,
+        "Lie on a mat with a dumbbell across your hips and feet planted. Press through your heels to lift your hips to a straight line, squeeze, then lower slowly.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, gear = Gear.DUMBBELL, rank = 2, added = true),
+    movement("barbell-deadlift", "Barbell deadlift", Focus.LOWER_BODY,
+        "Bar over mid-foot, hips back, flat back. Brace, push the floor away and stand tall, then lower the bar with control. Use only with good technique.",
+        *lower, gear = Gear.BARBELL, rank = 3, added = true, spinalBending = true),
+
+    // Push
+    movement("pushup", "Push-up", Focus.PUSH,
+        "Hands under your shoulders, body in one straight line from head to heels. Lower your chest to just above the floor, then press away as you exhale. Drop to your knees if you need to.",
+        *upper, rank = 2, added = true),
+    movement("standing-press", "Standing dumbbell shoulder press", Focus.PUSH,
+        "Stand tall with a dumbbell in each hand at shoulder height and your ribs down. Press overhead as you exhale, then lower with control.",
+        *upper, Joint.BACK, gear = Gear.DUMBBELL, pieces = 2, rank = 2, added = true),
+    movement("barbell-bench", "Barbell bench press", Focus.PUSH,
+        "Lie on a bench with feet planted and shoulder blades pinched. Lower the bar to mid-chest, then press it up as you exhale. Use a spotter or safety arms.",
+        *upper, Joint.BACK, gear = Gear.BARBELL, bench = true, rank = 3, added = true),
+
+    // Pull
+    movement("dumbbell-curl", "Dumbbell biceps curl", Focus.PULL,
+        "Stand tall with a dumbbell in each hand, elbows pinned to your sides. Curl up without swinging, squeeze, then lower for three seconds.",
+        Joint.ELBOW, Joint.WRIST, gear = Gear.DUMBBELL, pieces = 2, rank = 1, added = true),
+
+    movement("superman", "Prone superman raise", Focus.PULL,
+        "Lie face down with arms reaching forward. Lift your arms, chest and legs a few centimetres by squeezing your back and glutes. Hold for a breath, then lower slowly.",
+        Joint.BACK, Joint.SHOULDER, rank = 1, added = true, spinalBending = true),
+
+    // Core
+    movement("plank", "Forearm plank", Focus.CORE,
+        "Forearms on the floor, elbows under shoulders, body in one straight line. Squeeze your glutes and brace your abs. Breathe steadily and stop before your hips sag.",
+        Joint.SHOULDER, Joint.BACK, timed = true, rank = 1, added = true),
+    movement("bird-dog", "Bird dog", Focus.CORE,
+        "On hands and knees, reach one arm forward and the opposite leg back until they are level with your back. Pause, return slowly, then switch sides.",
+        Joint.SHOULDER, Joint.WRIST, Joint.KNEE, rank = 1, added = true),
+)
+
+internal val movements: List<Movement> = baseMovements + progressiveMovements
+
 internal fun movementById(id: String): Movement? = movements.firstOrNull { it.exercise.id == id }
 
 internal fun sessionPhase(exercise: Exercise): SessionPhase = when (exercise.id) {
@@ -141,7 +203,7 @@ internal fun sessionPhase(exercise: Exercise): SessionPhase = when (exercise.id)
     else -> when (exercise.focus) {
         Focus.LOWER_BODY, Focus.PUSH, Focus.PULL -> SessionPhase.STRENGTH
         Focus.CARDIO -> SessionPhase.CARDIO
-        Focus.BALANCE -> SessionPhase.BALANCE
+        Focus.CORE, Focus.BALANCE -> SessionPhase.BALANCE
         Focus.MOBILITY -> SessionPhase.MOBILITY
     }
 }
@@ -158,6 +220,13 @@ internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id)
     "machine-row", "band-pull", "band-row", "dumbbell-row", "one-arm-standing-row", "scapular-set" -> "Upper Back & Posture"
     "barbell-curl" -> "Biceps & Forearms"
     "tandem", "seated-balance", "single-leg-reach" -> "Core, Hips & Balance"
+    "bodyweight-squat", "dumbbell-goblet-squat", "kettlebell-goblet-squat", "split-squat" -> "Glutes, Quads & Hips"
+    "single-leg-bridge", "hip-thrust", "barbell-deadlift" -> "Glutes, Hamstrings & Hips"
+    "pushup", "barbell-bench" -> "Chest, Shoulders & Arms"
+    "standing-press" -> "Shoulders & Triceps"
+    "dumbbell-curl" -> "Biceps & Forearms"
+    "superman" -> "Back, Glutes & Posture"
+    "plank", "bird-dog" -> "Core & Stability"
     "hand-mobility" -> "Wrists & Hands"
     "breath" -> "Pelvic Floor & Calm Breath"
     "cooldown-stretch" -> "Calves, Chest & Recovery"
@@ -166,7 +235,7 @@ internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id)
         Focus.LOWER_BODY -> "Glutes, Quads & Hips"
         Focus.PUSH -> "Chest, Shoulders & Arms"
         Focus.PULL -> "Upper Back & Posture"
-        Focus.BALANCE -> "Core & Stability"
+        Focus.BALANCE, Focus.CORE -> "Core & Stability"
         Focus.MOBILITY -> "Joints & Mobility"
         Focus.CARDIO -> "Heart & Endurance"
     }

@@ -13,7 +13,7 @@ class CoachChoreographyTest {
 
     @Test
     fun everyHomeAndHistoricalMovementHasAnAnimatedCoachRoutine() {
-        assertEquals(35, movements.size)
+        assertEquals(movements.size, CoachCatalog.allRoutines().size)
         for (movement in movements) {
             val routine = CoachCatalog.find(movement.exercise.id)
             assertNotNull("Missing coach routine for ${movement.exercise.id}", routine)

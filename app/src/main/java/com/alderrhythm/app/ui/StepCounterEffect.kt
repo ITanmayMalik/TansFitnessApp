@@ -1,0 +1,71 @@
+package com.alderrhythm.app.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import java.time.LocalDate
+
+private const val PREFS = "step_counter"
+private const val LAST_TOTAL = "last_total"
+
+/**
+ * Counts steps with the phone's own step sensor. The sensor reports a running total since boot, so
+ * the last total is remembered on the device and only the new steps are added; steps taken while
+ * the app was closed are added the next time it opens. Nothing leaves the phone.
+ */
+@Composable
+internal fun StepCounterEffect(onAddSteps: (String, Int) -> Unit) {
+    val context = LocalContext.current
+    val add by rememberUpdatedState(onAddSteps)
+    var granted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    LaunchedEffect(Unit) {
+        if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            launcher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+    }
+    DisposableEffect(context, granted) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensor = manager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        if (manager == null || sensor == null || !granted) {
+            onDispose {}
+        } else {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    val total = event.values.firstOrNull() ?: return
+                    val last = if (prefs.contains(LAST_TOTAL)) prefs.getFloat(LAST_TOTAL, total) else total
+                    // A total lower than the last one means the phone restarted and counting began again.
+                    val delta = if (total >= last) (total - last).toInt() else total.toInt()
+                    prefs.edit().putFloat(LAST_TOTAL, total).apply()
+                    if (delta > 0) add(LocalDate.now().toString(), delta)
+                }
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+            runCatching { manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL) }
+            onDispose { runCatching { manager.unregisterListener(listener) } }
+        }
+    }
+}

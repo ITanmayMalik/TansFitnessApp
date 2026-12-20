@@ -60,7 +60,8 @@ interface FitnessRepository {
         effort: Int,
     )
 
-    suspend fun finishWorkout(workoutId: String)
+    /** [feedback]: -1 too easy, 0 just right, 1 too hard. It also nudges the difficulty of future plans. */
+    suspend fun finishWorkout(workoutId: String, feedback: Int? = null)
 
     suspend fun saveGpsSession(session: GpsSession)
 
