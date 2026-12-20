@@ -25,10 +25,10 @@ class MediaCatalogTest {
         )
         assertEquals(586, reference.size)
         assertEquals(23, plan.size)
-        assertEquals(60, catalog.exerciseCount)
+        assertEquals(127, catalog.exerciseCount)
         assertEquals(coveredPlan, catalog.exerciseIds.intersect(plan.keys))
         val referenceIds = catalog.exerciseIds - plan.keys
-        assertEquals(50, referenceIds.size)
+        assertEquals(117, referenceIds.size)
         for (id in referenceIds) {
             val exercise = reference.find(id)
             assertNotNull(id, exercise)
@@ -56,6 +56,24 @@ class MediaCatalogTest {
         assertTrue(catalog.find("Dumbbell_Floor_Press")!!.frames.all { "/dumbbell-floor-press/" in it })
         assertNull(catalog.find("Seated_Calf_Raise"))
         assertTrue(catalog.find("leg-press")!!.frames.all { "/leg-press-moving-plate/" in it })
+        // Visually rejected variant mismatches stay unmapped
+        assertNull(catalog.find("Barbell_Shoulder_Press"))
+        assertNull(catalog.find("Russian_Twist"))
+        assertNull(catalog.find("Walking_Treadmill"))
+        assertNull(catalog.find("Mountain_Climbers"))
+        assertNull(catalog.find("Flutter_Kicks"))
+        assertNull(catalog.find("Straight-Arm_Dumbbell_Pullover"))
+        assertNull(catalog.find("Freehand_Jump_Squat"))
+        assertNull(catalog.find("Arm_Circles"))
+        assertNull(catalog.find("scapular-set"))
+        // Spot-check newly verified home-exercise mappings
+        assertTrue(catalog.find("Bicycling_Stationary")!!.frames.single().contains("/stationary-bike/"))
+        assertTrue(catalog.find("One-Arm_Dumbbell_Row")!!.frames.all { "/dumbbell-row/" in it })
+        assertTrue(catalog.find("Pushups")!!.frames.all { "/push-up/" in it })
+        assertTrue(catalog.find("Butt_Lift_Bridge")!!.frames.all { "/glute-bridge/" in it })
+        assertEquals(3, catalog.find("Burpees")!!.frames.size)
+        assertTrue(catalog.find("Split_Squat_with_Dumbbells")!!.frames.all { "/bulgarian-split-squat/" in it })
+        assertTrue(catalog.find("Standing_Military_Press")!!.frames.all { "/overhead-press/" in it })
     }
 
     @Test
@@ -76,7 +94,7 @@ class MediaCatalogTest {
             }
             assertEquals(id, 1, dimensions.distinct().size)
         }
-        assertEquals(110, catalog.imageCount)
+        assertEquals(230, catalog.imageCount)
         assertEquals(catalog.imageCount, distinctFrames.size)
         val packagedFrames = File(assets, "media/images").walkTopDown()
             .filter { it.isFile }

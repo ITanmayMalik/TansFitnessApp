@@ -81,8 +81,8 @@ internal fun HistoryScreen(history: List<Workout>, unit: WeightUnit) {
                 }
             }
         } else {
-            val exercise = exercises.firstOrNull { it.id == selected }
-            val workout = workouts.firstOrNull { it.id == selected }
+            val exercise = exerciseId?.let { id -> exercises.firstOrNull { it.id == id } }
+            val workout = if (exercise == null) workoutId?.let { id -> workouts.firstOrNull { it.id == id } } else null
             ScreenColumn {
                 SectionBack("All activity", ::closeDetails)
                 Text(exercise?.name ?: workout?.plan?.title ?: "Session", style = MaterialTheme.typography.headlineLarge)
@@ -92,19 +92,58 @@ internal fun HistoryScreen(history: List<Workout>, unit: WeightUnit) {
                         if (sets.isEmpty()) null else session to sets
                     }
                     if (sessions.size >= 2) {
-                        val first = sessions.last().second.maxOf { it.amount }
-                        val latest = sessions.first().second.maxOf { it.amount }
-                        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
-                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Best ${label(exercise.targetUnit).lowercase()} in your first and latest sessions", style = MaterialTheme.typography.labelLarge)
-                                Text("$first → $latest", style = MaterialTheme.typography.headlineMedium)
+                        val (firstSession, firstSets) = sessions.last()
+                        val (latestSession, latestSets) = sessions.first()
+                        val firstBest = firstSets.maxWith(compareBy<SetLog>({ it.load.grams ?: it.load.band?.ordinal ?: 0 }, { it.amount }))
+                        val latestBest = latestSets.maxWith(compareBy<SetLog>({ it.load.grams ?: it.load.band?.ordinal ?: 0 }, { it.amount }))
+                        val unitText = label(exercise.targetUnit).lowercase()
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Best set comparison", style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    "First (${historyDate(firstSession.startedAt)}): ${firstBest.amount} $unitText · ${loadLabel(firstBest.load, unit)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    "Latest (${historyDate(latestSession.startedAt)}): ${latestBest.amount} $unitText · ${loadLabel(latestBest.load, unit)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
                             }
                         }
                     }
                     sessions.forEach { (session, sets) -> SetSummary(historyDate(session.startedAt), sets, unit) }
                 } else if (workout != null) {
-                    Text(historyDate(workout.startedAt) + if (workout.endedEarly) " · Partial session" else "", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    workout.sets.groupBy { it.slot }.values.forEach { sets -> SetSummary(sets.first().exercise.name, sets, unit) }
+                    val meta = buildList {
+                        add(historyDate(workout.startedAt))
+                        if (workout.plan.lighter) add("Lighter session")
+                        if (workout.endedEarly) add("Partial session")
+                    }.joinToString(" · ")
+                    Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val checkInNotes = listOfNotNull(
+                        workout.checkIn.sleep.takeIf { it > Severity.NONE }?.let { "Poor sleep: ${label(it)}" },
+                        workout.checkIn.lowEnergy.takeIf { it > Severity.NONE }?.let { "Low energy: ${label(it)}" },
+                        workout.checkIn.hotFlashes.takeIf { it > Severity.NONE }?.let { "Hot flashes: ${label(it)}" },
+                        workout.checkIn.jointPain.takeIf { it > Severity.NONE }?.let { "Joint pain: ${label(it)}" },
+                    )
+                    if (checkInNotes.isNotEmpty()) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Check-in", style = MaterialTheme.typography.labelLarge)
+                                Text(checkInNotes.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                    workout.sets.groupBy { it.slot }.toSortedMap().values.forEach { sets ->
+                        SetSummary(sets.first().exercise.name, sets, unit)
+                    }
                     if (workout.sets.isEmpty()) Text("No sets logged.")
                 }
             }

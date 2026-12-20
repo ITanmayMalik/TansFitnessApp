@@ -30,7 +30,7 @@ The app provides general fitness guidance. For individual restrictions, includin
 
 ## Exercise illustrations
 
-Library rows show illustration availability, and the “With illustrations” filter limits browsing to covered home exercises. Unmatched movements show a visible gap. The bundled media source file records the current coverage.
+Library rows show illustration availability, and the “With illustrations” filter limits browsing to covered home exercises (117 of 586). Unmatched movements show a visible gap. The bundled media source file records the current coverage.
 
 The bundled still images come from [Open Exercise Illustrations at revision 2786aefa](https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732) under CC0. They are AI-generated illustrations that have not been reviewed by a qualified coach. The pose player starts paused, allows manual stepping, and can crossfade between positions. Written exercise instructions remain alongside the images. Source details and the license are bundled under `app/src/main/assets/media`.
 

@@ -21,6 +21,8 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -183,10 +185,24 @@ private fun ExerciseVisualContent(
                         )
                     }
                     if (count > 1) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(onClick = { playing = false; frame = (frame - 1 + count) % count }) { Text("Previous pose") }
-                            FilledTonalButton(onClick = { playing = !playing }) { Text(if (playing) "Pause" else "Play poses") }
-                            TextButton(onClick = { playing = false; frame = (frame + 1) % count }) { Text("Next pose") }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            TextButton(
+                                onClick = { playing = false; frame = (frame - 1 + count) % count },
+                                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Previous pose" },
+                            ) { Text("Previous") }
+                            FilledTonalButton(
+                                onClick = { playing = !playing },
+                                modifier = Modifier.heightIn(min = 48.dp).semantics {
+                                    contentDescription = if (playing) "Pause pose crossfade" else "Play pose crossfade"
+                                },
+                            ) { Text(if (playing) "Pause" else "Play") }
+                            TextButton(
+                                onClick = { playing = false; frame = (frame + 1) % count },
+                                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Next pose" },
+                            ) { Text("Next") }
                         }
                     }
                     Text(

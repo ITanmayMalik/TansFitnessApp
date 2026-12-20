@@ -140,11 +140,16 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
             onSave = { updated, seconds ->
                 submit {
                     val closesWorkout = state.draft != null && profile?.copy(unit = updated.unit) != updated
+                    val hadSets = state.draft?.sets?.isNotEmpty() == true
                     repository.saveProfile(updated)
                     if (closesWorkout) timer.cancel()
                     repository.setRestSeconds(seconds)
                     returnToPlan()
-                    null
+                    when {
+                        closesWorkout && hadSets -> "Profile saved. Active workout saved as a partial session."
+                        closesWorkout -> "Profile saved. Active workout cleared."
+                        else -> "Profile saved."
+                    }
                 }
             },
             onExport = { export.launch("alder-rhythm-backup.json") },
@@ -186,16 +191,19 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                 val day = screen.arguments?.getInt("day") ?: 0
                 ScreenColumn {
                     SectionBack("Training plan") { controller.popBackStack() }
-                    CheckInScreen { checkIn ->
-                        val state = latestState.value
-                        val plan = state.profile?.let { engine.session(it, day, checkIn, state.history) }
-                        if (plan == null) {
-                            scope.launch { messages.showSnackbar("Take a rest day if joint pain is high. If symptoms persist, check with your clinician.") }
-                        } else {
-                            pendingCheckIn = checkIn
-                            controller.navigate(Routes.preview(day)) { launchSingleTop = true }
-                        }
-                    }
+                    CheckInScreen(
+                        onPreview = { checkIn ->
+                            val state = latestState.value
+                            val plan = state.profile?.let { engine.session(it, day, checkIn, state.history) }
+                            if (plan == null) {
+                                scope.launch { messages.showSnackbar("Take a rest day if joint pain is high. If symptoms persist, check with your clinician.") }
+                            } else {
+                                pendingCheckIn = checkIn
+                                controller.navigate(Routes.preview(day)) { launchSingleTop = true }
+                            }
+                        },
+                        onRestDay = ::returnToPlan,
+                    )
                 }
             }
             composable(Routes.PREVIEW, arguments = listOf(navArgument("day") { type = NavType.IntType })) { screen ->
@@ -207,6 +215,7 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                 }
                 PreviewScreen(
                     plan = plan,
+                    unit = profile?.unit ?: WeightUnit.LB,
                     busy = busy,
                     onBack = { controller.popBackStack() },
                     onStart = {
@@ -307,7 +316,7 @@ internal fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun PreviewScreen(plan: SessionPlan?, busy: Boolean, onBack: () -> Unit, onStart: () -> Unit) {
+private fun PreviewScreen(plan: SessionPlan?, unit: WeightUnit, busy: Boolean, onBack: () -> Unit, onStart: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 16.dp),
@@ -323,17 +332,46 @@ private fun PreviewScreen(plan: SessionPlan?, busy: Boolean, onBack: () -> Unit,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.titleMedium,
                 )
+                if (plan.lighter) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        Text(
+                            "Adjusted to a lighter pace based on today's check-in.",
+                            modifier = Modifier.padding(14.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
                 plan.exercises.forEachIndexed { index, prescription ->
                     Card(Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(15.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text("${index + 1}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(prescription.exercise.name, style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ExerciseThumbnail(prescription.exercise.id, prescription.exercise.name, Modifier.size(48.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "${index + 1}. ${prescription.exercise.name}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                                 val sets = if (prescription.sets == 1) "1 set" else "${prescription.sets} sets"
                                 Text(
-                                    "$sets · ${prescription.minimum}–${prescription.maximum} ${label(prescription.exercise.targetUnit).lowercase()}",
+                                    "$sets · ${prescription.minimum}–${prescription.maximum} ${label(prescription.exercise.targetUnit).lowercase()} · ${loadLabel(prescription.load, unit)}",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                prescription.tempo?.let {
+                                    Text(
+                                        "Tempo: $it",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }

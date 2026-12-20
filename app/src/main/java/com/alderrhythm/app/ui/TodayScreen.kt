@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.R
 import com.alderrhythm.app.domain.FitnessState
@@ -71,6 +72,13 @@ internal fun TodayScreen(
             }
             Spacer(Modifier.height(3.dp))
             Text("Weekly sessions", style = MaterialTheme.typography.headlineMedium)
+            if (draft != null) {
+                Text(
+                    "Resume or finish your active workout to start another session.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             plan.days.forEach { session ->
                 SessionRow(session, session.dayIndex == next?.dayIndex, draft != null) { onSession(session.dayIndex) }
             }
@@ -170,8 +178,33 @@ private fun SessionRow(session: SessionPlan, next: Boolean, inProgress: Boolean,
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(label, style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Session ${session.dayIndex + 1} · $label", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                    if (next && !inProgress) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Text(
+                                "Up next",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
                 Text("${session.minutes} min · ${session.exercises.size} movements", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val names = session.exercises.take(3).map { it.exercise.name }
+                val remaining = session.exercises.size - names.size
+                val preview = names.joinToString(" · ") + if (remaining > 0) " · +$remaining more" else ""
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (!inProgress) RhythmIcon(RhythmSymbol.NEXT)
         }

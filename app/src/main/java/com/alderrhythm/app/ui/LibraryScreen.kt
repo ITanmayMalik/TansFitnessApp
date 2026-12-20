@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -46,6 +45,12 @@ private enum class LibraryGlyph { BOOK, SEARCH, CLOSE, BACK, NEXT, CHEVRON }
 
 private const val clinicianNote =
     "If you have pain, an injury, or questions about which movements are appropriate for you, speak with a qualified clinician."
+private const val MEDIA_SOURCE_URL =
+    "https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732"
+
+@Volatile
+private var cachedReferenceCatalog: ReferenceCatalog? = null
+private val referenceCatalogLock = Any()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -53,11 +58,19 @@ internal fun LibraryScreen() {
     val media by rememberMediaCatalog()
     val assets = LocalContext.current.applicationContext.assets
     var attempt by remember { mutableIntStateOf(0) }
-    val result by produceState<Result<ReferenceCatalog>?>(null, assets, attempt) {
+    val result by produceState<Result<ReferenceCatalog>?>(cachedReferenceCatalog?.let { Result.success(it) }, assets, attempt) {
+        if (cachedReferenceCatalog != null && attempt == 0) {
+            value = Result.success(cachedReferenceCatalog!!)
+            return@produceState
+        }
         value = null
         value = withContext(Dispatchers.IO) {
             try {
-                Result.success(ReferenceCatalog.read(assets.open(ReferenceCatalog.ASSET_PATH)))
+                val loaded = cachedReferenceCatalog ?: synchronized(referenceCatalogLock) {
+                    cachedReferenceCatalog ?: ReferenceCatalog.read(assets.open(ReferenceCatalog.ASSET_PATH))
+                        .also { cachedReferenceCatalog = it }
+                }
+                Result.success(loaded)
             } catch (error: java.io.IOException) {
                 Result.failure(error)
             } catch (error: IllegalArgumentException) {
@@ -101,7 +114,7 @@ internal fun LibraryScreen() {
                 }
             }
         }
-        if (dialog == LibraryDialog.ABOUT) LibraryAbout { dialog = null }
+        if (dialog == LibraryDialog.ABOUT) LibraryAbout(0, 0) { dialog = null }
         return
     }
 
@@ -169,6 +182,12 @@ internal fun LibraryScreen() {
                     label = { Text("With illustrations") },
                     enabled = media != null,
                 )
+                if (narrowed) {
+                    TextButton(
+                        onClick = reset,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Clear filters") }
+                }
             }
         }
         if (media != null) item("visual-coverage") {
@@ -214,7 +233,7 @@ internal fun LibraryScreen() {
     }
 
     when (dialog) {
-        LibraryDialog.ABOUT -> LibraryAbout { dialog = null }
+        LibraryDialog.ABOUT -> LibraryAbout(visualCount, catalog.size) { dialog = null }
         LibraryDialog.CATEGORY -> {
             CatalogPicker("Category", "All categories", catalog.categories, category, { dialog = null }) {
                 category = it
@@ -382,8 +401,7 @@ private fun CatalogOption(label: String, selected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun LibraryAbout(dismiss: () -> Unit) {
-    val uriHandler = LocalUriHandler.current
+private fun LibraryAbout(visualCount: Int, totalCount: Int, dismiss: () -> Unit) {
     var showSource by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = dismiss,
@@ -393,22 +411,30 @@ private fun LibraryAbout(dismiss: () -> Unit) {
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Use this offline reference to explore exercise categories. Your plan applies your health, equipment and experience settings.")
+                Text("Use this offline reference to explore home exercises. Your plan applies your health, equipment and experience settings.")
                 Text(clinicianNote)
-                Text("Exercise data from the Free Exercise DB contributors, released under the Unlicense.")
+                Text("Exercise data: Free Exercise DB contributors, released under The Unlicense (reviewed home-only subset).")
+                if (totalCount > 0) {
+                    Text(
+                        "Illustrations ($visualCount of $totalCount home exercises): Open Exercise Illustrations, released under CC0 1.0 Universal. Illustrations are AI-generated and have not been reviewed by a qualified coach. Exercises without a verified visual match stay marked as pending.",
+                    )
+                } else {
+                    Text(
+                        "Illustrations: Open Exercise Illustrations, released under CC0 1.0 Universal. Illustrations are AI-generated and have not been reviewed by a qualified coach. Exercises without a verified visual match stay marked as pending.",
+                    )
+                }
                 if (showSource) SelectionContainer {
-                    Text(ReferenceCatalog.SOURCE_URL, color = MaterialTheme.colorScheme.primary)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Exercise catalog:", style = MaterialTheme.typography.labelMedium)
+                        Text(ReferenceCatalog.SOURCE_URL, color = MaterialTheme.colorScheme.primary)
+                        Text("Illustrations:", style = MaterialTheme.typography.labelMedium)
+                        Text(MEDIA_SOURCE_URL, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = {
-                try {
-                    uriHandler.openUri(ReferenceCatalog.SOURCE_URL)
-                } catch (_: IllegalArgumentException) {
-                    showSource = true
-                }
-            }) { Text("View source") }
+            TextButton(onClick = { showSource = !showSource }) { Text(if (showSource) "Hide sources" else "View sources") }
         },
         confirmButton = { TextButton(onClick = dismiss) { Text("Done") } },
     )

@@ -60,6 +60,15 @@ internal fun ProfileScreen(
         profile = profile.copy(unit = unit)
     }
 
+    val hasChanges = !onboarding && (
+        profile != initial ||
+            rest != initialRest.toString() ||
+            dumbbells != stockText(initial.equipment.dumbbells, initial.unit) ||
+            kettlebells != stockText(initial.equipment.kettlebells, initial.unit) ||
+            plates != stockText(initial.equipment.plates, initial.unit) ||
+            bar != initial.equipment.barbellGrams?.let { inputWeight(it, initial.unit) }.orEmpty()
+        )
+
     fun save() {
         val parsedRest = rest.toIntOrNull()
         if (parsedRest == null || parsedRest !in 15..120) {
@@ -73,8 +82,9 @@ internal fun ProfileScreen(
             for (machine in profile.equipment.machines) {
                 if (machine == Machine.STATIONARY_BIKE) continue
                 val entered = machineText[machine.ordinal]
-                if (entered.isNotBlank()) {
-                    machineLoads[machine] = entered.split(',').map { parseWeight(it, unit) }.toSet()
+                val entries = entered.split(',').map(String::trim).filter(String::isNotEmpty)
+                if (entries.isNotEmpty()) {
+                    machineLoads[machine] = entries.map { parseWeight(it, unit) }.toSet()
                 } else if (machineLoads[machine]?.isNotEmpty() == true) {
                     machineLoads.remove(machine)
                 }
@@ -124,6 +134,18 @@ internal fun ProfileScreen(
                                 profile = profile.copy(minutesPerSession = it)
                             }
                             ProfileChips("Weight unit", WeightUnit.entries, profile.unit, ::changeUnit)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Rest timer presets", style = MaterialTheme.typography.titleMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(30, 45, 60, 90, 120).forEach { seconds ->
+                                        FilterChip(
+                                            selected = rest.toIntOrNull() == seconds,
+                                            onClick = { rest = seconds.toString(); error = null },
+                                            label = { Text("${seconds}s") },
+                                        )
+                                    }
+                                }
+                            }
                             OutlinedTextField(
                                 rest, { rest = it }, Modifier.fillMaxWidth(), singleLine = true,
                                 label = { Text("Rest timer seconds") },
@@ -165,10 +187,16 @@ internal fun ProfileScreen(
                             val unit = profile.unit.suffix
                             Text("Your equipment", style = MaterialTheme.typography.headlineMedium)
                             Text("Leave equipment blank for bodyweight sessions. For weights with quantities, enter 5:2 for two 5 $unit weights. Separate sizes with commas.")
-                            EquipmentField("Dumbbells ($unit)", dumbbells, "5:2, 10:2") { dumbbells = it }
-                            EquipmentField("Kettlebells ($unit)", kettlebells, "8:1, 12:1") { kettlebells = it }
-                            EquipmentField("Barbell weight ($unit)", bar, "20") { bar = it }
-                            EquipmentField("Plates ($unit)", plates, "2.5:2, 5:2") { plates = it }
+                            EquipmentField("Dumbbells ($unit)", dumbbells, "5:2, 10:2", profile.unit, counted = true) { dumbbells = it }
+                            val dumbbellPresets = if (profile.unit == WeightUnit.LB) listOf("3:2", "5:2", "8:2", "10:2", "12:2", "15:2")
+                            else listOf("2:2", "3:2", "5:2", "8:2", "10:2")
+                            QuickStockChips("Quick-add dumbbell pairs", dumbbellPresets, dumbbells, profile.unit) { dumbbells = it }
+                            EquipmentField("Kettlebells ($unit)", kettlebells, "8:1, 12:1", profile.unit, counted = true) { kettlebells = it }
+                            val kettlebellPresets = if (profile.unit == WeightUnit.LB) listOf("10:1", "15:1", "20:1")
+                            else listOf("4:1", "8:1", "12:1")
+                            QuickStockChips("Quick-add kettlebells", kettlebellPresets, kettlebells, profile.unit) { kettlebells = it }
+                            EquipmentField("Barbell weight ($unit)", bar, "20", profile.unit, counted = false) { bar = it }
+                            EquipmentField("Plates ($unit)", plates, "2.5:2, 5:2", profile.unit, counted = true) { plates = it }
                             Toggle("Bench", equipment.bench) { profile = profile.copy(equipment = equipment.copy(bench = it)) }
                             HorizontalDivider()
                             Text("Bands", style = MaterialTheme.typography.titleLarge)
@@ -195,6 +223,13 @@ internal fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                if (error == null && hasChanges) {
+                    Text(
+                        "Unsaved changes",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 val advancing = onboarding && section != ProfileSection.EQUIPMENT
                 Button(
                     onClick = {
@@ -282,40 +317,88 @@ private fun BackupActions(onExport: () -> Unit, onImport: () -> Unit, busy: Bool
 }
 
 @Composable
-private fun EquipmentField(title: String, value: String, example: String, onChange: (String) -> Unit) {
+private fun EquipmentField(
+    title: String,
+    value: String,
+    example: String,
+    unit: WeightUnit,
+    counted: Boolean,
+    onChange: (String) -> Unit,
+) {
+    val feedback = if (!counted || value.isBlank()) null else {
+        runCatching { parseStock(value, unit) }.fold(
+            onSuccess = { stock ->
+                stock.joinToString(", ") { "${it.quantity} × ${inputWeight(it.grams, unit)} ${unit.suffix}" } to false
+            },
+            onFailure = {
+                "Use weight:count, such as 5:2 for two 5 ${unit.suffix} weights" to true
+            },
+        )
+    }
     OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth(), singleLine = true,
         label = { Text(title) },
         placeholder = { Text(example) },
+        isError = feedback?.second == true,
+        supportingText = feedback?.let { (text, _) -> { Text(text) } },
     )
 }
 
-private fun inputWeight(grams: Int, unit: WeightUnit): String =
+@Composable
+private fun QuickStockChips(
+    title: String,
+    presets: List<String>,
+    currentValue: String,
+    unit: WeightUnit,
+    onChange: (String) -> Unit,
+) {
+    val existingTokens = currentValue.split(',').map(String::trim).filter(String::isNotEmpty)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            presets.forEach { preset ->
+                val selected = preset in existingTokens
+                val parts = preset.split(':')
+                val labelText = "${parts[0]} ${unit.suffix} ×${parts[1]}"
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        val updated = if (selected) existingTokens - preset else existingTokens + preset
+                        onChange(updated.joinToString(", "))
+                    },
+                    label = { Text(labelText) },
+                )
+            }
+        }
+    }
+}
+
+internal fun inputWeight(grams: Int, unit: WeightUnit): String =
     String.format(Locale.ROOT, "%.3f", unit.fromGrams(grams)).trimEnd('0').trimEnd('.')
 
-private fun stockText(stock: List<WeightStock>, unit: WeightUnit): String =
+internal fun stockText(stock: List<WeightStock>, unit: WeightUnit): String =
     stock.joinToString { "${inputWeight(it.grams, unit)}:${it.quantity}" }
 
-private fun convertWeights(value: String, from: WeightUnit, to: WeightUnit, counted: Boolean = false): String =
-    value.split(',').joinToString(", ") { entry ->
-        val parts = entry.trim().split(':')
+internal fun convertWeights(value: String, from: WeightUnit, to: WeightUnit, counted: Boolean = false): String =
+    value.split(',').map(String::trim).filter(String::isNotEmpty).joinToString(", ") { entry ->
+        val parts = entry.split(':')
         val weight = runCatching { parseWeight(parts.first(), from) }.getOrNull()
-        if (weight == null || (counted && parts.size != 2)) entry.trim()
+        if (weight == null || (counted && parts.size != 2)) entry
         else {
             val converted = inputWeight(weight, to)
-            if (counted) "$converted:${parts[1]}" else converted
+            if (counted) "$converted:${parts[1].trim()}" else converted
         }
     }
 
-private fun parseWeight(text: String, unit: WeightUnit): Int {
+internal fun parseWeight(text: String, unit: WeightUnit): Int {
     val weight = requireNotNull(text.trim().toDoubleOrNull())
     require(weight.isFinite() && weight > 0 && weight * unit.gramsPerUnit <= 500_000.5)
     return unit.toGrams(weight).also { require(it in 1..500_000) }
 }
 
-private fun parseStock(value: String, unit: WeightUnit): List<WeightStock> {
+internal fun parseStock(value: String, unit: WeightUnit): List<WeightStock> {
     if (value.isBlank()) return emptyList()
-    return value.split(',').map { entry ->
+    return value.split(',').map(String::trim).filter(String::isNotEmpty).map { entry ->
         val parts = entry.split(':')
         require(parts.size == 2)
         val quantity = requireNotNull(parts[1].trim().toIntOrNull())

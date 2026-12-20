@@ -1,4 +1,43 @@
 {
+  "Ab_Roller": {
+    "title": "Ab Roller",
+    "frames": [
+      "media/images/ab-wheel-rollout/start.jpg",
+      "media/images/ab-wheel-rollout/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Arnold_Dumbbell_Press": {
+    "title": "Arnold Dumbbell Press",
+    "frames": [
+      "media/images/arnold-press/start.jpg",
+      "media/images/arnold-press/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Ball_Leg_Curl": {
+    "title": "Ball Leg Curl",
+    "frames": [
+      "media/images/stability-ball-hamstring-curl/start.jpg",
+      "media/images/stability-ball-hamstring-curl/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Band_Pull_Apart": {
     "title": "Band Pull Apart",
     "frames": [
@@ -12,11 +51,37 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Barbell_Bench_Press_-_Medium_Grip": {
+    "title": "Barbell Bench Press - Medium Grip",
+    "frames": [
+      "media/images/bench-press/start.jpg",
+      "media/images/bench-press/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Barbell_Curl": {
     "title": "Barbell Curl",
     "frames": [
       "media/images/barbell-curl/start.jpg",
       "media/images/barbell-curl/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Barbell_Deadlift": {
+    "title": "Barbell Deadlift",
+    "frames": [
+      "media/images/deadlift/start.jpg",
+      "media/images/deadlift/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -43,6 +108,19 @@
     "frames": [
       "media/images/hip-thrusts/start.jpg",
       "media/images/hip-thrusts/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Barbell_Incline_Bench_Press_-_Medium_Grip": {
+    "title": "Barbell Incline Bench Press - Medium Grip",
+    "frames": [
+      "media/images/incline-bench-press/start.jpg",
+      "media/images/incline-bench-press/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -90,6 +168,43 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Bench_Dips": {
+    "title": "Bench Dips",
+    "frames": [
+      "media/images/bench-dip/start.jpg",
+      "media/images/bench-dip/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Bent_Over_Barbell_Row": {
+    "title": "Bent Over Barbell Row",
+    "frames": [
+      "media/images/bent-over-row/start.jpg",
+      "media/images/bent-over-row/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Bicycling_Stationary": {
+    "title": "Bicycling, Stationary",
+    "frames": [
+      "media/images/stationary-bike/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Bodyweight_Squat": {
     "title": "Bodyweight Squat",
     "frames": [
@@ -103,6 +218,21 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Burpees": {
+    "title": "Burpees",
+    "frames": [
+      "media/images/burpees/start.jpg",
+      "media/images/burpees/mid.jpg",
+      "media/images/burpees/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2",
+      "Pose 3"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Butt_Kicks": {
     "title": "Butt Kicks",
     "frames": [
@@ -112,6 +242,30 @@
     "frameLabels": [
       "Pose 1",
       "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Butt_Lift_Bridge": {
+    "title": "Butt Lift (Bridge)",
+    "frames": [
+      "media/images/glute-bridge/start.jpg",
+      "media/images/glute-bridge/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Calf_Stretch_Hands_Against_Wall": {
+    "title": "Calf Stretch Hands Against Wall",
+    "frames": [
+      "media/images/wall-calf-stretch/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
     ],
     "source": "Open Exercise Illustrations",
     "generated": true
@@ -140,11 +294,50 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Close-Grip_Barbell_Bench_Press": {
+    "title": "Close-Grip Barbell Bench Press",
+    "frames": [
+      "media/images/close-grip-bench-press/start.jpg",
+      "media/images/close-grip-bench-press/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Concentration_Curls": {
+    "title": "Concentration Curls",
+    "frames": [
+      "media/images/concentration-curl/start.jpg",
+      "media/images/concentration-curl/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Cross_Body_Hammer_Curl": {
     "title": "Cross Body Hammer Curl",
     "frames": [
       "media/images/cross-body-hammer-curl/start.jpg",
       "media/images/cross-body-hammer-curl/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Crunches": {
+    "title": "Crunches",
+    "frames": [
+      "media/images/crunches/start.jpg",
+      "media/images/crunches/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -164,6 +357,19 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Decline_Barbell_Bench_Press": {
+    "title": "Decline Barbell Bench Press",
+    "frames": [
+      "media/images/decline-bench-press/start.jpg",
+      "media/images/decline-bench-press/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Decline_Crunch": {
     "title": "Decline Crunch",
     "frames": [
@@ -177,11 +383,37 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Decline_Dumbbell_Bench_Press": {
+    "title": "Decline Dumbbell Bench Press",
+    "frames": [
+      "media/images/dumbbell-decline-press/start.jpg",
+      "media/images/dumbbell-decline-press/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Decline_Push-Up": {
     "title": "Decline Push-Up",
     "frames": [
       "media/images/decline-push-up/start.jpg",
       "media/images/decline-push-up/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Dumbbell_Alternate_Bicep_Curl": {
+    "title": "Dumbbell Alternate Bicep Curl",
+    "frames": [
+      "media/images/alternating-dumbbell-curl/start.jpg",
+      "media/images/alternating-dumbbell-curl/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -242,6 +474,58 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Dumbbell_Incline_Row": {
+    "title": "Dumbbell Incline Row",
+    "frames": [
+      "media/images/chest-supported-dumbbell-row/start.jpg",
+      "media/images/chest-supported-dumbbell-row/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Dumbbell_Lunges": {
+    "title": "Dumbbell Lunges",
+    "frames": [
+      "media/images/dumbbell-lunge/start.jpg",
+      "media/images/dumbbell-lunge/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Dumbbell_Rear_Lunge": {
+    "title": "Dumbbell Rear Lunge",
+    "frames": [
+      "media/images/dumbbell-reverse-lunge/start.jpg",
+      "media/images/dumbbell-reverse-lunge/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Dumbbell_Scaption": {
+    "title": "Dumbbell Scaption",
+    "frames": [
+      "media/images/dumbbell-scaption/start.jpg",
+      "media/images/dumbbell-scaption/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Dumbbell_Shoulder_Press": {
     "title": "Dumbbell Shoulder Press",
     "frames": [
@@ -281,11 +565,37 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Dumbbell_Step_Ups": {
+    "title": "Dumbbell Step Ups",
+    "frames": [
+      "media/images/dumbbell-step-up/start.jpg",
+      "media/images/dumbbell-step-up/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "EZ-Bar_Curl": {
     "title": "EZ-Bar Curl",
     "frames": [
       "media/images/ez-bar-curl/start.jpg",
       "media/images/ez-bar-curl/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "EZ-Bar_Skullcrusher": {
+    "title": "EZ-Bar Skullcrusher",
+    "frames": [
+      "media/images/skull-crushers/start.jpg",
+      "media/images/skull-crushers/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -307,6 +617,32 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Exercise_Ball_Crunch": {
+    "title": "Exercise Ball Crunch",
+    "frames": [
+      "media/images/stability-ball-crunch/start.jpg",
+      "media/images/stability-ball-crunch/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "External_Rotation_with_Band": {
+    "title": "External Rotation with Band",
+    "frames": [
+      "media/images/band-external-rotation/start.jpg",
+      "media/images/band-external-rotation/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Fan_Bike": {
     "title": "Fan Bike",
     "frames": [
@@ -318,11 +654,63 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Front_Barbell_Squat": {
+    "title": "Front Barbell Squat",
+    "frames": [
+      "media/images/front-squat/start.jpg",
+      "media/images/front-squat/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Front_Two-Dumbbell_Raise": {
+    "title": "Front Two-Dumbbell Raise",
+    "frames": [
+      "media/images/front-raises/start.jpg",
+      "media/images/front-raises/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Good_Morning": {
     "title": "Good Morning",
     "frames": [
       "media/images/good-morning/start.jpg",
       "media/images/good-morning/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Hammer_Curls": {
+    "title": "Hammer Curls",
+    "frames": [
+      "media/images/hammer-curls/start.jpg",
+      "media/images/hammer-curls/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Handstand_Push-Ups": {
+    "title": "Handstand Push-Ups",
+    "frames": [
+      "media/images/handstand-push-up/start.jpg",
+      "media/images/handstand-push-up/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -370,6 +758,17 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Hug_Knees_To_Chest": {
+    "title": "Hug Knees To Chest",
+    "frames": [
+      "media/images/knees-to-chest/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Inchworm": {
     "title": "Inchworm",
     "frames": [
@@ -388,6 +787,19 @@
     "frames": [
       "media/images/incline-dumbbell-curl/start.jpg",
       "media/images/incline-dumbbell-curl/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Incline_Dumbbell_Flyes": {
+    "title": "Incline Dumbbell Flyes",
+    "frames": [
+      "media/images/incline-dumbbell-fly/start.jpg",
+      "media/images/incline-dumbbell-fly/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -422,11 +834,100 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Internal_Rotation_with_Band": {
+    "title": "Internal Rotation with Band",
+    "frames": [
+      "media/images/band-internal-rotation/start.jpg",
+      "media/images/band-internal-rotation/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Jackknife_Sit-Up": {
+    "title": "Jackknife Sit-Up",
+    "frames": [
+      "media/images/v-up/start.jpg",
+      "media/images/v-up/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Jumping_Jacks": {
+    "title": "Jumping Jacks",
+    "frames": [
+      "media/images/jumping-jacks/start.jpg",
+      "media/images/jumping-jacks/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Kettlebell_Windmill": {
     "title": "Kettlebell Windmill",
     "frames": [
       "media/images/kettlebell-windmill/start.jpg",
       "media/images/kettlebell-windmill/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Knee_Tuck_Jump": {
+    "title": "Knee Tuck Jump",
+    "frames": [
+      "media/images/tuck-jump/start.jpg",
+      "media/images/tuck-jump/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Kneeling_Hip_Flexor": {
+    "title": "Kneeling Hip Flexor",
+    "frames": [
+      "media/images/kneeling-hip-flexor-stretch/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Lateral_Raise_-_With_Bands": {
+    "title": "Lateral Raise - With Bands",
+    "frames": [
+      "media/images/band-lateral-raise/start.jpg",
+      "media/images/band-lateral-raise/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Lying_Dumbbell_Tricep_Extension": {
+    "title": "Lying Dumbbell Tricep Extension",
+    "frames": [
+      "media/images/dumbbell-skull-crusher/start.jpg",
+      "media/images/dumbbell-skull-crusher/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -446,6 +947,19 @@
       "Pose 1",
       "Pose 2",
       "Pose 3"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "One-Arm_Dumbbell_Row": {
+    "title": "One-Arm Dumbbell Row",
+    "frames": [
+      "media/images/dumbbell-row/start.jpg",
+      "media/images/dumbbell-row/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
     ],
     "source": "Open Exercise Illustrations",
     "generated": true
@@ -489,6 +1003,32 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Pullups": {
+    "title": "Pullups",
+    "frames": [
+      "media/images/pull-up/start.jpg",
+      "media/images/pull-up/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Push-Up_Wide": {
+    "title": "Push-Up Wide",
+    "frames": [
+      "media/images/wide-push-up/start.jpg",
+      "media/images/wide-push-up/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Push_Press": {
     "title": "Push Press",
     "frames": [
@@ -498,6 +1038,30 @@
     "frameLabels": [
       "Pose 1",
       "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Pushups": {
+    "title": "Pushups",
+    "frames": [
+      "media/images/push-up/start.jpg",
+      "media/images/push-up/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Quadriceps-SMR": {
+    "title": "Quadriceps-SMR",
+    "frames": [
+      "media/images/foam-rolling-quads/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
     ],
     "source": "Open Exercise Illustrations",
     "generated": true
@@ -515,11 +1079,98 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Reverse_Grip_Bent-Over_Rows": {
+    "title": "Reverse Grip Bent-Over Rows",
+    "frames": [
+      "media/images/reverse-grip-barbell-row/start.jpg",
+      "media/images/reverse-grip-barbell-row/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Rhomboids-SMR": {
+    "title": "Rhomboids-SMR",
+    "frames": [
+      "media/images/foam-rolling-upper-back/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Rocket_Jump": {
+    "title": "Rocket Jump",
+    "frames": [
+      "media/images/jump-squat/start.jpg",
+      "media/images/jump-squat/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Romanian_Deadlift": {
     "title": "Romanian Deadlift",
     "frames": [
       "media/images/romanian-deadlift/start.jpg",
       "media/images/romanian-deadlift/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Rope_Jumping": {
+    "title": "Rope Jumping",
+    "frames": [
+      "media/images/jump-rope/start.jpg",
+      "media/images/jump-rope/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Rowing_Stationary": {
+    "title": "Rowing, Stationary",
+    "frames": [
+      "media/images/rowing-machine/start.jpg",
+      "media/images/rowing-machine/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Running_Treadmill": {
+    "title": "Running, Treadmill",
+    "frames": [
+      "media/images/treadmill-run/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Scapular_Pull-Up": {
+    "title": "Scapular Pull-Up",
+    "frames": [
+      "media/images/scap-pulls/start.jpg",
+      "media/images/scap-pulls/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -554,6 +1205,17 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Seated_Floor_Hamstring_Stretch": {
+    "title": "Seated Floor Hamstring Stretch",
+    "frames": [
+      "media/images/seated-hamstring-stretch/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Shadow_Boxing": {
     "title": "Shadow Boxing",
     "frames": [
@@ -567,11 +1229,70 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Shoulder_Press_-_With_Bands": {
+    "title": "Shoulder Press - With Bands",
+    "frames": [
+      "media/images/band-overhead-press/start.jpg",
+      "media/images/band-overhead-press/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Shoulder_Stretch": {
+    "title": "Shoulder Stretch",
+    "frames": [
+      "media/images/cross-body-shoulder-stretch/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Side_Bridge": {
+    "title": "Side Bridge",
+    "frames": [
+      "media/images/side-plank/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Side_Lateral_Raise": {
     "title": "Side Lateral Raise",
     "frames": [
       "media/images/lateral-raises/start.jpg",
       "media/images/lateral-raises/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Side_Neck_Stretch": {
+    "title": "Side Neck Stretch",
+    "frames": [
+      "media/images/neck-side-stretch/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Sit-Up": {
+    "title": "Sit-Up",
+    "frames": [
+      "media/images/sit-up/start.jpg",
+      "media/images/sit-up/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -595,11 +1316,89 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Split_Jump": {
+    "title": "Split Jump",
+    "frames": [
+      "media/images/jump-lunge/start.jpg",
+      "media/images/jump-lunge/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Split_Squat_with_Dumbbells": {
+    "title": "Split Squat with Dumbbells",
+    "frames": [
+      "media/images/bulgarian-split-squat/start.jpg",
+      "media/images/bulgarian-split-squat/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Squats_-_With_Bands": {
+    "title": "Squats - With Bands",
+    "frames": [
+      "media/images/band-squat/start.jpg",
+      "media/images/band-squat/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Standing_Dumbbell_Triceps_Extension": {
+    "title": "Standing Dumbbell Triceps Extension",
+    "frames": [
+      "media/images/overhead-triceps-extension/start.jpg",
+      "media/images/overhead-triceps-extension/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Standing_Dumbbell_Upright_Row": {
+    "title": "Standing Dumbbell Upright Row",
+    "frames": [
+      "media/images/dumbbell-upright-row/start.jpg",
+      "media/images/dumbbell-upright-row/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
   "Standing_Long_Jump": {
     "title": "Standing Long Jump",
     "frames": [
       "media/images/broad-jump/start.jpg",
       "media/images/broad-jump/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Standing_Military_Press": {
+    "title": "Standing Military Press",
+    "frames": [
+      "media/images/overhead-press/start.jpg",
+      "media/images/overhead-press/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -626,6 +1425,56 @@
     "frames": [
       "media/images/superman/start.jpg",
       "media/images/superman/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Triceps_Stretch": {
+    "title": "Triceps Stretch",
+    "frames": [
+      "media/images/overhead-triceps-stretch/hold.jpg"
+    ],
+    "frameLabels": [
+      "Position example"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Upright_Barbell_Row": {
+    "title": "Upright Barbell Row",
+    "frames": [
+      "media/images/upright-row/start.jpg",
+      "media/images/upright-row/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Wide-Grip_Barbell_Bench_Press": {
+    "title": "Wide-Grip Barbell Bench Press",
+    "frames": [
+      "media/images/wide-grip-bench-press/start.jpg",
+      "media/images/wide-grip-bench-press/end.jpg"
+    ],
+    "frameLabels": [
+      "Pose 1",
+      "Pose 2"
+    ],
+    "source": "Open Exercise Illustrations",
+    "generated": true
+  },
+  "Zercher_Squats": {
+    "title": "Zercher Squats",
+    "frames": [
+      "media/images/zercher-squat/start.jpg",
+      "media/images/zercher-squat/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
