@@ -1,0 +1,159 @@
+package com.alderrhythm.app.domain
+
+import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
+
+@Serializable
+enum class MenopauseStage { PERIMENOPAUSE, POSTMENOPAUSE, UNSURE }
+
+@Serializable
+enum class AgeRange { UNDER_40, AGE_40_49, AGE_50_59, AGE_60_69, AGE_70_PLUS, PREFER_NOT_TO_SAY }
+
+@Serializable
+enum class Experience { NEW, RETURNING, REGULAR }
+
+@Serializable
+enum class WeightUnit(val suffix: String, val gramsPerUnit: Double) {
+    LB("lb", 453.59237),
+    KG("kg", 1000.0);
+
+    fun toGrams(weight: Double): Int = (weight * gramsPerUnit).roundToInt()
+    fun fromGrams(grams: Int): Double = grams / gramsPerUnit
+}
+
+@Serializable
+enum class Joint { NECK, SHOULDER, ELBOW, WRIST, BACK, HIP, KNEE, ANKLE, FOOT }
+
+@Serializable
+data class HealthFlags(
+    val boneDensityConcern: Boolean = false,
+    val boneImpactCleared: Boolean = false,
+    val pelvicFloorSymptoms: Boolean = false,
+    val painfulJoints: Set<Joint> = emptySet(),
+    val cardiovascularConcern: Boolean = false,
+    val cardiovascularCleared: Boolean = false,
+)
+
+@Serializable
+enum class BandStrength { EXTRA_LIGHT, LIGHT, MEDIUM, HEAVY, EXTRA_HEAVY }
+
+@Serializable
+enum class Machine { CHEST_PRESS, SEATED_ROW, LEG_PRESS, STATIONARY_BIKE }
+
+@Serializable
+data class WeightStock(val grams: Int, val quantity: Int)
+
+@Serializable
+data class Equipment(
+    val dumbbells: List<WeightStock> = emptyList(),
+    val kettlebells: List<WeightStock> = emptyList(),
+    val barbellGrams: Int? = null,
+    val plates: List<WeightStock> = emptyList(),
+    val bands: Set<BandStrength> = emptySet(),
+    val bench: Boolean = false,
+    val machines: Set<Machine> = emptySet(),
+    val machineLoads: Map<Machine, Set<Int>> = emptyMap(),
+)
+
+@Serializable
+data class Profile(
+    val stage: MenopauseStage = MenopauseStage.UNSURE,
+    val age: AgeRange = AgeRange.PREFER_NOT_TO_SAY,
+    val experience: Experience = Experience.NEW,
+    val daysPerWeek: Int = 2,
+    val minutesPerSession: Int = 25,
+    val unit: WeightUnit = WeightUnit.LB,
+    val health: HealthFlags = HealthFlags(),
+    val equipment: Equipment = Equipment(),
+)
+
+@Serializable
+enum class Severity { NONE, MILD, MODERATE, HIGH }
+
+@Serializable
+data class CheckIn(
+    val sleep: Severity = Severity.NONE,
+    val lowEnergy: Severity = Severity.NONE,
+    val hotFlashes: Severity = Severity.NONE,
+    val jointPain: Severity = Severity.NONE,
+)
+
+@Serializable
+enum class Focus { LOWER_BODY, PUSH, PULL, BALANCE, MOBILITY, CARDIO }
+
+@Serializable
+enum class TargetUnit { REPS, SECONDS }
+
+@Serializable
+enum class LoadKind { BODYWEIGHT, DUMBBELL, KETTLEBELL, BARBELL, BAND, MACHINE }
+
+@Serializable
+data class Load(
+    val kind: LoadKind = LoadKind.BODYWEIGHT,
+    val grams: Int? = null,
+    val pieces: Int = 1,
+    val band: BandStrength? = null,
+    val machine: Machine? = null,
+)
+
+@Serializable
+data class Exercise(
+    val id: String,
+    val name: String,
+    val focus: Focus,
+    val directions: String,
+    val targetUnit: TargetUnit = TargetUnit.REPS,
+)
+
+@Serializable
+data class Prescription(
+    val exercise: Exercise,
+    val load: Load,
+    val loadOptions: List<Load>,
+    val sets: Int,
+    val minimum: Int,
+    val maximum: Int,
+    val tempo: String? = null,
+)
+
+@Serializable
+data class SessionPlan(
+    val dayIndex: Int,
+    val title: String,
+    val minutes: Int,
+    val exercises: List<Prescription>,
+    val lighter: Boolean = false,
+)
+
+data class WeeklyPlan(
+    val days: List<SessionPlan>,
+    val notices: List<String> = emptyList(),
+)
+
+@Serializable
+data class SetLog(
+    val slot: Int,
+    val exercise: Exercise,
+    val load: Load,
+    val amount: Int,
+    val effort: Int,
+    val loggedAt: Long,
+)
+
+@Serializable
+data class Workout(
+    val id: String,
+    val startedAt: Long,
+    val plan: SessionPlan,
+    val checkIn: CheckIn,
+    val sets: List<SetLog> = emptyList(),
+    val finishedAt: Long? = null,
+    val endedEarly: Boolean = false,
+)
+
+data class FitnessState(
+    val profile: Profile? = null,
+    val draft: Workout? = null,
+    val history: List<Workout> = emptyList(),
+    val restSeconds: Int = 60,
+)
