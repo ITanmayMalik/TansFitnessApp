@@ -117,24 +117,78 @@ internal fun ProfileScreen(
     val nf = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 } }
 
     var section by rememberSaveable { mutableStateOf<String?>(null) }
-    val sections = listOf("About you", "Schedule & daily goals", "Strength baseline",
-        "Owned equipment & weights", "Health & joint comfort", "App settings", "Local backups")
+    val updateWeek: (Int) -> Unit = { count ->
+        days = count
+        val keep = trainDays.size in WeekSchedule.minDaysFor(count)..minOf(count, 7)
+        trainDays = WeekSchedule.effectiveDays(
+            initial.copy(daysPerWeek = count, trainingDays = if (keep) trainDays.toSet() else emptySet()),
+        ).toList()
+        onScheduleChange(count, trainDays.toSet())
+    }
+    val updateDifficulty: (Int) -> Unit = { level ->
+        if (difficulty != level || initial.trainingScore != difficultyPreset(level)) onDifficultyChanged(level)
+        difficulty = level
+    }
+    val backToParent = { section = if (section == "Settings" || section == "About you") null else "Settings" }
     if (section == null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Settings", style = MaterialTheme.typography.headlineLarge)
-            ProfileAvatar(photo, Modifier.size(74.dp))
-            Text(name.ifBlank { "Tan's Fitness App" }, style = MaterialTheme.typography.titleLarge)
-            sections.forEach { title ->
-                OutlinedButton(onClick = { section = title }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                    Text(title, Modifier.weight(1f))
-                    Text("›")
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Profile", style = MaterialTheme.typography.headlineLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                ProfileAvatar(photo, Modifier.size(64.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name.ifBlank { "Your profile" }, style = MaterialTheme.typography.titleLarge)
+                    Text("Tan's Fitness App", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                TextButton(onClick = { section = "About you" }) { Text("Edit") }
+            }
+            ProfilePanel("Workouts per week") {
+                WorkoutsPerWeekPicker(days, updateWeek, enabled = !busy)
+                TextButton(onClick = { section = "Schedule & daily goals" }) { Text("Training days & daily goals") }
+            }
+            ProfilePanel("Workout difficulty") {
+                listOf("Gentle", "Steady", "Challenging", "Advanced").withIndex().chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (level, title) ->
+                            SelectionChip(
+                                selected = difficulty == level,
+                                onClick = { updateDifficulty(level) },
+                                enabled = !busy,
+                                label = { Text(title) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            ProfileMenuRow("Settings", "Equipment, health, strength & app preferences") { section = "Settings" }
+        }
+        return
+    }
+    androidx.activity.compose.BackHandler(onBack = backToParent)
+    if (section == "Settings") {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SectionBack("Profile") { section = null }
+            Text("Settings", style = MaterialTheme.typography.headlineLarge)
+            ProfilePanel("Training", compact = true) {
+                ProfileMenuRow("Schedule & daily goals", "Training days, session length, rest & steps") { section = "Schedule & daily goals" }
+                HorizontalDivider()
+                ProfileMenuRow("Equipment & weights", "Manage the equipment you own") { section = "Owned equipment & weights" }
+                HorizontalDivider()
+                ProfileMenuRow("Strength baseline", "Starting weights & one-rep max") { section = "Strength baseline" }
+                HorizontalDivider()
+                ProfileMenuRow("Health & comfort", "Life stage, experience & joint preferences") { section = "Health & joint comfort" }
+            }
+            ProfilePanel("App", compact = true) {
+                ProfileMenuRow("Appearance", "Light, dark or system theme") { section = "App settings" }
+                HorizontalDivider()
+                ProfileMenuRow("Local backups", "Export or restore your data") { section = "Local backups" }
             }
         }
         return
     }
-    androidx.activity.compose.BackHandler { section = null }
     CompositionLocalProvider(LocalProfileSection provides section) {
     Column(
         Modifier
@@ -144,7 +198,7 @@ internal fun ProfileScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SectionBack("Settings") { section = null }
+        SectionBack(if (section == "About you") "Profile" else "Settings", onBack = backToParent)
         ProfileCard("About you") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
@@ -182,14 +236,7 @@ internal fun ProfileScreen(
         // Schedule & Goals Card
         ProfileCard("Schedule & daily goals") {
             Text("Workouts per week ($days)", style = MaterialTheme.typography.labelLarge)
-            WorkoutsPerWeekPicker(days, onChange = { count ->
-                days = count
-                val keep = trainDays.size in WeekSchedule.minDaysFor(count)..minOf(count, 7)
-                trainDays = WeekSchedule.effectiveDays(
-                    initial.copy(daysPerWeek = count, trainingDays = if (keep) trainDays.toSet() else emptySet()),
-                ).toList()
-                onScheduleChange(count, trainDays.toSet())
-            }, enabled = !busy)
+            WorkoutsPerWeekPicker(days, updateWeek, enabled = !busy)
             Text("Training days (the rest are days off)", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { i, name ->
@@ -222,8 +269,7 @@ internal fun ProfileScreen(
                     SelectionChip(
                         selected = difficulty == level,
                         onClick = {
-                            if (difficulty != level || initial.trainingScore != difficultyPreset(level)) onDifficultyChanged(level)
-                            difficulty = level
+                            updateDifficulty(level)
                         },
                         enabled = !busy,
                         label = { Text(name) },
@@ -538,15 +584,37 @@ private val LocalProfileSection = compositionLocalOf<String?> { null }
 @Composable
 private fun ProfileCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     if (LocalProfileSection.current != title) return
+    ProfilePanel(title, content = content)
+}
+
+@Composable
+private fun ProfilePanel(title: String, compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shadowElevation = 1.dp,
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             content()
+        }
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            RhythmIcon(RhythmSymbol.NEXT, tint = MaterialTheme.colorScheme.primary)
         }
     }
 }
