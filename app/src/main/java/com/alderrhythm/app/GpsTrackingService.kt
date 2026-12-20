@@ -34,6 +34,8 @@ internal data class GpsDraft(
     val elapsedMs: Long = 0,
     val runningSinceMs: Long? = null,
     val points: List<GpsPoint> = emptyList(),
+    val livePosition: GpsPoint? = null,
+    val accuracyMeters: Float? = null,
 ) {
     val active get() = status == GpsStatus.STARTING || runningSinceMs != null
 
@@ -56,7 +58,7 @@ internal class GpsRecording(private val context: Context) {
         if (draft.value.active) return
         if (!hasPreciseLocation(context)) return mark(GpsStatus.PERMISSION)
         val location = context.getSystemService(LocationManager::class.java)
-        if (!location.isProviderEnabled(LocationManager.GPS_PROVIDER)) return mark(GpsStatus.LOCATION_OFF)
+        if (location.liveProviders().isEmpty()) return mark(GpsStatus.LOCATION_OFF)
         draft.value = draft.value.copy(status = GpsStatus.STARTING)
         val intent = Intent(context, GpsTrackingService::class.java).putExtra(EXTRA_SEGMENT, ++segment)
         try {
@@ -76,12 +78,25 @@ internal class GpsRecording(private val context: Context) {
         )
     }
 
+    fun showPosition(location: Location) {
+        val age = SystemClock.elapsedRealtime() - location.elapsedRealtimeNanos / 1_000_000
+        if (!GpsFixPolicy.canShow(age, location.accuracy.takeIf { location.hasAccuracy() })) return
+        draft.value = draft.value.copy(
+            livePosition = GpsPoint(location.latitude, location.longitude, location.time),
+            accuracyMeters = location.accuracy,
+        )
+    }
+
     fun add(location: Location) {
+        showPosition(location)
         val current = draft.value
         val start = current.runningSinceMs ?: return
         val fixMs = location.elapsedRealtimeNanos / 1_000_000
-        if (fixMs < start || SystemClock.elapsedRealtime() - fixMs > 15_000) return
-        if (!location.hasAccuracy() || location.accuracy > 35f) return
+        if (!GpsFixPolicy.canRecord(
+                SystemClock.elapsedRealtime() - fixMs,
+                location.accuracy.takeIf { location.hasAccuracy() },
+                afterSegmentStart = fixMs >= start,
+            )) return
         val startsSegment = current.status == GpsStatus.SEARCHING
         val prior = current.points.lastOrNull()
         if (prior != null && !startsSegment) {
@@ -126,7 +141,7 @@ class GpsTrackingService : Service() {
         }
 
         override fun onProviderDisabled(provider: String) {
-            if (segment != recording.segment) return
+            if (segment != recording.segment || location.liveProviders().isNotEmpty()) return
             recording.mark(GpsStatus.LOCATION_OFF)
             stopSelf()
         }
@@ -158,13 +173,17 @@ class GpsTrackingService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-            if (!location.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            val providers = location.liveProviders()
+            if (providers.isEmpty()) {
                 recording.mark(GpsStatus.LOCATION_OFF)
                 stopSelf(startId)
             } else {
                 location.removeUpdates(listener)
-                location.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 4f, listener, Looper.getMainLooper())
                 recording.begin()
+                providers.forEach { provider ->
+                    location.getLastKnownLocation(provider)?.let(recording::showPosition)
+                    location.requestLocationUpdates(provider, 2_000L, 0f, listener, Looper.getMainLooper())
+                }
             }
         } catch (_: SecurityException) {
             recording.mark(if (hasPreciseLocation(this)) GpsStatus.UNAVAILABLE else GpsStatus.PERMISSION)
@@ -177,7 +196,7 @@ class GpsTrackingService : Service() {
     }
 
     override fun onDestroy() {
-        location.removeUpdates(listener)
+        runCatching { location.removeUpdates(listener) }
         if (segment == recording.segment && recording.state.value.active) recording.mark(GpsStatus.PAUSED)
         super.onDestroy()
     }
@@ -214,3 +233,8 @@ class GpsTrackingService : Service() {
         const val NOTIFICATION_ID = 243
     }
 }
+
+internal fun LocationManager.liveProviders(): List<String> =
+    listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { provider ->
+        runCatching { isProviderEnabled(provider) }.getOrDefault(false)
+    }

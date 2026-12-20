@@ -44,6 +44,7 @@ import com.alderrhythm.app.AlderRhythmApplication
 import com.alderrhythm.app.GpsStatus
 import com.alderrhythm.app.R
 import com.alderrhythm.app.hasPreciseLocation
+import com.alderrhythm.app.liveProviders
 import com.alderrhythm.app.domain.*
 import kotlinx.coroutines.delay
 import java.util.UUID
@@ -70,7 +71,8 @@ internal fun GpsTrackScreen(
     var locatingOnly by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<GpsPoint?>(null) }
     var locationMessage by remember { mutableStateOf<String?>(null) }
-    val mapPoints = if (points.isEmpty()) listOfNotNull(preview) else points
+    LaunchedEffect(recording) { if (recording) locationMessage = null }
+    val mapPoints = if (points.isEmpty()) listOfNotNull(draft.livePosition ?: preview) else points
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
     var showBasemap by rememberSaveable { mutableStateOf(true) }
@@ -79,7 +81,9 @@ internal fun GpsTrackScreen(
     val statusText = when (draft.status) {
         GpsStatus.READY -> "Ready to track your ride or walk"
         GpsStatus.STARTING -> "Starting GPS…"
-        GpsStatus.SEARCHING -> "Looking for a GPS signal. Move outdoors for a clearer signal."
+        GpsStatus.SEARCHING -> draft.accuracyMeters?.let {
+            "Location found · ±${it.toInt()} m. Waiting for a clearer fix to measure distance."
+        } ?: "Finding your location. Move outdoors for a clearer GPS signal."
         GpsStatus.RECORDING -> "Live GPS · Recording ${kind.label.lowercase()}"
         GpsStatus.PAUSED -> "Paused · Resume or save your route"
         GpsStatus.SAVED -> "Route saved"
@@ -115,13 +119,22 @@ internal fun GpsTrackScreen(
         }
         if (previewRequested && !recording && hasPreciseLocation(context)) {
             try {
-                if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 5f, listener)
+                val providers = manager.liveProviders()
+                if (providers.isNotEmpty()) {
                     locationMessage = "Finding your location…"
+                    providers.forEach { provider ->
+                        manager.getLastKnownLocation(provider)?.let { fix ->
+                            if (android.os.SystemClock.elapsedRealtime() - fix.elapsedRealtimeNanos / 1_000_000 in 0..60_000) {
+                                preview = GpsPoint(fix.latitude, fix.longitude, fix.time)
+                                locationMessage = null
+                            }
+                        }
+                        manager.requestLocationUpdates(provider, 2000L, 0f, listener)
+                    }
                 } else locationMessage = "Turn on device location."
             } catch (_: SecurityException) { locationMessage = "Allow location access in Settings." }
         }
-        onDispose { manager.removeUpdates(listener) }
+        onDispose { runCatching { manager.removeUpdates(listener) } }
     }
 
     fun toggleRecording() {
@@ -182,6 +195,15 @@ internal fun GpsTrackScreen(
             TrackingMap(
                 mapPoints, showMap && !fullScreen, follow, Modifier.fillMaxSize(), interactive = true,
             )
+            Surface(
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 48.dp, bottom = 32.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            ) {
+                Text(locationMessage ?: if (mapPoints.isEmpty()) statusText else
+                    if (recording) statusText else "Your current position",
+                    Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+            }
             // Top-left style badge
             Surface(
                 modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
@@ -520,7 +542,9 @@ private fun MapboxFadedWebView(
             });
             window.addEventListener('resize', () => { fit(); map.resize(); });
             window.updateRoute = function(coords, follow) {
-              const changed = pending.length !== coords.length;
+              const last = coords[coords.length - 1];
+              const previous = pending[pending.length - 1];
+              const changed = pending.length !== coords.length || (last && (!previous || last[0] !== previous[0] || last[1] !== previous[1]));
               pending = coords;
               const src = map.getSource('route');
               if (src) src.setData(routeData(coords));
