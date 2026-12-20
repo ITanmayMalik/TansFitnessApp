@@ -314,12 +314,14 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                 val current = latestState.value
                 GpsTrackScreen(
                     state = current,
-                    onSaveSession = { session ->
+                    onSaveSession = { session, onSaved ->
                         submit {
                             repository.saveGpsSession(session)
+                            onSaved()
                             "GPS activity saved (+50 vitality pts)."
                         }
                     },
+                    busy = busy,
                     onSaveMapboxToken = { token ->
                         submit {
                             repository.setMapboxToken(token)

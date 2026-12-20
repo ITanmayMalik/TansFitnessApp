@@ -23,6 +23,7 @@ import com.alderrhythm.app.catalog.ReferenceCatalog
 import com.alderrhythm.app.catalog.ReferenceExercise
 import com.alderrhythm.app.coach.CoachCatalog
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.requiresCardiovascularClearance
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.GuidedQuickWorkout
 import com.alderrhythm.app.engine.HomeTraining
@@ -213,7 +214,12 @@ internal fun LibraryScreen(
                                 modifier = Modifier.heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                             ) {
-                                Text(if (hasActiveDraft) "Workout active" else "Start now", fontWeight = FontWeight.Bold)
+                                val label = when {
+                                    hasActiveDraft -> "Workout active"
+                                    profile?.health?.requiresCardiovascularClearance() == true -> "Clearance pending"
+                                    else -> "Start now"
+                                }
+                                Text(label, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

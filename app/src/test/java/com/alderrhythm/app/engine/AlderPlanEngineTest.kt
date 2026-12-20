@@ -294,6 +294,18 @@ class AlderPlanEngineTest {
         assertTrue(alts.none { it.exercise.id == "dumbbell-rdl" })
     }
 
+    @Test fun everyGuidedWorkoutRequiresCardiovascularClearanceWhenFlagged() {
+        val ordinary = Profile()
+        val pending = ordinary.copy(health = HealthFlags(cardiovascularConcern = true))
+        val cleared = pending.copy(health = pending.health.copy(cardiovascularCleared = true))
+
+        for (quick in guidedQuickWorkouts) {
+            assertNull(quick.id, engine.buildGuidedSession(quick, pending, emptyList()))
+            assertNotNull(quick.id, engine.buildGuidedSession(quick, ordinary, emptyList()))
+            assertNotNull(quick.id, engine.buildGuidedSession(quick, cleared, emptyList()))
+        }
+    }
+
     private fun buildHistory(profile: Profile, sessions: Int): List<Workout> {
         val history = mutableListOf<Workout>()
         repeat(sessions) { i ->

@@ -17,8 +17,11 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.withTransaction
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.HomeTraining
+import com.alderrhythm.app.engine.guidedQuickWorkouts
 import com.alderrhythm.app.engine.movements
+import com.alderrhythm.app.engine.requiresCardiovascularClearance
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -82,7 +85,7 @@ internal abstract class FitnessDatabase : RoomDatabase() {
     }
 }
 
-class LocalFitnessRepository(context: Context, private val engine: PlanEngine) : FitnessRepository {
+class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngine) : FitnessRepository {
     private val database = FitnessDatabase.open(context)
     private val records = database.records()
     private val preferences = context.applicationContext.fitnessPreferences
@@ -153,8 +156,8 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
     override suspend fun startCustomWorkout(plan: SessionPlan): Workout = database.withTransaction {
         val current = records.snapshot().toFitnessState()
         check(current.draft == null) { "Finish the active workout before starting another." }
-        require(plan.exercises.isNotEmpty()) { "This guided workout has no available movements for your current selections." }
-        Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), plan, CheckIn()).also { putWorkout(it) }
+        val currentPlan = current.validateGuidedPlan(plan, engine)
+        Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), currentPlan, CheckIn()).also { putWorkout(it) }
     }
 
     override suspend fun startRestorativeSession(): Workout = database.withTransaction {
@@ -454,6 +457,18 @@ private fun List<FitnessRecord>.toFitnessState(): FitnessState {
 
 private fun FitnessState.activeWorkout(id: String): Workout = checkNotNull(draft?.takeIf { it.id == id }) {
     "This workout is no longer active."
+}
+
+internal fun FitnessState.validateGuidedPlan(requested: SessionPlan, engine: AlderPlanEngine): SessionPlan {
+    val profile = checkNotNull(profile) { "Save your profile before starting a workout." }
+    check(!profile.health.requiresCardiovascularClearance()) {
+        "Get clinician clearance before starting a guided workout, then update your profile."
+    }
+    val currentPlan = guidedQuickWorkouts.asSequence()
+        .filter { it.title == requested.title }
+        .mapNotNull { engine.buildGuidedSession(it, profile, history) }
+        .firstOrNull { it == requested }
+    return requireNotNull(currentPlan) { "This guided workout is no longer available for your current selections." }
 }
 
 private fun Workout.finish(endedEarly: Boolean) = copy(

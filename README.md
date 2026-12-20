@@ -14,16 +14,18 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Mapbox `Faded` Public Key Setup (Optional)
 
-All workout, health, step, calorie, badge, follower, and GPS route data stays 100% locally on your phone (no backend). `INTERNET` permission is used strictly to load client-side Mapbox map tiles when a public token (`pk.…`) is provided:
+Workout, health, step, calorie, badge, follower, and saved GPS route data is stored locally on your phone. When a public Mapbox token (`pk.…`) is configured, the Track screen loads Mapbox scripts and maps, supplies route coordinates to the map renderer, and makes requests to Mapbox:
 
 1. **At build time**: Add `MAPBOX_PUBLIC_TOKEN=pk.your_token_here` in gitignored `local.properties`, **or**
 2. **At runtime (no rebuild needed)**: Open **Track → Mapbox key** or **Profile → Mapbox Public Token** and paste your `pk.…` token.
 
-Without a token (or offline), the Track tab renders a built-in `Faded`-styled vector route map locally so GPS tracking and simulation still work out of the box.
+With an empty token, the Track tab renders a built-in `Faded`-styled vector route map locally. The verification build uses this local mode. Live maps require connectivity when a token is configured.
 
 ## On-device data
 
 Room (`alder.db`, schema v1) stores the health profile, equipment, active workout, workout history, GPS routes, daily steps/calories logs, and optional local accountability circle under the original `com.alderrhythm.app` application ID so existing data is preserved. DataStore stores rest duration, reduced motion, rest day note, step goal, optional followers toggle, and the local Mapbox public token.
+
+Backup export/import currently covers the profile, workout history, active workout sets, and rest duration. GPS sessions, daily tracking logs, local buddies, and the other settings are stored only in app storage and are not included in that backup format. An unsaved GPS route survives rotation and tab navigation while the app process is alive.
 
 ## Research & medical guidance
 

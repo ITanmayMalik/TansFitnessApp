@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.alderrhythm.app.R
 import com.alderrhythm.app.domain.*
 import kotlinx.coroutines.delay
@@ -47,19 +48,22 @@ import kotlin.math.sin
 @Composable
 internal fun GpsTrackScreen(
     state: FitnessState,
-    onSaveSession: (GpsSession) -> Unit,
+    onSaveSession: (GpsSession, () -> Unit) -> Unit,
     onSaveMapboxToken: (String) -> Unit,
+    busy: Boolean = false,
 ) {
     val context = LocalContext.current
     val buildToken = remember(context) { context.getString(R.string.mapbox_public_token).trim() }
     val effectiveToken = state.mapboxToken.ifBlank { buildToken }.trim()
 
-    var kind by rememberSaveable { mutableStateOf(GpsActivityKind.BIKE) }
-    var recording by rememberSaveable { mutableStateOf(false) }
-    var startedAtMs by rememberSaveable { mutableLongStateOf(0L) }
-    var elapsedSec by rememberSaveable { mutableIntStateOf(0) }
-    var points by remember { mutableStateOf<List<GpsPoint>>(emptyList()) }
-    var simStep by rememberSaveable { mutableIntStateOf(0) }
+    val draft: GpsDraftViewModel = viewModel()
+    var kind by draft.kind
+    var recording by draft.recording
+    var startedAtMs by draft.startedAtMs
+    var elapsedSec by draft.elapsedSec
+    var points by draft.points
+    var simStep by draft.simStep
+    var simulated by draft.simulated
     var showKeyDialog by rememberSaveable { mutableStateOf(false) }
     var keyDraft by rememberSaveable(state.mapboxToken) { mutableStateOf(state.mapboxToken) }
     var statusText by rememberSaveable { mutableStateOf("Ready to track your ride or walk") }
@@ -94,8 +98,8 @@ internal fun GpsTrackScreen(
     }
 
     // Android LocationManager listener while recording
-    DisposableEffect(recording, context) {
-        if (!recording) {
+    DisposableEffect(recording, simulated, context) {
+        if (!recording || simulated) {
             onDispose {}
         } else {
             val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -265,16 +269,21 @@ internal fun GpsTrackScreen(
                                 if (recording) {
                                     recording = false
                                     statusText = "Paused — tap Resume or Save"
+                                } else if (simulated) {
+                                    recording = true
+                                    statusText = "Demo timer active"
                                 } else {
                                     permissionLauncher.launch(
                                         arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
                                     )
                                 }
                             },
+                            enabled = !busy,
                             modifier = Modifier.weight(1.3f).heightIn(min = 52.dp),
                         ) { Text(if (recording) "Pause" else if (elapsedSec > 0) "Resume" else "Start GPS", fontWeight = FontWeight.Bold) }
                         FilledTonalButton(
                             onClick = {
+                                simulated = true
                                 // Indoor / emulator demo route segment (~0.25 km curved path)
                                 val baseLat = 41.8827
                                 val baseLon = -87.6233
@@ -291,8 +300,9 @@ internal fun GpsTrackScreen(
                                 elapsedSec += 50
                                 statusText = "Simulated GPS point added (+${"%.2f".format(GamificationEngine.totalRouteMeters(points) / 1000.0)} km)"
                             },
+                            enabled = !busy && !recording && (points.isEmpty() || simulated),
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                        ) { Text("+0.25 km") }
+                        ) { Text("Add demo point") }
                     }
                     if (elapsedSec > 0 || points.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -303,8 +313,10 @@ internal fun GpsTrackScreen(
                                     elapsedSec = 0
                                     points = emptyList()
                                     simStep = 0
+                                    simulated = false
                                     statusText = "Ready to track your ride or walk"
                                 },
+                                enabled = !busy,
                                 modifier = Modifier.weight(0.9f).heightIn(min = 48.dp),
                             ) { Text("Clear") }
                             Button(
@@ -312,21 +324,24 @@ internal fun GpsTrackScreen(
                                     val session = GpsSession(
                                         id = UUID.randomUUID().toString(),
                                         kind = kind,
-                                        title = kind.label,
+                                        title = if (simulated) "Demo · ${kind.label}" else kind.label,
                                         startedAt = if (startedAtMs > 0L) startedAtMs else System.currentTimeMillis(),
                                         durationSeconds = elapsedSec.coerceAtLeast(30),
                                         distanceMeters = distanceMeters,
                                         caloriesBurned = estCalories.coerceAtLeast(10),
                                         points = points,
                                     )
-                                    onSaveSession(session)
                                     recording = false
-                                    startedAtMs = 0L
-                                    elapsedSec = 0
-                                    points = emptyList()
-                                    simStep = 0
-                                    statusText = "Saved! +50 vitality pts earned"
+                                    onSaveSession(session) {
+                                        startedAtMs = 0L
+                                        elapsedSec = 0
+                                        points = emptyList()
+                                        simStep = 0
+                                        simulated = false
+                                        statusText = "Saved! +50 vitality pts earned"
+                                    }
                                 },
+                                enabled = !busy,
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
                                 modifier = Modifier.weight(1.3f).heightIn(min = 48.dp),
                             ) { Text("Save (+50 pts)", fontWeight = FontWeight.Bold) }

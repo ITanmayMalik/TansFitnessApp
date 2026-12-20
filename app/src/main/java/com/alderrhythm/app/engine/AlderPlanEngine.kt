@@ -9,10 +9,13 @@ private const val SLOW_TEMPO = "Lower or release for 3 seconds. Keep breathing."
 private data class Exposure(val workout: Workout, val sets: List<SetLog>, val target: Prescription)
 private data class Candidate(val movement: Movement, val loads: List<Load>, val exposures: List<Exposure>)
 
+internal fun HealthFlags.requiresCardiovascularClearance(): Boolean =
+    cardiovascularConcern && !cardiovascularCleared
+
 class AlderPlanEngine : PlanEngine {
     override fun weekly(profile: Profile, history: List<Workout>): WeeklyPlan {
         val health = profile.health
-        if (health.cardiovascularConcern && !health.cardiovascularCleared) {
+        if (health.requiresCardiovascularClearance()) {
             return WeeklyPlan(emptyList(), listOf("Get clinician clearance before starting this plan, then update your profile."))
         }
         val days = (0 until profile.daysPerWeek.coerceIn(1, 7)).mapNotNull {
@@ -36,7 +39,7 @@ class AlderPlanEngine : PlanEngine {
     override fun previewWeekly(profile: Profile, history: List<Workout>): WeeklyPlan {
         val regular = weekly(profile, history)
         if (regular.days.isNotEmpty()) return regular
-        if (!profile.health.cardiovascularConcern || profile.health.cardiovascularCleared) return regular
+        if (!profile.health.requiresCardiovascularClearance()) return regular
         val clearedCopy = profile.copy(health = profile.health.copy(cardiovascularCleared = true))
         val preview = weekly(clearedCopy, history)
         return preview.copy(
@@ -47,7 +50,7 @@ class AlderPlanEngine : PlanEngine {
 
     override fun session(profile: Profile, dayIndex: Int, checkIn: CheckIn, history: List<Workout>): SessionPlan? {
         if (dayIndex !in 0 until profile.daysPerWeek.coerceIn(1, 7)) return null
-        if (profile.health.cardiovascularConcern && !profile.health.cardiovascularCleared) return null
+        if (profile.health.requiresCardiovascularClearance()) return null
         if (checkIn.jointPain == Severity.HIGH) return null
         val lighter = checkIn.needsLighterSession()
         val constraints = trainingConstraints(profile, lighter || checkIn.jointPain == Severity.MODERATE)
@@ -93,7 +96,7 @@ class AlderPlanEngine : PlanEngine {
     }
 
     override fun alternatives(profile: Profile, workout: Workout, slot: Int, history: List<Workout>): List<Prescription> {
-        if (profile.health.cardiovascularConcern && !profile.health.cardiovascularCleared) return emptyList()
+        if (profile.health.requiresCardiovascularClearance()) return emptyList()
         if (workout.checkIn.jointPain == Severity.HIGH) return emptyList()
         val current = workout.plan.exercises.getOrNull(slot) ?: return emptyList()
         val lighter = workout.plan.lighter || workout.checkIn.needsLighterSession()
@@ -112,6 +115,7 @@ class AlderPlanEngine : PlanEngine {
 
     /** Builds a playable guided quick workout filtered strictly to the user's owned weights and health flags. */
     internal fun buildGuidedSession(quick: GuidedQuickWorkout, profile: Profile, history: List<Workout>): SessionPlan? {
+        if (profile.health.requiresCardiovascularClearance()) return null
         val constrained = trainingConstraints(profile, false)
         val built = quick.exerciseIds.mapNotNull { id ->
             val movement = movementById(id) ?: return@mapNotNull null
