@@ -69,7 +69,7 @@ internal val movements = listOf(
     movement("bike", "Easy stationary cycling", Focus.CARDIO,
         "Adjust the seat, begin gently, and keep a steady pace at which you can speak comfortably. Ease down before stepping off.", *lower, gear = Gear.MACHINE, machine = Machine.STATIONARY_BIKE, timed = true),
     movement("walk", "Easy walking", Focus.CARDIO,
-        "Choose a level, clear route and walk at a steady pace at which you can speak comfortably. Slow down toward the end.", *lower, timed = true),
+        "Walk along a clear, level space at home at a pace that lets you speak comfortably. Turn gently and slow down toward the end.", *lower, timed = true),
     movement("seated-march", "Easy seated marching", Focus.CARDIO,
         "Sit on a firm chair. Take small alternating steps at a steady pace that lets you speak comfortably.", Joint.BACK, Joint.HIP, Joint.KNEE, timed = true),
 )

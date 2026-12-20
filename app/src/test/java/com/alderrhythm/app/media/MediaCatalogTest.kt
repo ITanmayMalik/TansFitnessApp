@@ -23,12 +23,12 @@ class MediaCatalogTest {
             "leg-press", "seated-knee", "machine-press", "dumbbell-bench", "wall-press",
             "machine-row", "band-pull", "dumbbell-row", "barbell-curl", "bike",
         )
-        assertEquals(897, reference.size)
+        assertEquals(586, reference.size)
         assertEquals(23, plan.size)
-        assertEquals(83, catalog.exerciseCount)
+        assertEquals(60, catalog.exerciseCount)
         assertEquals(coveredPlan, catalog.exerciseIds.intersect(plan.keys))
         val referenceIds = catalog.exerciseIds - plan.keys
-        assertEquals(73, referenceIds.size)
+        assertEquals(50, referenceIds.size)
         for (id in referenceIds) {
             val exercise = reference.find(id)
             assertNotNull(id, exercise)
@@ -54,7 +54,7 @@ class MediaCatalogTest {
         assertNull(catalog.find("seated-heel"))
         assertTrue(catalog.find("Fan_Bike")!!.frames.single().contains("/air-bike/"))
         assertTrue(catalog.find("Dumbbell_Floor_Press")!!.frames.all { "/dumbbell-floor-press/" in it })
-        assertTrue(catalog.find("Seated_Calf_Raise")!!.frames.all { "/seated-calf-raise-machine/" in it })
+        assertNull(catalog.find("Seated_Calf_Raise"))
         assertTrue(catalog.find("leg-press")!!.frames.all { "/leg-press-moving-plate/" in it })
     }
 
@@ -76,7 +76,7 @@ class MediaCatalogTest {
             }
             assertEquals(id, 1, dimensions.distinct().size)
         }
-        assertEquals(156, catalog.imageCount)
+        assertEquals(110, catalog.imageCount)
         assertEquals(catalog.imageCount, distinctFrames.size)
         val packagedFrames = File(assets, "media/images").walkTopDown()
             .filter { it.isFile }

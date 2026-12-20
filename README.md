@@ -18,7 +18,9 @@ Room stores the health profile, equipment, active workout, and workout history. 
 
 ## Exercise guidance
 
-The offline Library includes all 897 records from [Free Exercise DB at revision a304abf2](https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1), distributed under The Unlicense. Search by name or filter by category, muscle, or equipment. The Library is a reference. Personalized plans and exercise swaps use the curated movements and profile rules built into Alder Rhythm. See [catalog attribution](app/src/main/assets/catalog/SOURCE.txt).
+The offline Library contains home exercise entries selected from [Free Exercise DB at revision a304abf2](https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1), distributed under The Unlicense. It includes bodyweight training, common home weights and bands, and stationary cardio equipment. Search by name or filter by category, muscle, or equipment. See [catalog attribution and selection criteria](app/src/main/assets/catalog/SOURCE.txt).
+
+New plans and substitutions use home movements and the equipment recorded in the profile. Gym strength stations are excluded. Existing completed history is preserved, and an unfinished workout containing gym-only movements is saved as partial history with its logged sets.
 
 The app provides general fitness guidance. For individual restrictions, including what to do after a fracture or when managing cardiovascular or pelvic floor symptoms, check with your clinician.
 
@@ -28,9 +30,9 @@ The app provides general fitness guidance. For individual restrictions, includin
 
 ## Exercise illustrations
 
-The offline visual pack covers 73 of the 897 reference exercises and 10 of the 23 curated workout movements. Library rows show availability, and the “With illustrations” filter limits browsing to covered exercises. Unmatched movements show a visible gap.
+Library rows show illustration availability, and the “With illustrations” filter limits browsing to covered home exercises. Unmatched movements show a visible gap. The bundled media source file records the current coverage.
 
-The 156 bundled still images come from [Open Exercise Illustrations at revision 2786aefa](https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732) under CC0. They are AI-generated illustrations that have not been reviewed by a qualified coach. The pose player starts paused, allows manual stepping, and can crossfade between positions. Written exercise instructions remain alongside the images. Source details and the license are bundled under `app/src/main/assets/media`.
+The bundled still images come from [Open Exercise Illustrations at revision 2786aefa](https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732) under CC0. They are AI-generated illustrations that have not been reviewed by a qualified coach. The pose player starts paused, allows manual stepping, and can crossfade between positions. Written exercise instructions remain alongside the images. Source details and the license are bundled under `app/src/main/assets/media`.
 
 ## Dashboard artwork
 

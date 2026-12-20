@@ -255,9 +255,9 @@ private fun LibraryHeader(onAbout: () -> Unit) {
                     Text("About")
                 }
             }
-            Text("Exercise library", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+            Text("Home exercises", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(5.dp))
-            Text("Reference library • independent of your plan", style = MaterialTheme.typography.bodyMedium)
+            Text("Bodyweight and home equipment", style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

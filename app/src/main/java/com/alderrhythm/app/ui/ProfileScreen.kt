@@ -178,16 +178,11 @@ internal fun ProfileScreen(
                                     profile = profile.copy(equipment = equipment.copy(bands = bands))
                                 }
                             }
-                            Text("Machines", style = MaterialTheme.typography.titleLarge)
-                            Machine.entries.forEach { machine ->
+                            Text("Home cardio", style = MaterialTheme.typography.titleLarge)
+                            listOf(Machine.STATIONARY_BIKE).forEach { machine ->
                                 Toggle(label(machine), machine in equipment.machines) {
                                     val machines = if (it) equipment.machines + machine else equipment.machines - machine
                                     profile = profile.copy(equipment = equipment.copy(machines = machines))
-                                }
-                                if (machine in equipment.machines && machine != Machine.STATIONARY_BIKE) {
-                                    EquipmentField("${label(machine)} loads ($unit)", machineText[machine.ordinal], "10, 15, 20") { changed ->
-                                        machineText = ArrayList(machineText).apply { set(machine.ordinal, changed) }
-                                    }
                                 }
                             }
                         }

@@ -71,6 +71,7 @@ class AlderPlanEngine : PlanEngine {
     private fun candidates(profile: Profile, focus: Focus, constrained: Boolean, history: List<Workout>): List<Candidate> {
         val finished = history.filter { it.finishedAt != null }.sortedByDescending { it.finishedAt }
         return movements.asSequence()
+            .filter { HomeTraining.supports(it.exercise.id) }
             .filter { it.exercise.focus == focus }
             .filter { movement -> movement.joints.none { it in profile.health.painfulJoints } }
             .filter { !it.requiresBench || profile.equipment.bench }

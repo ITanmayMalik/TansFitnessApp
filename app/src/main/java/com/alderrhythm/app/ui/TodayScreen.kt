@@ -52,7 +52,7 @@ internal fun TodayScreen(
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d")), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-            Text("Your training plan", style = MaterialTheme.typography.displaySmall)
+            Text("Your home plan", style = MaterialTheme.typography.displaySmall)
         }
         if (draft != null || next != null) {
             val shown = draft?.plan ?: requireNotNull(next)

@@ -35,7 +35,7 @@ internal data class CatalogGroup(
     val exercises: List<ReferenceExercise>,
 )
 
-internal class ReferenceCatalog(private val exercises: List<ReferenceExercise>) {
+internal class ReferenceCatalog private constructor(private val exercises: List<ReferenceExercise>) {
     private val byId = exercises.associateBy(ReferenceExercise::id)
     private val alphabetic = exercises.sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id }))
     private val searchText = exercises.associate { exercise ->
@@ -82,6 +82,7 @@ internal class ReferenceCatalog(private val exercises: List<ReferenceExercise>) 
     }
 
     companion object {
+        // The bundled asset contains the reviewed home exercises used by every catalog view.
         const val ASSET_PATH = "catalog/exercises.json.gzip"
         const val SOURCE_URL = "https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1"
 

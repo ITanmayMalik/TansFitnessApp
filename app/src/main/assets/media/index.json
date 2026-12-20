@@ -1,17 +1,4 @@
 {
-  "Ab_Crunch_Machine": {
-    "title": "Ab Crunch Machine",
-    "frames": [
-      "media/images/machine-abdominal-crunch/start.jpg",
-      "media/images/machine-abdominal-crunch/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
   "Band_Pull_Apart": {
     "title": "Band Pull Apart",
     "frames": [
@@ -121,32 +108,6 @@
     "frames": [
       "media/images/butt-kicks/start.jpg",
       "media/images/butt-kicks/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Cable_Crossover": {
-    "title": "Cable Crossover",
-    "frames": [
-      "media/images/cable-crossover/start.jpg",
-      "media/images/cable-crossover/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Cable_Crunch": {
-    "title": "Cable Crunch",
-    "frames": [
-      "media/images/cable-crunch/start.jpg",
-      "media/images/cable-crunch/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -346,19 +307,6 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
-  "Face_Pull": {
-    "title": "Face Pull",
-    "frames": [
-      "media/images/face-pulls/start.jpg",
-      "media/images/face-pulls/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
   "Fan_Bike": {
     "title": "Fan Bike",
     "frames": [
@@ -370,50 +318,11 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
-  "Farmers_Walk": {
-    "title": "Farmer's Walk",
-    "frames": [
-      "media/images/farmers-walk/start.jpg",
-      "media/images/farmers-walk/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Glute_Ham_Raise": {
-    "title": "Glute Ham Raise",
-    "frames": [
-      "media/images/glute-ham-raise/start.jpg",
-      "media/images/glute-ham-raise/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
   "Good_Morning": {
     "title": "Good Morning",
     "frames": [
       "media/images/good-morning/start.jpg",
       "media/images/good-morning/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Hack_Squat": {
-    "title": "Hack Squat",
-    "frames": [
-      "media/images/hack-squat/start.jpg",
-      "media/images/hack-squat/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -513,50 +422,11 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
-  "Inverted_Row": {
-    "title": "Inverted Row",
-    "frames": [
-      "media/images/inverted-row/start.jpg",
-      "media/images/inverted-row/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
   "Kettlebell_Windmill": {
     "title": "Kettlebell Windmill",
     "frames": [
       "media/images/kettlebell-windmill/start.jpg",
       "media/images/kettlebell-windmill/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Leg_Press": {
-    "title": "Leg Press",
-    "frames": [
-      "media/images/leg-press/start.jpg",
-      "media/images/leg-press/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Machine_Triceps_Extension": {
-    "title": "Machine Triceps Extension",
-    "frames": [
-      "media/images/machine-triceps-extension/start.jpg",
-      "media/images/machine-triceps-extension/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -585,19 +455,6 @@
     "frames": [
       "media/images/overhead-squat/start.jpg",
       "media/images/overhead-squat/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Pallof_Press": {
-    "title": "Pallof Press",
-    "frames": [
-      "media/images/pallof-press/start.jpg",
-      "media/images/pallof-press/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -671,19 +528,6 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
-  "Seated_Calf_Raise": {
-    "title": "Seated Calf Raise",
-    "frames": [
-      "media/images/seated-calf-raise-machine/start.jpg",
-      "media/images/seated-calf-raise-machine/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
   "Seated_Dumbbell_Curl": {
     "title": "Seated Dumbbell Curl",
     "frames": [
@@ -702,19 +546,6 @@
     "frames": [
       "media/images/dumbbell-shoulder-press/start.jpg",
       "media/images/dumbbell-shoulder-press/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Seated_Leg_Curl": {
-    "title": "Seated Leg Curl",
-    "frames": [
-      "media/images/seated-leg-curl/start.jpg",
-      "media/images/seated-leg-curl/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -749,58 +580,6 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
-  "Smith_Machine_Bench_Press": {
-    "title": "Smith Machine Bench Press",
-    "frames": [
-      "media/images/smith-machine-bench-press/start.jpg",
-      "media/images/smith-machine-bench-press/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Smith_Machine_Bent_Over_Row": {
-    "title": "Smith Machine Bent Over Row",
-    "frames": [
-      "media/images/smith-machine-bent-over-row/start.jpg",
-      "media/images/smith-machine-bent-over-row/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Smith_Machine_Calf_Raise": {
-    "title": "Smith Machine Calf Raise",
-    "frames": [
-      "media/images/smith-machine-calf-raise/start.jpg",
-      "media/images/smith-machine-calf-raise/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Smith_Machine_Squat": {
-    "title": "Smith Machine Squat",
-    "frames": [
-      "media/images/smith-machine-squat/start.jpg",
-      "media/images/smith-machine-squat/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
   "Snatch": {
     "title": "Snatch",
     "frames": [
@@ -816,50 +595,11 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
-  "Standing_Cable_Chest_Press": {
-    "title": "Standing Cable Chest Press",
-    "frames": [
-      "media/images/standing-cable-chest-press/start.jpg",
-      "media/images/standing-cable-chest-press/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Standing_Leg_Curl": {
-    "title": "Standing Leg Curl",
-    "frames": [
-      "media/images/standing-leg-curl-machine/start.jpg",
-      "media/images/standing-leg-curl-machine/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
   "Standing_Long_Jump": {
     "title": "Standing Long Jump",
     "frames": [
       "media/images/broad-jump/start.jpg",
       "media/images/broad-jump/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Straight-Arm_Pulldown": {
-    "title": "Straight-Arm Pulldown",
-    "frames": [
-      "media/images/straight-arm-pulldown/start.jpg",
-      "media/images/straight-arm-pulldown/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",
@@ -886,45 +626,6 @@
     "frames": [
       "media/images/superman/start.jpg",
       "media/images/superman/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Trap_Bar_Deadlift": {
-    "title": "Trap Bar Deadlift",
-    "frames": [
-      "media/images/trap-bar-deadlift/start.jpg",
-      "media/images/trap-bar-deadlift/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Wide-Grip_Lat_Pulldown": {
-    "title": "Wide-Grip Lat Pulldown",
-    "frames": [
-      "media/images/lat-pulldown/start.jpg",
-      "media/images/lat-pulldown/end.jpg"
-    ],
-    "frameLabels": [
-      "Pose 1",
-      "Pose 2"
-    ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
-  },
-  "Wrist_Roller": {
-    "title": "Wrist Roller",
-    "frames": [
-      "media/images/wrist-roller/start.jpg",
-      "media/images/wrist-roller/end.jpg"
     ],
     "frameLabels": [
       "Pose 1",

@@ -15,6 +15,7 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.withTransaction
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.HomeTraining
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -77,6 +79,14 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
 
     override val state = combine(records.observe(), restSeconds) { rows, seconds ->
         rows.toFitnessState().copy(restSeconds = seconds)
+    }.onStart {
+        database.withTransaction {
+            val draft = records.snapshot().toFitnessState().draft
+            if (draft != null) {
+                val updated = archiveGymWorkout(draft, System.currentTimeMillis())
+                if (updated != draft) putWorkout(updated)
+            }
+        }
     }.flowOn(Dispatchers.Default)
 
     override suspend fun saveProfile(profile: Profile) {
@@ -191,3 +201,11 @@ private fun Workout.finish(endedEarly: Boolean) = copy(
     finishedAt = maxOf(startedAt, System.currentTimeMillis(), sets.maxOfOrNull { it.loggedAt } ?: startedAt),
     endedEarly = endedEarly,
 )
+
+internal fun archiveGymWorkout(workout: Workout, now: Long): Workout {
+    if (workout.finishedAt != null || workout.plan.exercises.all { HomeTraining.supports(it.exercise.id) }) return workout
+    return workout.copy(
+        finishedAt = maxOf(now, workout.startedAt, workout.sets.maxOfOrNull { it.loggedAt } ?: workout.startedAt),
+        endedEarly = true,
+    )
+}

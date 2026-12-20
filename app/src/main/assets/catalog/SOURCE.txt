@@ -4,4 +4,7 @@ Source revision a304abf2afcf2d2e89db658431f2a1ae52b5ebf1
 https://github.com/yuhonas/free-exercise-db/blob/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/dist/exercises.json
 Source JSON SHA-256 92bc8e1dc8f083023edfdf3e10eae7e829e9f64d3d3631d7d268b438b38dc248
 License The Unlicense (see LICENSE)
-This offline edition retains all 897 exercise records. Image references were removed and the JSON was compressed.
+This offline edition contains 586 exercises reviewed for home setups using the source equipment and instructions.
+It includes bodyweight exercises, common household and strength-training equipment, and optional home cardio equipment.
+Outdoor activities, aquatic sports, strongman events and exercises that require specialist gym machines or stations were omitted.
+Some equipment labels and instructions were clarified for home setups. Image references were removed and the JSON was compressed.

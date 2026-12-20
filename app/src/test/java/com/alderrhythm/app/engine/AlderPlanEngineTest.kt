@@ -7,6 +7,21 @@ import org.junit.Test
 class AlderPlanEngineTest {
     private val engine = AlderPlanEngine()
 
+    @Test fun gymInventoryCannotEnterHomePlansOrSubstitutions() {
+        val profile = Profile(equipment = Equipment(
+            machines = Machine.entries.toSet(),
+            machineLoads = Machine.entries.associateWith { setOf(4_000) },
+        ))
+        val session = engine.weekly(profile, emptyList()).days.first()
+        assertTrue(session.exercises.all { it.load.machine == null || it.load.machine == Machine.STATIONARY_BIKE })
+        val draft = Workout("home", 100, session, CheckIn())
+        session.exercises.indices.forEach { slot ->
+            assertTrue(engine.alternatives(profile, draft, slot, emptyList()).all {
+                it.load.machine == null || it.load.machine == Machine.STATIONARY_BIKE
+            })
+        }
+    }
+
     @Test fun bodyweightOnlySuppliesEveryFocusOnThreeDays() {
         val plan = engine.weekly(Profile(daysPerWeek = 3), emptyList())
         assertEquals(3, plan.days.size)
@@ -26,12 +41,14 @@ class AlderPlanEngineTest {
         ))
         val session = engine.weekly(profile, emptyList()).days.first()
         assertEquals(LoadKind.BODYWEIGHT, session.at(Focus.LOWER_BODY).load.kind)
-        assertEquals(listOf(7_000, 8_000), session.at(Focus.PUSH).loadOptions.mapNotNull { it.grams })
+        assertEquals("dumbbell-floor", session.at(Focus.PUSH).exercise.id)
+        assertEquals(listOf(3_000), session.at(Focus.PUSH).loadOptions.mapNotNull { it.grams })
         assertEquals(BandStrength.LIGHT, session.at(Focus.PULL).load.band)
         assertEquals(Machine.STATIONARY_BIKE, session.at(Focus.CARDIO).load.machine)
         val pushSlot = session.exercises.indexOf(session.at(Focus.PUSH))
         val options = engine.alternatives(profile, Workout("workout", 1, session, CheckIn()), pushSlot, emptyList())
-        assertEquals(1, options.first { it.exercise.id == "dumbbell-floor" }.load.pieces)
+        assertEquals(1, session.at(Focus.PUSH).load.pieces)
+        assertTrue(options.none { it.load.machine == Machine.CHEST_PRESS })
         assertTrue(options.none { it.exercise.id == "dumbbell-bench" })
     }
 
@@ -191,7 +208,7 @@ class AlderPlanEngineTest {
         )
         val profile = Profile(experience = Experience.REGULAR, equipment = equipment)
         val normal = engine.weekly(profile, emptyList()).days.first()
-        assertEquals("leg-press", normal.at(Focus.LOWER_BODY).exercise.id)
+        assertTrue(normal.exercises.all { HomeTraining.supports(it.exercise.id) })
         for (cleared in listOf(false, true)) {
             val bone = profile.copy(health = HealthFlags(boneDensityConcern = true, boneImpactCleared = cleared))
             val session = engine.weekly(bone, emptyList()).days.first()
