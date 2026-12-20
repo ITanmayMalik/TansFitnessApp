@@ -1,0 +1,193 @@
+package com.alderrhythm.app.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Upsert
+import androidx.room.withTransaction
+import com.alderrhythm.app.domain.*
+import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private val Context.fitnessPreferences by preferencesDataStore("alder_preferences")
+private val restKey = intPreferencesKey("rest_seconds")
+private const val profileKey = "profile"
+private fun workoutKey(id: String) = "workout/$id"
+
+internal val fitnessJson = Json { encodeDefaults = true }
+
+@Entity(tableName = "fitness_records")
+internal data class FitnessRecord(@PrimaryKey val key: String, val json: String)
+
+@Dao
+internal interface FitnessRecords {
+    @Query("SELECT * FROM fitness_records")
+    fun observe(): Flow<List<FitnessRecord>>
+
+    @Query("SELECT * FROM fitness_records")
+    suspend fun snapshot(): List<FitnessRecord>
+
+    @Query("DELETE FROM fitness_records WHERE `key` = :key")
+    suspend fun delete(key: String)
+
+    @Upsert
+    suspend fun put(record: FitnessRecord)
+}
+
+@Database(entities = [FitnessRecord::class], version = 1, exportSchema = true)
+internal abstract class FitnessDatabase : RoomDatabase() {
+    abstract fun records(): FitnessRecords
+
+    companion object {
+        @Volatile private var instance: FitnessDatabase? = null
+
+        fun open(context: Context): FitnessDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(context.applicationContext, FitnessDatabase::class.java, "alder.db")
+                .build().also { instance = it }
+        }
+    }
+}
+
+class LocalFitnessRepository(context: Context, private val engine: PlanEngine) : FitnessRepository {
+    private val database = FitnessDatabase.open(context)
+    private val records = database.records()
+    private val preferences = context.applicationContext.fitnessPreferences
+    private val restSeconds = preferences.data.catch { error ->
+        if (error is IOException) emit(emptyPreferences()) else throw error
+    }.map { it[restKey]?.coerceIn(15, 120) ?: 60 }
+
+    override val state = combine(records.observe(), restSeconds) { rows, seconds ->
+        rows.toFitnessState().copy(restSeconds = seconds)
+    }.flowOn(Dispatchers.Default)
+
+    override suspend fun saveProfile(profile: Profile) {
+        validateProfile(profile)
+        database.withTransaction {
+            val current = records.snapshot().toFitnessState()
+            if (current.profile?.copy(unit = profile.unit) != profile) {
+                current.draft?.let { draft ->
+                    if (draft.sets.isNotEmpty()) putWorkout(draft.finish(endedEarly = true))
+                    else records.delete(workoutKey(draft.id))
+                }
+            }
+            records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile)))
+        }
+    }
+
+    override suspend fun setRestSeconds(seconds: Int) {
+        require(seconds in 15..120) { "Choose a rest time between 15 and 120 seconds." }
+        preferences.edit { it[restKey] = seconds }
+    }
+
+    override suspend fun startWorkout(dayIndex: Int, checkIn: CheckIn): Workout = database.withTransaction {
+        val current = records.snapshot().toFitnessState()
+        check(current.draft == null) { "Finish the active workout before starting another." }
+        val profile = checkNotNull(current.profile) { "Save your profile before starting a workout." }
+        val plan = checkNotNull(engine.session(profile, dayIndex, checkIn, current.history)) {
+            "This workout is deferred based on your profile or check-in."
+        }
+        Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), plan, checkIn).also { putWorkout(it) }
+    }
+
+    override suspend fun substitute(workoutId: String, slot: Int, exerciseId: String) {
+        database.withTransaction {
+            val current = records.snapshot().toFitnessState()
+            val workout = current.activeWorkout(workoutId)
+            check(workout.sets.none { it.slot == slot }) { "This exercise already has a logged set." }
+            val profile = checkNotNull(current.profile)
+            val replacement = engine.alternatives(profile, workout, slot, current.history)
+                .firstOrNull { it.exercise.id == exerciseId }
+            requireNotNull(replacement) { "This substitution is no longer available." }
+            val exercises = workout.plan.exercises.toMutableList().apply { set(slot, replacement) }
+            putWorkout(workout.copy(plan = workout.plan.copy(exercises = exercises)))
+        }
+    }
+
+    override suspend fun recordSet(workoutId: String, slot: Int, expectedExerciseId: String, expectedSetsInSlot: Int, load: Load, amount: Int, effort: Int) {
+        database.withTransaction {
+            val workout = records.snapshot().toFitnessState().activeWorkout(workoutId)
+            val prescription = requireNotNull(workout.plan.exercises.getOrNull(slot)) { "Select a workout exercise." }
+            val setsInSlot = workout.sets.count { it.slot == slot }
+            check(prescription.exercise.id == expectedExerciseId && setsInSlot == expectedSetsInSlot) { "The workout changed. Review the current set before logging it." }
+            check(setsInSlot < prescription.sets) { "All sets for this exercise are logged." }
+            require(load in prescription.loadOptions) { "Choose a load listed for this exercise." }
+            require(validAmount(amount, prescription.exercise.targetUnit) && effort in 1..10) { "Enter a valid amount and an effort from 1 to 10." }
+            val log = SetLog(slot, prescription.exercise, load, amount, effort, maxOf(workout.startedAt, System.currentTimeMillis()))
+            putWorkout(workout.copy(sets = workout.sets + log))
+        }
+    }
+
+    override suspend fun finishWorkout(workoutId: String) {
+        database.withTransaction {
+            val current = records.snapshot().toFitnessState()
+            if (current.history.any { it.id == workoutId }) return@withTransaction
+            val workout = current.activeWorkout(workoutId)
+            val incomplete = workout.plan.exercises.withIndex().any { (slot, prescription) ->
+                workout.sets.count { it.slot == slot } < prescription.sets
+            }
+            putWorkout(workout.finish(endedEarly = incomplete))
+        }
+    }
+
+    override suspend fun exportBackup(): String = withContext(Dispatchers.Default) {
+        val current = records.snapshot().toFitnessState()
+        encodeBackup(FitnessBackup(1, current.profile, current.history + listOfNotNull(current.draft), restSeconds.first()))
+    }
+
+    override suspend fun importBackup(contents: String): Int {
+        val backup = withContext(Dispatchers.Default) { decodeBackup(contents) }
+        val imported = database.withTransaction {
+            val current = records.snapshot().toFitnessState()
+            if (current.profile == null && backup.profile != null) {
+                records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(backup.profile)))
+            }
+            val workouts = workoutsToImport(current, backup)
+            workouts.forEach { putWorkout(it) }
+            workouts.size
+        }
+        preferences.edit { settings -> if (settings[restKey] == null) settings[restKey] = backup.restSeconds }
+        return imported
+    }
+
+    private suspend fun putWorkout(workout: Workout) {
+        records.put(FitnessRecord(workoutKey(workout.id), fitnessJson.encodeToString(workout)))
+    }
+}
+
+private fun List<FitnessRecord>.toFitnessState(): FitnessState {
+    val profile = firstOrNull { it.key == profileKey }?.let { fitnessJson.decodeFromString<Profile>(it.json) }
+    val workouts = filter { it.key.startsWith("workout/") }.map { fitnessJson.decodeFromString<Workout>(it.json) }
+    return FitnessState(
+        profile = profile,
+        draft = workouts.singleOrNull { it.finishedAt == null },
+        history = workouts.filter { it.finishedAt != null }.sortedByDescending { it.finishedAt },
+    )
+}
+
+private fun FitnessState.activeWorkout(id: String): Workout = checkNotNull(draft?.takeIf { it.id == id }) {
+    "This workout is no longer active."
+}
+
+private fun Workout.finish(endedEarly: Boolean) = copy(
+    finishedAt = maxOf(startedAt, System.currentTimeMillis(), sets.maxOfOrNull { it.loggedAt } ?: startedAt),
+    endedEarly = endedEarly,
+)

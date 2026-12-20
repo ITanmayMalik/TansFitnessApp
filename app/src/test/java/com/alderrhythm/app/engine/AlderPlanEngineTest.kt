@@ -1,0 +1,236 @@
+package com.alderrhythm.app.engine
+
+import com.alderrhythm.app.domain.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class AlderPlanEngineTest {
+    private val engine = AlderPlanEngine()
+
+    @Test fun bodyweightOnlySuppliesEveryFocusOnThreeDays() {
+        val plan = engine.weekly(Profile(daysPerWeek = 3), emptyList())
+        assertEquals(3, plan.days.size)
+        plan.days.forEach { day ->
+            assertEquals(Focus.entries.toSet(), day.exercises.map { it.exercise.focus }.toSet())
+            assertTrue(day.exercises.all { it.loadOptions == listOf(Load()) })
+        }
+        assertNull(engine.session(Profile(), 2, CheckIn(), emptyList()))
+    }
+
+    @Test fun strengthUsesActualCountsAndOwnedMachineAndBandLoads() {
+        val profile = Profile(equipment = Equipment(
+            dumbbells = listOf(WeightStock(3_000, 1)),
+            bands = setOf(BandStrength.LIGHT),
+            machines = setOf(Machine.CHEST_PRESS, Machine.STATIONARY_BIKE),
+            machineLoads = mapOf(Machine.CHEST_PRESS to setOf(7_000, 8_000), Machine.LEG_PRESS to setOf(4_000)),
+        ))
+        val session = engine.weekly(profile, emptyList()).days.first()
+        assertEquals(LoadKind.BODYWEIGHT, session.at(Focus.LOWER_BODY).load.kind)
+        assertEquals(listOf(7_000, 8_000), session.at(Focus.PUSH).loadOptions.mapNotNull { it.grams })
+        assertEquals(BandStrength.LIGHT, session.at(Focus.PULL).load.band)
+        assertEquals(Machine.STATIONARY_BIKE, session.at(Focus.CARDIO).load.machine)
+        val pushSlot = session.exercises.indexOf(session.at(Focus.PUSH))
+        val options = engine.alternatives(profile, Workout("workout", 1, session, CheckIn()), pushSlot, emptyList())
+        assertEquals(1, options.first { it.exercise.id == "dumbbell-floor" }.load.pieces)
+        assertTrue(options.none { it.exercise.id == "dumbbell-bench" })
+    }
+
+    @Test fun barbellRequiresPlatePairsAndNeverRepeatsSinglePlateStock() {
+        val profile = Profile(experience = Experience.REGULAR, equipment = Equipment(
+            barbellGrams = 10_000,
+            plates = listOf(WeightStock(1_000, 1), WeightStock(1_000, 1), WeightStock(2_000, 3), WeightStock(5_000, 1)),
+        ))
+        val pull = engine.weekly(profile, emptyList()).days.first().at(Focus.PULL)
+        assertEquals(LoadKind.BARBELL, pull.load.kind)
+        assertEquals(listOf(10_000, 12_000, 14_000, 16_000), pull.loadOptions.mapNotNull { it.grams })
+    }
+
+    @Test fun firstExposureToHeavyOnlyInventoryGetsBodyweightDefaultsAtAnyExperience() {
+        val equipment = Equipment(
+            dumbbells = listOf(WeightStock(25_000, 2)),
+            bands = setOf(BandStrength.EXTRA_HEAVY),
+            barbellGrams = 27_000,
+            machines = setOf(Machine.CHEST_PRESS),
+            machineLoads = mapOf(Machine.CHEST_PRESS to setOf(40_000)),
+        )
+        Experience.entries.forEach { experience ->
+            val plan = engine.weekly(Profile(experience = experience, equipment = equipment), emptyList())
+            assertTrue(plan.days.first().exercises.all { it.load.kind == LoadKind.BODYWEIGHT })
+        }
+    }
+
+    @Test fun progressionUsesAllSetsAndSkipsLargeWeightJumps() {
+        val largeGap = strengthProfile(4_000, 9_000)
+        val gapHistory = buildHistory(largeGap, 8)
+        val current = engine.weekly(largeGap, gapHistory).days.first().at(Focus.LOWER_BODY)
+        assertEquals(4_000, current.load.grams)
+        assertEquals(12, current.maximum)
+        assertEquals(3, current.sets)
+        assertNotNull(current.tempo)
+
+        val smallGap = strengthProfile(4_000, 4_400)
+        val successfulHistory = buildHistory(smallGap, 3)
+        val heavier = engine.weekly(smallGap, successfulHistory).days.first().at(Focus.LOWER_BODY)
+        assertEquals(4_400, heavier.load.grams)
+        val previous = successfulHistory.last()
+        val mixed = previous.copy(sets = previous.sets.mapIndexed { index, set ->
+            if (index == 0) set.copy(effort = 9) else set
+        })
+        val backedOff = engine.weekly(smallGap, successfulHistory.dropLast(1) + mixed).days.first().at(Focus.LOWER_BODY)
+        assertEquals(4_000, backedOff.load.grams)
+        assertEquals(1, backedOff.sets)
+        assertEquals(6, backedOff.maximum)
+    }
+
+    @Test fun changedEquipmentDoesNotRewriteHistoryOrPrescribeUnavailableLoad() {
+        val original = strengthProfile(4_000, 4_400)
+        val history = buildHistory(original, 4)
+        val changed = strengthProfile(3_000).copy(unit = WeightUnit.KG)
+        val updated = engine.weekly(changed, history).days.first().at(Focus.LOWER_BODY)
+        assertEquals(3_000, updated.load.grams)
+        assertEquals(listOf(3_000), updated.loadOptions.mapNotNull { it.grams })
+        assertEquals(4_400, history.last().sets.first().load.grams)
+    }
+
+    @Test fun sessionAndSubstitutionDoNotJumpToTheOnlyHeavierReplacement() {
+        val history = buildHistory(strengthProfile(4_000), 1)
+        val changed = strengthProfile(9_000)
+        val plan = engine.session(changed, 0, CheckIn(), history)!!
+        val lower = plan.at(Focus.LOWER_BODY)
+        assertEquals(LoadKind.BODYWEIGHT, lower.load.kind)
+        val slot = plan.exercises.indexOf(lower)
+        val workout = Workout("active", 10, plan, CheckIn())
+        val options = engine.alternatives(changed, workout, slot, history)
+        assertTrue(options.isNotEmpty())
+        assertTrue(options.all { it.load.kind == LoadKind.BODYWEIGHT })
+    }
+
+    @Test fun historyCanContinueAnOwnedLoadAboveTheFirstExposureLimit() {
+        val previous = buildHistory(strengthProfile(4_000, 14_000), 1).single()
+        val heavier = previous.sets.first().load.copy(grams = 14_000)
+        val history = listOf(previous.copy(sets = previous.sets.map { it.copy(load = heavier) }))
+        val continuation = engine.weekly(strengthProfile(14_000), history).days.first().at(Focus.LOWER_BODY)
+        assertEquals(heavier, continuation.load)
+    }
+
+    @Test fun importedLikePrescriptionCannotSetExcessiveRepsOrInjectTempo() {
+        val profile = strengthProfile(4_000)
+        val previous = buildHistory(profile, 1).single()
+        val lower = previous.plan.at(Focus.LOWER_BODY)
+        val slot = previous.plan.exercises.indexOf(lower)
+        val unsafeTempo = "Hold your breath and lift as fast as possible."
+        val altered = listOf(
+            lower.copy(minimum = 200, maximum = 300, tempo = unsafeTempo),
+            lower.copy(minimum = 10, maximum = 8, tempo = unsafeTempo),
+            lower.copy(tempo = unsafeTempo),
+        )
+        altered.forEach { prescription ->
+            val alteredExercise = prescription.exercise.copy(directions = unsafeTempo)
+            val exercises = previous.plan.exercises.toMutableList().apply {
+                set(slot, prescription.copy(exercise = alteredExercise))
+            }
+            val imported = previous.copy(plan = previous.plan.copy(exercises = exercises),
+                sets = previous.sets.map { it.copy(exercise = alteredExercise, effort = 7) })
+            val next = engine.weekly(profile, listOf(imported)).days.first().at(Focus.LOWER_BODY)
+            assertEquals(lower.exercise.directions, next.exercise.directions)
+            assertEquals(lower.load, next.load)
+            assertEquals(6, next.minimum)
+            assertEquals(8, next.maximum)
+            assertNull(next.tempo)
+        }
+    }
+
+    @Test fun malformedPastTargetsCannotAuthorizeAnOtherwiseUnsuitableLoad() {
+        val light = Profile(equipment = Equipment(dumbbells = listOf(WeightStock(2_000, 1))))
+        val originalPlan = engine.weekly(light, emptyList()).days.first()
+        val floorPress = originalPlan.at(Focus.PUSH)
+        val slot = originalPlan.exercises.indexOf(floorPress)
+        val heavyLoad = floorPress.load.copy(grams = 25_000)
+        val invalidTarget = floorPress.copy(load = heavyLoad, loadOptions = listOf(heavyLoad), minimum = 200, maximum = 300)
+        val alteredPlan = originalPlan.copy(exercises = originalPlan.exercises.toMutableList().apply { set(slot, invalidTarget) })
+        val log = SetLog(slot, floorPress.exercise, heavyLoad, 8, 5, 100)
+        val history = listOf(Workout("imported", 90, alteredPlan, CheckIn(), listOf(log), 110))
+        val profile = light.copy(equipment = Equipment(dumbbells = listOf(WeightStock(25_000, 1))))
+
+        val session = engine.weekly(profile, history).days.first()
+        assertEquals(LoadKind.BODYWEIGHT, session.at(Focus.PUSH).load.kind)
+        val draft = Workout("new", 120, session, CheckIn())
+        assertTrue(engine.alternatives(profile, draft, slot, history).none { it.load == heavyLoad })
+    }
+
+    @Test fun prescriptionLoadChoicesAreBoundedAndOwned() {
+        val weights = (4_000..4_150).toList()
+        val lower = engine.weekly(strengthProfile(*weights.toIntArray()), emptyList()).days.first().at(Focus.LOWER_BODY)
+        assertEquals(MAX_PRESCRIPTION_LOAD_OPTIONS, lower.loadOptions.size)
+        assertEquals(weights.take(MAX_PRESCRIPTION_LOAD_OPTIONS), lower.loadOptions.mapNotNull { it.grams })
+        assertTrue(lower.load in lower.loadOptions)
+    }
+
+    @Test fun highJointPainDefersAndEachOtherSymptomCanMakeASessionLighter() {
+        val profile = strengthProfile(4_000, 4_400)
+        val history = buildHistory(profile, 4)
+        val standard = engine.session(profile, 0, CheckIn(), history)!!
+        val checks = listOf(CheckIn(sleep = Severity.MODERATE), CheckIn(lowEnergy = Severity.HIGH),
+            CheckIn(hotFlashes = Severity.MODERATE), CheckIn(jointPain = Severity.MODERATE))
+        checks.forEach { check ->
+            val adjusted = engine.session(profile, 0, check, history)!!
+            assertTrue(adjusted.lighter)
+            assertTrue(adjusted.minutes < standard.minutes)
+            assertEquals(1, adjusted.at(Focus.LOWER_BODY).sets)
+            assertEquals(6, adjusted.at(Focus.LOWER_BODY).maximum)
+        }
+        assertNull(engine.session(profile, 0, CheckIn(jointPain = Severity.HIGH), history))
+    }
+
+    @Test fun bonePelvicCardiovascularAndJointFlagsCombineBeforeSelectingMovements() {
+        val equipment = Equipment(
+            barbellGrams = 10_000,
+            bands = setOf(BandStrength.HEAVY),
+            machines = setOf(Machine.LEG_PRESS, Machine.STATIONARY_BIKE),
+            machineLoads = mapOf(Machine.LEG_PRESS to setOf(8_000)),
+        )
+        val profile = Profile(experience = Experience.REGULAR, equipment = equipment)
+        val normal = engine.weekly(profile, emptyList()).days.first()
+        assertEquals("leg-press", normal.at(Focus.LOWER_BODY).exercise.id)
+        for (cleared in listOf(false, true)) {
+            val bone = profile.copy(health = HealthFlags(boneDensityConcern = true, boneImpactCleared = cleared))
+            val session = engine.weekly(bone, emptyList()).days.first()
+            assertTrue(session.exercises.none { it.exercise.id == "leg-press" || it.load.kind == LoadKind.BARBELL })
+        }
+        val pelvic = profile.copy(health = HealthFlags(pelvicFloorSymptoms = true))
+        assertTrue(engine.weekly(pelvic, emptyList()).days.first().exercises.filter {
+            it.exercise.focus != Focus.CARDIO
+        }.all { it.load.kind == LoadKind.BODYWEIGHT })
+
+        val blocked = profile.copy(health = HealthFlags(cardiovascularConcern = true))
+        assertTrue(engine.weekly(blocked, emptyList()).days.isEmpty())
+        assertNull(engine.session(blocked, 0, CheckIn(), emptyList()))
+        assertTrue(engine.alternatives(blocked, Workout("workout", 1, normal, CheckIn()), 0, emptyList()).isEmpty())
+        val cleared = blocked.copy(health = blocked.health.copy(cardiovascularCleared = true))
+        assertEquals("bike", engine.weekly(cleared, emptyList()).days.first().at(Focus.CARDIO).exercise.id)
+
+        val combined = cleared.copy(health = cleared.health.copy(
+            boneDensityConcern = true, pelvicFloorSymptoms = true, painfulJoints = Joint.entries.toSet(),
+        ))
+        val session = engine.weekly(combined, emptyList()).days.first()
+        assertEquals(listOf("breath"), session.exercises.map { it.exercise.id })
+    }
+
+    private fun buildHistory(profile: Profile, sessions: Int): List<Workout> {
+        val history = mutableListOf<Workout>()
+        repeat(sessions) { i ->
+            val plan = engine.weekly(profile, history).days.first()
+            val time = (i + 1).toLong()
+            val lower = plan.at(Focus.LOWER_BODY)
+            val slot = plan.exercises.indexOf(lower)
+            val sets = List(lower.sets) { SetLog(slot, lower.exercise, lower.load, lower.maximum, 5, time) }
+            history += Workout("session-$i", time, plan, CheckIn(), sets, time)
+        }
+        return history
+    }
+
+    private fun strengthProfile(vararg grams: Int) = Profile(experience = Experience.REGULAR,
+        equipment = Equipment(dumbbells = grams.map { WeightStock(it, 2) }))
+
+    private fun SessionPlan.at(focus: Focus) = exercises.first { it.exercise.focus == focus }
+}

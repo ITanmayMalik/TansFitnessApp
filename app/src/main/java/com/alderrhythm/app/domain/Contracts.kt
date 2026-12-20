@@ -2,6 +2,8 @@ package com.alderrhythm.app.domain
 
 import kotlinx.coroutines.flow.Flow
 
+const val MAX_BACKUP_CHARS = 25_000_000
+
 interface PlanEngine {
     fun weekly(profile: Profile, history: List<Workout>): WeeklyPlan
 
@@ -30,6 +32,7 @@ interface FitnessRepository {
     suspend fun recordSet(
         workoutId: String,
         slot: Int,
+        expectedExerciseId: String,
         expectedSetsInSlot: Int,
         load: Load,
         amount: Int,
