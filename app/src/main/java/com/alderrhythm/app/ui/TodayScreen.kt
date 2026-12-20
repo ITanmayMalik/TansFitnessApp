@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.WeekSchedule
+import com.alderrhythm.app.engine.guidedQuickWorkouts
 import java.time.Instant
 import java.time.ZoneId
 
@@ -55,7 +56,6 @@ internal fun TodayScreen(
     onSession: (Int) -> Unit,
     onResume: () -> Unit,
     onOpenTrack: () -> Unit,
-    onAddSteps: (String, Int) -> Unit,
     onSetSteps: (String, Int) -> Unit,
 ) {
     val profile = state.profile ?: return
@@ -66,15 +66,17 @@ internal fun TodayScreen(
     val todayLog = state.dailyLogs[todayIso] ?: DailyWellnessLog(todayIso, stepGoal = state.stepGoal)
     val stepGoal = state.stepGoal.coerceAtLeast(1)
 
-    StepCounterEffect(onAddSteps)
-
     val isClearancePending = plan.days.isEmpty() && profile.health.cardiovascularConcern && !profile.health.cardiovascularCleared
     val displayPlan = if (plan.days.isNotEmpty()) plan else previewPlan
     val week = remember(profile, displayPlan) { WeekSchedule.week(profile, displayPlan.days, today) }
     val todayDay = week.first()
     val doneToday = remember(state.history, todayIso) {
         val zone = ZoneId.systemDefault()
-        state.history.filter { it.finishedAt != null && Instant.ofEpochMilli(it.finishedAt).atZone(zone).toLocalDate() == today }
+        val guidedTitles = guidedQuickWorkouts.mapTo(mutableSetOf()) { it.title }
+        state.history.filter {
+            it.plan.guidedId == null && it.plan.title !in guidedTitles &&
+                it.finishedAt != null && Instant.ofEpochMilli(it.finishedAt).atZone(zone).toLocalDate() == today
+        }
             .map { it.plan.dayIndex }.toSet()
     }
     val nextToday = todayDay.sessions.firstOrNull { it.dayIndex !in doneToday }
@@ -107,9 +109,10 @@ internal fun TodayScreen(
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProfileAvatar(profile.personal.photoJpegBase64, Modifier.size(46.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Custom Fitness App", style = MaterialTheme.typography.headlineMedium)
+                Text("Tans Fitness App", style = MaterialTheme.typography.headlineMedium)
                 Text(
                     "Today, $dateLabel · ${profile.daysPerWeek} workouts a week · ${profile.minutesPerSession}m",
                     style = MaterialTheme.typography.bodySmall,
@@ -127,7 +130,7 @@ internal fun TodayScreen(
         if (isClearancePending) {
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Preview mode — clinician clearance pending", style = MaterialTheme.typography.titleMedium)
+                    Text("Preview mode · Clinician clearance pending", style = MaterialTheme.typography.titleMedium)
                     Text("You can review your tailored home plan below. When your clinician clears exercise, update that toggle in the Profile tab.", style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { showGuidance = true }, contentPadding = PaddingValues(0.dp), modifier = Modifier.heightIn(min = 48.dp)) { Text("View medical guidance") }
                 }

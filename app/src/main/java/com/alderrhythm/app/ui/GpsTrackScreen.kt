@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,10 +31,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.alderrhythm.app.AlderRhythmApplication
 import com.alderrhythm.app.GpsStatus
 import com.alderrhythm.app.R
@@ -43,27 +48,27 @@ import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.cos
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GpsTrackScreen(
     state: FitnessState,
     onSaveSession: (GpsSession, () -> Unit) -> Unit,
-    onSaveMapboxToken: (String) -> Unit,
+    onOpenRoute: (GpsSession) -> Unit,
     busy: Boolean = false,
 ) {
     val context = LocalContext.current
     val buildToken = remember(context) { context.getString(R.string.mapbox_public_token).trim() }
-    val effectiveToken = state.mapboxToken.ifBlank { buildToken }.trim()
 
     val tracker = (context.applicationContext as AlderRhythmApplication).gpsRecording
     val draft by tracker.state.collectAsState()
     val kind = draft.kind
     val points = draft.points
     val recording = draft.active
-    var showKeyDialog by rememberSaveable { mutableStateOf(false) }
+    var fullScreen by rememberSaveable { mutableStateOf(false) }
+    var follow by rememberSaveable { mutableStateOf(true) }
     var showBasemap by rememberSaveable { mutableStateOf(true) }
-    val hasMapToken = effectiveToken.matches(Regex("pk[.][A-Za-z0-9._-]+"))
+    val hasMapToken = isMapboxToken(buildToken)
     val showMap = showBasemap && hasMapToken
-    var keyDraft by rememberSaveable(state.mapboxToken) { mutableStateOf(state.mapboxToken) }
     val statusText = when (draft.status) {
         GpsStatus.READY -> "Ready to track your ride or walk"
         GpsStatus.STARTING -> "Starting GPS…"
@@ -89,39 +94,52 @@ internal fun GpsTrackScreen(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { tracker.start() }
 
-    if (showKeyDialog) {
-        AlertDialog(
-            onDismissRequest = { showKeyDialog = false },
-            title = { Text("Mapbox Faded public key") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Paste your Mapbox public token (pk.…) to load your original Faded style:\n$MAPBOX_FADED_STYLE_URI",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = keyDraft,
-                        onValueChange = { keyDraft = it },
-                        label = { Text("pk.… token") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+    fun toggleRecording() {
+        if (recording) {
+            tracker.pause()
+        } else if (hasPreciseLocation(context)) {
+            tracker.start()
+        } else {
+            permissionLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+        }
+    }
+
+    val gpsButtonLabel = when {
+        recording -> "Pause"
+        draft.startedAtMs > 0 -> "Resume GPS"
+        else -> "Start GPS"
+    }
+
+    if (fullScreen) {
+        Dialog(onDismissRequest = { fullScreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize()) {
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SectionBack("Track") { fullScreen = false }
+                        if (points.isNotEmpty() || recording) FilterChip(
+                            selected = follow,
+                            onClick = { follow = !follow },
+                            label = { Text("Follow") },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                    TrackingMap(points, showMap, follow, Modifier.weight(1f).fillMaxWidth(), interactive = true)
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Text(statusText, style = MaterialTheme.typography.bodyMedium)
+                        Button(
+                            onClick = ::toggleRecording, enabled = !busy && draft.status != GpsStatus.STARTING,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(gpsButtonLabel) }
+                    }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSaveMapboxToken(keyDraft.trim())
-                        showKeyDialog = false
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showKeyDialog = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
-            },
-        )
+            }
+        }
     }
 
     Column(
@@ -130,28 +148,10 @@ internal fun GpsTrackScreen(
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState()),
     ) {
-        // Upper Map Viewport (Pump House Map/Map style + Mapbox Faded)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(310.dp)
-                .then(
-                    if (showMap) Modifier
-                    else Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
-                ),
-        ) {
-            if (showMap) {
-                MapboxFadedWebView(
-                    token = effectiveToken,
-                    points = points,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                OfflineFadedRouteMap(
-                    points = points,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+        Box(Modifier.fillMaxWidth().height(310.dp)) {
+            TrackingMap(
+                points, showMap && !fullScreen, follow, Modifier.fillMaxSize(), interactive = true,
+            )
             // Top-left style badge
             Surface(
                 modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
@@ -172,17 +172,18 @@ internal fun GpsTrackScreen(
             Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (hasMapToken) {
-                    FilledTonalButton(
-                        onClick = { showBasemap = !showBasemap },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) { Text(if (showMap) "Route only" else "Show map") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { fullScreen = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Full-screen map")
                 }
-                OutlinedButton(
-                    onClick = { keyDraft = state.mapboxToken; showKeyDialog = true },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(if (hasMapToken) "Edit key" else "Mapbox key") }
+                if (hasMapToken) FilterChip(
+                    selected = !showMap, onClick = { showBasemap = !showBasemap },
+                    label = { Text("Route only") }, modifier = Modifier.heightIn(min = 48.dp),
+                )
+                if (recording || points.isNotEmpty()) FilterChip(
+                    selected = follow, onClick = { follow = !follow }, label = { Text("Follow") },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
             }
             // Activity Selector Pills
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -231,32 +232,13 @@ internal fun GpsTrackScreen(
                             val minPerKm = (elapsedSec / 60.0) / (distanceMeters / 1000.0)
                             "%.1f min/km".format(minPerKm)
                         }
-                    } else "—"
+                    } else "Waiting for movement"
                     Text(if (kind == GpsActivityKind.BIKE) "Speed: $paceSpeed" else "Pace: $paceSpeed", style = MaterialTheme.typography.labelLarge)
                     Button(
-                        onClick = {
-                            if (recording) {
-                                tracker.pause()
-                            } else if (hasPreciseLocation(context)) {
-                                tracker.start()
-                            } else {
-                                permissionLauncher.launch(
-                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                                )
-                            }
-                        },
+                        onClick = ::toggleRecording,
                         enabled = !busy && draft.status != GpsStatus.STARTING,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) {
-                        Text(
-                            when {
-                                recording -> "Pause"
-                                draft.startedAtMs > 0 -> "Resume GPS"
-                                else -> "Start GPS"
-                            },
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+                    ) { Text(gpsButtonLabel, fontWeight = FontWeight.Bold) }
                     if (draft.status == GpsStatus.PERMISSION || draft.status == GpsStatus.LOCATION_OFF) {
                         OutlinedButton(
                             onClick = {
@@ -290,6 +272,7 @@ internal fun GpsTrackScreen(
                                         distanceMeters = GamificationEngine.totalRouteMeters(paused.points),
                                         caloriesBurned = 0,
                                         points = paused.points,
+                                        savedAt = System.currentTimeMillis(),
                                     )
                                     onSaveSession(session) { tracker.clear(GpsStatus.SAVED) }
                                 },
@@ -307,6 +290,7 @@ internal fun GpsTrackScreen(
                 Text("Recent GPS routes", style = MaterialTheme.typography.titleLarge)
                 state.gpsSessions.take(5).forEach { route ->
                     Surface(
+                        onClick = { onOpenRoute(route) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -339,11 +323,32 @@ internal fun GpsTrackScreen(
     }
 }
 
+private fun isMapboxToken(token: String) = token.matches(Regex("pk[.][A-Za-z0-9._-]+"))
+
+@Composable
+internal fun TrackingMap(
+    points: List<GpsPoint>,
+    showBasemap: Boolean,
+    follow: Boolean,
+    modifier: Modifier = Modifier,
+    interactive: Boolean = false,
+) {
+    val context = LocalContext.current
+    val token = remember(context) { context.getString(R.string.mapbox_public_token).trim() }
+    if (showBasemap && isMapboxToken(token)) {
+        MapboxFadedWebView(token = token, points = points, follow = follow, modifier = modifier)
+    } else {
+        OfflineFadedRouteMap(points, modifier, interactive = interactive, follow = follow)
+    }
+}
+
 @Composable
 internal fun OfflineFadedRouteMap(
     points: List<GpsPoint>,
     modifier: Modifier = Modifier,
     mini: Boolean = false,
+    interactive: Boolean = false,
+    follow: Boolean = false,
 ) {
     val dark = LocalIsDark.current
     val bg = if (dark) Color(0xFF1A1A27) else Color(0xFFF3F4F8)
@@ -351,7 +356,15 @@ internal fun OfflineFadedRouteMap(
     val routeColor = PumpCoral
     val pinOuter = if (dark) Color.White else PumpInk
 
-    Canvas(modifier.background(bg)) {
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    val transform = rememberTransformableState { _, scaleChange, movement, _ ->
+        zoom = (zoom * scaleChange).coerceIn(1f, 12f)
+        pan = if (zoom == 1f) Offset.Zero else pan + movement
+    }
+    val canvasModifier = modifier.background(bg).clip(RoundedCornerShape(0.dp))
+        .then(if (interactive && !follow) Modifier.transformable(transform) else Modifier)
+    Canvas(canvasModifier) {
         val w = size.width
         val h = size.height
         for (i in 1..4) {
@@ -379,10 +392,16 @@ internal fun OfflineFadedRouteMap(
                 if (i == 0 || points[i].startsSegment) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
             }
         }
-        drawPath(path, routeColor, style = Stroke(if (mini) 4.5f else 9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val head = pathPoints.last()
-        drawCircle(pinOuter, radius = if (mini) 6f else 13f, center = head)
-        drawCircle(routeColor, radius = if (mini) 3f else 6f, center = head)
+        val zoomFactor = if (follow) 1f else zoom
+        withTransform({
+            translate(if (follow) 0f else pan.x, if (follow) 0f else pan.y)
+            scale(zoomFactor, zoomFactor)
+        }) {
+            drawPath(path, routeColor, style = Stroke((if (mini) 4.5f else 9f) / zoomFactor, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val head = pathPoints.last()
+            drawCircle(pinOuter, radius = (if (mini) 6f else 13f) / zoomFactor, center = head)
+            drawCircle(routeColor, radius = (if (mini) 3f else 6f) / zoomFactor, center = head)
+        }
     }
 }
 
@@ -391,6 +410,7 @@ internal fun OfflineFadedRouteMap(
 private fun MapboxFadedWebView(
     token: String,
     points: List<GpsPoint>,
+    follow: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val coordsJson = remember(points) {
@@ -409,16 +429,18 @@ private fun MapboxFadedWebView(
         <body>
           <div id="map"></div><div id="status" style="position:absolute;left:8px;bottom:8px;right:8px;font:12px sans-serif;color:#7a1030;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:8px;display:none"></div>
           <script>
-            mapboxgl.accessToken = '$token';
             const statusEl = document.getElementById('status');
             function showStatus(t) { statusEl.style.display = t ? 'block' : 'none'; statusEl.textContent = t; }
-            window.onerror = function(m) { showStatus('Map script: ' + m); };
+            window.onerror = function() { showStatus('Map unavailable. Switch to Route only.'); };
+            mapboxgl.accessToken = '$token';
             const mapEl = document.getElementById('map');
             function fit() { mapEl.style.width = window.innerWidth + 'px'; mapEl.style.height = window.innerHeight + 'px'; }
             fit();
             let pending = [];
             let fellBack = false;
             let marker;
+            let didFit = false;
+            let wasFollowing = false;
             function routeData(coords) {
               const segments = [];
               coords.forEach(([lon, lat, startsSegment]) => {
@@ -452,13 +474,14 @@ private fun MapboxFadedWebView(
             const say = showStatus;
             map.on('idle', () => { say(''); const c = map.getCanvas(); console.log('idle canvas ' + c.width + 'x' + c.height + ' inner ' + window.innerWidth + 'x' + window.innerHeight + ' el ' + document.getElementById('map').clientWidth + 'x' + document.getElementById('map').clientHeight + ' cls ' + document.getElementById('map').className + ' layers ' + map.getStyle().layers.length + ' zoom ' + map.getZoom()); });
             map.on('error', (e) => {
-              say('Map: ' + ((e && e.error && e.error.message) || 'could not load'));
+              say('Map unavailable. Switch to Route only.');
               if (fellBack || map.isStyleLoaded()) return;
               fellBack = true;
               map.setStyle('mapbox://styles/mapbox/streets-v12');
             });
             window.addEventListener('resize', () => { fit(); map.resize(); });
-            window.updateRoute = function(coords) {
+            window.updateRoute = function(coords, follow) {
+              const changed = pending.length !== coords.length;
               pending = coords;
               const src = map.getSource('route');
               if (src) src.setData(routeData(coords));
@@ -466,12 +489,22 @@ private fun MapboxFadedWebView(
                 const [lon, lat] = coords[coords.length - 1];
                 if (!marker) marker = new mapboxgl.Marker({ color: '#FF6079' });
                 marker.setLngLat([lon, lat]).addTo(map);
-                if (coords.length === 1) map.jumpTo({ center: [lon, lat], zoom: 15 });
-                else map.easeTo({ center: [lon, lat], duration: 500 });
+                if (!didFit && !follow && coords.length > 1) {
+                  const bounds = new mapboxgl.LngLatBounds();
+                  coords.forEach(([x,y]) => bounds.extend([x,y]));
+                  map.fitBounds(bounds, { padding: 42, maxZoom: 16, duration: 0 });
+                } else if (!didFit || (follow && !wasFollowing)) {
+                  map.jumpTo({ center: [lon, lat], zoom: 16 });
+                } else if (follow && changed) {
+                  map.easeTo({ center: [lon, lat], duration: 500 });
+                }
+                didFit = true;
               } else if (marker) {
                 marker.remove();
                 marker = null;
+                didFit = false;
               }
+              wasFollowing = follow;
             };
           </script>
         </body>
@@ -479,6 +512,7 @@ private fun MapboxFadedWebView(
         """.trimIndent()
     }
     val route by rememberUpdatedState(coordsJson)
+    val following by rememberUpdatedState(follow)
     key(html) {
         AndroidView(
             modifier = modifier,
@@ -490,13 +524,13 @@ private fun MapboxFadedWebView(
                     setBackgroundColor(android.graphics.Color.WHITE)
                     webChromeClient = object : android.webkit.WebChromeClient() {
                         override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                            android.util.Log.d("AlderMap", m.message())
+                            android.util.Log.d("AlderMap", m.message().replace(token, "[public map key]"))
                             return true
                         }
                     }
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, url: String?) {
-                            view.evaluateJavascript("if (window.updateRoute) window.updateRoute($route);", null)
+                            view.evaluateJavascript("if (window.updateRoute) window.updateRoute($route, $following);", null)
                         }
                     }
                     loadDataWithBaseURL("https://api.mapbox.com", html, "text/html", "UTF-8", null)
@@ -504,7 +538,7 @@ private fun MapboxFadedWebView(
             },
             onRelease = { it.destroy() },
             update = { webView ->
-                webView.evaluateJavascript("if (window.updateRoute) window.updateRoute($coordsJson);", null)
+                webView.evaluateJavascript("if (window.updateRoute) window.updateRoute($coordsJson, $follow);", null)
             },
         )
     }

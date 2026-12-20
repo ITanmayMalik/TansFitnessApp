@@ -318,7 +318,7 @@ private fun DrawScope.drawCoachScene(
             Size(shadowW, zs * 0.030f),
         )
 
-        drawProp(routine.prop, routine.view, pose, pal, zs, ::pt, floorY, u)
+        drawProp(routine, pose, pal, zs, ::pt, floorY, u)
 
         val front = routine.view == CoachView.FRONT
         val breathe = pose.chestExpansion * zs * 0.45f
@@ -564,8 +564,7 @@ private fun DrawScope.drawBarbell(hand: Offset, width: Float, body: Color, accen
 }
 
 private fun DrawScope.drawProp(
-    prop: CoachProp,
-    view: CoachView,
+    routine: CoachRoutine,
     pose: CoachPose,
     pal: CoachPalette,
     zs: Float,
@@ -575,11 +574,11 @@ private fun DrawScope.drawProp(
 ) {
     fun x(v: Float) = pt(Vec2(v, 0f)).x
     fun y(v: Float) = pt(Vec2(0f, v)).y
-    when (prop) {
+    when (routine.prop) {
         CoachProp.NONE -> Unit
         CoachProp.CHAIR -> {
             val seatY = y(0.64f)
-            if (view == CoachView.FRONT) {
+            if (routine.view == CoachView.FRONT) {
                 val left = x(0.35f)
                 val right = x(0.65f)
                 drawRoundRect(pal.propFill, Offset(left, y(0.30f)), Size(right - left, seatY - y(0.30f)), CornerRadius(14f * u))
@@ -608,9 +607,10 @@ private fun DrawScope.drawProp(
             drawRoundRect(pal.propStroke, Offset(cx - 10f * u, cy - 8f * u), Size(zs * 0.25f, 13f * u), CornerRadius(6f * u))
         }
         CoachProp.BENCH -> {
-            val left = x(0.24f)
-            val right = x(0.64f)
-            val top = y(0.65f)
+            val rearFoot = routine.exerciseId == "bulgarian-split-squat"
+            val left = x(if (rearFoot) 0.12f else 0.24f)
+            val right = x(if (rearFoot) 0.34f else 0.64f)
+            val top = y(if (rearFoot) 0.719f else 0.65f)
             drawRoundRect(pal.propFill, Offset(left, top), Size(right - left, 17f * u), CornerRadius(8f * u))
             drawRoundRect(pal.propStroke, Offset(left, top), Size(right - left, 17f * u), CornerRadius(8f * u), style = Stroke(2.5f * u))
             drawLine(pal.propStroke, Offset(left + 16f * u, top + 15f * u), Offset(left + 16f * u, floorY), 7f * u, StrokeCap.Round)

@@ -27,8 +27,6 @@ internal object BodyModel {
     const val ARM_REACH = UPPER_ARM + FOREARM
     const val LEG_REACH = THIGH + SHIN
 
-    private const val SLACK = 0.002f
-
     internal data class Bends(val elbowL: Float, val elbowR: Float, val kneeL: Float, val kneeR: Float)
 
     private data class Roots(
@@ -115,7 +113,7 @@ internal object BodyModel {
     private fun limb(root: Vec2, target: Vec2, upper: Float, lower: Float, bend: Float): Pair<Vec2, Vec2> {
         val dx = target.x - root.x
         val dy = target.y - root.y
-        val reach = upper + lower - SLACK
+        val reach = upper + lower
         val raw = hypot(dx, dy)
         val dist = raw.coerceIn(0.01f, reach)
         val ux = if (raw > 1e-5f) dx / raw else 0f

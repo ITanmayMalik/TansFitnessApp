@@ -1,5 +1,12 @@
 package com.alderrhythm.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import com.alderrhythm.app.engine.difficultyPreset
+import com.alderrhythm.app.engine.suggestedLevel
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -36,12 +43,12 @@ internal fun ProfileScreen(
     totalBadges: Int,
     stepGoal: Int,
     followersEnabled: Boolean,
-    mapboxToken: String,
     active: Boolean,
     onSave: (Profile, Int) -> Unit,
     onStepGoalChange: (Int) -> Unit,
     onFollowersEnabledChange: (Boolean) -> Unit,
-    onMapboxTokenChange: (String) -> Unit,
+    onDifficultyChanged: (Int) -> Unit,
+    onScheduleChange: (Int, Set<Int>) -> Unit,
     onReducedMotionChange: (Boolean) -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
@@ -52,38 +59,55 @@ internal fun ProfileScreen(
     busy: Boolean,
 ) {
     val context = LocalContext.current
-    val buildToken = remember(context) { context.getString(R.string.mapbox_public_token).trim() }
 
-    var stage by rememberSaveable(initial) { mutableStateOf(initial.stage) }
-    var experience by rememberSaveable(initial) { mutableStateOf(initial.experience) }
-    var unit by rememberSaveable(initial) { mutableStateOf(initial.unit) }
-    var days by rememberSaveable(initial) { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS)) }
-    var trainDays by rememberSaveable(initial) { mutableStateOf(WeekSchedule.effectiveDays(initial).toList()) }
-    var difficulty by rememberSaveable(initial) { mutableIntStateOf(initial.level()) }
-    var minutes by rememberSaveable(initial) { mutableIntStateOf(initial.minutesPerSession.coerceIn(5, 120)) }
-    var customMinText by rememberSaveable(initial) { mutableStateOf(initial.minutesPerSession.toString()) }
+    var stage by rememberSaveable(initial.stage) { mutableStateOf(initial.stage) }
+    var experience by rememberSaveable(initial.experience) { mutableStateOf(initial.experience) }
+    var unit by rememberSaveable(initial.unit) { mutableStateOf(initial.unit) }
+    var days by rememberSaveable(initial.daysPerWeek) { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS)) }
+    var trainDays by rememberSaveable(initial.daysPerWeek, initial.trainingDays) { mutableStateOf(WeekSchedule.effectiveDays(initial).toList()) }
+    var difficulty by rememberSaveable(initial.difficulty, initial.experience) { mutableIntStateOf(initial.level()) }
+    var minutes by rememberSaveable(initial.minutesPerSession) { mutableIntStateOf(initial.minutesPerSession.coerceIn(5, 120)) }
+    var customMinText by rememberSaveable(initial.minutesPerSession) { mutableStateOf(initial.minutesPerSession.toString()) }
     var rest by rememberSaveable(initialRest) { mutableIntStateOf(initialRest.coerceIn(15, 120)) }
     var stepGoalDraft by rememberSaveable(stepGoal) { mutableIntStateOf(stepGoal) }
 
-    var bone by rememberSaveable(initial) { mutableStateOf(initial.health.boneDensityConcern) }
-    var boneCleared by rememberSaveable(initial) { mutableStateOf(initial.health.boneImpactCleared) }
-    var pelvic by rememberSaveable(initial) { mutableStateOf(initial.health.pelvicFloorSymptoms) }
-    var cardio by rememberSaveable(initial) { mutableStateOf(initial.health.cardiovascularConcern) }
-    var cardioCleared by rememberSaveable(initial) { mutableStateOf(initial.health.cardiovascularCleared) }
-    var joints by rememberSaveable(initial) { mutableStateOf(initial.health.painfulJoints.toList()) }
+    var bone by rememberSaveable(initial.health) { mutableStateOf(initial.health.boneDensityConcern) }
+    var boneCleared by rememberSaveable(initial.health) { mutableStateOf(initial.health.boneImpactCleared) }
+    var pelvic by rememberSaveable(initial.health) { mutableStateOf(initial.health.pelvicFloorSymptoms) }
+    var cardio by rememberSaveable(initial.health) { mutableStateOf(initial.health.cardiovascularConcern) }
+    var cardioCleared by rememberSaveable(initial.health) { mutableStateOf(initial.health.cardiovascularCleared) }
+    var joints by rememberSaveable(initial.health) { mutableStateOf(initial.health.painfulJoints.toList()) }
 
-    var dumbbells by remember(initial) { mutableStateOf(initial.equipment.dumbbells) }
-    var kettlebells by remember(initial) { mutableStateOf(initial.equipment.kettlebells) }
-    var bands by rememberSaveable(initial) { mutableStateOf(initial.equipment.bands.toList()) }
-    var bench by rememberSaveable(initial) { mutableStateOf(initial.equipment.bench) }
-    var bike by rememberSaveable(initial) { mutableStateOf(Machine.STATIONARY_BIKE in initial.equipment.machines) }
+    var dumbbells by remember(initial.equipment.dumbbells) { mutableStateOf(initial.equipment.dumbbells) }
+    var kettlebells by remember(initial.equipment.kettlebells) { mutableStateOf(initial.equipment.kettlebells) }
+    var bands by rememberSaveable(initial.equipment.bands) { mutableStateOf(initial.equipment.bands.toList()) }
+    var bench by rememberSaveable(initial.equipment.bench) { mutableStateOf(initial.equipment.bench) }
+    var bike by rememberSaveable(initial.equipment.machines) { mutableStateOf(Machine.STATIONARY_BIKE in initial.equipment.machines) }
 
     var newWeightText by rememberSaveable { mutableStateOf("") }
     var newQtyText by rememberSaveable { mutableStateOf("2") }
     var addAsKb by rememberSaveable { mutableStateOf(false) }
-    var tokenInput by rememberSaveable(mapboxToken) { mutableStateOf(mapboxToken) }
     var showGuidance by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val scope = rememberCoroutineScope()
+    var name by rememberSaveable(initial.personal.name) { mutableStateOf(initial.personal.name) }
+    var years by rememberSaveable(initial.personal.ageYears) { mutableStateOf(initial.personal.ageYears?.toString().orEmpty()) }
+    var height by rememberSaveable(initial.personal.heightCm) { mutableStateOf(initial.personal.heightCm?.toString().orEmpty()) }
+    var bodyWeightText by rememberSaveable(initial.personal.bodyWeightGrams) {
+        mutableStateOf(initial.personal.bodyWeightGrams?.let { inputWeight(it, initial.unit) }.orEmpty())
+    }
+    var gender by rememberSaveable(initial.personal.gender) { mutableStateOf(initial.personal.gender) }
+    var photo by remember(initial.personal.photoJpegBase64) { mutableStateOf(initial.personal.photoJpegBase64) }
+    var readingPhoto by remember { mutableStateOf(false) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            readingPhoto = true
+            val loaded = importProfilePhoto(context, uri)
+            if (loaded != null) photo = loaded else error = "The profile picture could not be opened."
+            readingPhoto = false
+        }
+    }
 
     if (showGuidance) {
         GuidanceBottomSheet(onDismiss = { showGuidance = false })
@@ -111,16 +135,8 @@ internal fun ProfileScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(
-                    Modifier
-                        .size(74.dp)
-                        .clip(CircleShape)
-                        .background(pumpHeroGradient()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    RhythmIcon(RhythmSymbol.MARK, modifier = Modifier.size(34.dp), tint = Color.White)
-                }
-                Text("Custom Fitness App", style = MaterialTheme.typography.headlineMedium)
+                ProfileAvatar(photo, Modifier.size(78.dp))
+                Text(name.ifBlank { "Tans Fitness App" }, style = MaterialTheme.typography.headlineMedium)
                 Text(
                     "Level ${pointsSummary.level} · ${pointsSummary.levelTitle}",
                     style = MaterialTheme.typography.bodyMedium,
@@ -149,25 +165,41 @@ internal fun ProfileScreen(
             }
         }
 
+        ProfileCard("About you") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    enabled = !readingPhoto,
+                    onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(if (readingPhoto) "Loading picture" else "Choose picture") }
+                if (photo != null) TextButton(onClick = { photo = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Remove")
+                }
+            }
+            OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
+            OutlinedTextField(years, { years = it.filter(Char::isDigit).take(3) }, Modifier.fillMaxWidth(),
+                label = { Text("Age (years)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            OutlinedTextField(bodyWeightText, { bodyWeightText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6) }, Modifier.fillMaxWidth(),
+                label = { Text("Body weight (${unit.suffix})") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            OutlinedTextField(height, { height = it.filter(Char::isDigit).take(3) }, Modifier.fillMaxWidth(),
+                label = { Text("Height (cm)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            OutlinedTextField(gender, { gender = it.take(40) }, Modifier.fillMaxWidth(),
+                label = { Text("Gender (optional)") }, singleLine = true)
+        }
+
+        ProfileCard("Workout music") { WorkoutMusicPicker() }
+
         // Schedule & Goals Card
         ProfileCard("Schedule & daily goals") {
             Text("Workouts per week ($days)", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                (1..WeekSchedule.MAX_SESSIONS).forEach { d ->
-                    FilterChip(
-                        selected = days == d,
-                        onClick = {
-                            days = d
-                            val keep = trainDays.size in WeekSchedule.minDaysFor(d)..minOf(d, 7)
-                            trainDays = WeekSchedule.effectiveDays(
-                                initial.copy(daysPerWeek = d, trainingDays = if (keep) trainDays.toSet() else emptySet()),
-                            ).toList()
-                        },
-                        label = { Text("$d") },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
-                }
-            }
+            WorkoutsPerWeekPicker(days, onChange = { count ->
+                days = count
+                val keep = trainDays.size in WeekSchedule.minDaysFor(count)..minOf(count, 7)
+                trainDays = WeekSchedule.effectiveDays(
+                    initial.copy(daysPerWeek = count, trainingDays = if (keep) trainDays.toSet() else emptySet()),
+                ).toList()
+                onScheduleChange(count, trainDays.toSet())
+            }, enabled = !busy)
             Text("Training days (the rest are days off)", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { i, name ->
@@ -181,8 +213,11 @@ internal fun ProfileScreen(
                                 trainDays.size < minOf(days, 7) -> trainDays + d
                                 else -> trainDays
                             }
+                            if (trainDays.size in WeekSchedule.minDaysFor(days)..minOf(days, 7))
+                                onScheduleChange(days, trainDays.toSet())
                         },
                         label = { Text(name) },
+                        enabled = !busy,
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
@@ -196,7 +231,11 @@ internal fun ProfileScreen(
                 listOf("Gentle", "Steady", "Challenging", "Advanced").forEachIndexed { level, name ->
                     FilterChip(
                         selected = difficulty == level,
-                        onClick = { difficulty = level },
+                        onClick = {
+                            if (difficulty != level || initial.trainingScore != difficultyPreset(level)) onDifficultyChanged(level)
+                            difficulty = level
+                        },
+                        enabled = !busy,
                         label = { Text(name) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
@@ -254,7 +293,12 @@ internal fun ProfileScreen(
                 WeightUnit.entries.forEach { u ->
                     FilterChip(
                         selected = unit == u,
-                        onClick = { unit = u },
+                        onClick = {
+                            bodyWeightText.replace(',', '.').toDoubleOrNull()?.let {
+                                bodyWeightText = inputWeight(unit.toGrams(it), u)
+                            }
+                            unit = u
+                        },
                         label = { Text(label(u)) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
@@ -342,7 +386,10 @@ internal fun ProfileScreen(
                 Experience.entries.forEach { exp ->
                     FilterChip(
                         selected = experience == exp,
-                        onClick = { experience = exp },
+                        onClick = {
+                            if (experience != exp) difficulty = exp.suggestedLevel()
+                            experience = exp
+                        },
                         label = { Text(label(exp)) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
@@ -385,20 +432,37 @@ internal fun ProfileScreen(
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (active) {
             Text(
-                "Changing training inputs archives your active workout as a partial session with its logged sets.",
+                "Training changes refresh an unstarted session. If you have logged sets, the app saves that session as partial.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Button(
-            enabled = !busy && trainDays.size in WeekSchedule.minDaysFor(days)..minOf(days, 7),
+            enabled = !busy && !readingPhoto && trainDays.size in WeekSchedule.minDaysFor(days)..minOf(days, 7),
             onClick = {
+                val ageValue = years.trim().toIntOrNull()
+                val heightValue = height.trim().toIntOrNull()
+                val weightValue = bodyWeightText.replace(',', '.').toDoubleOrNull()?.let(unit::toGrams)
+                if ((years.isNotBlank() && (ageValue == null || ageValue !in 18..110)) ||
+                    (height.isNotBlank() && (heightValue == null || heightValue !in 90..250)) ||
+                    (bodyWeightText.isNotBlank() && (weightValue == null || weightValue !in 25_000..400_000))
+                ) {
+                    error = "Check your age, height and weight."
+                    return@Button
+                }
                 val updated = initial.copy(
+                    personal = PersonalDetails(
+                        name.trim(), ageValue, weightValue,
+                        heightValue, gender.trim(), photo,
+                    ),
                     stage = stage,
                     experience = experience,
                     daysPerWeek = days.coerceIn(1, WeekSchedule.MAX_SESSIONS),
                     trainingDays = trainDays.toSet(),
                     difficulty = difficulty,
+                    trainingScore = if (difficulty != initial.level() || experience != initial.experience)
+                        difficultyPreset(difficulty) else initial.trainingScore,
+                    tweak = if (difficulty != initial.level()) 0 else initial.tweak,
                     minutesPerSession = minutes.coerceIn(5, 120),
                     unit = unit,
                     health = HealthFlags(
@@ -414,7 +478,8 @@ internal fun ProfileScreen(
                         kettlebells = kettlebells,
                         bands = bands.toSet(),
                         bench = bench,
-                        machines = if (bike) setOf(Machine.STATIONARY_BIKE) else emptySet(),
+                        machines = (initial.equipment.machines - Machine.STATIONARY_BIKE) +
+                            if (bike) setOf(Machine.STATIONARY_BIKE) else emptySet(),
                     ),
                 )
                 onSave(updated, rest)
@@ -422,38 +487,10 @@ internal fun ProfileScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
         ) { Text(if (busy) "Saving…" else "Save profile & plan", fontWeight = FontWeight.Bold) }
 
-        // Mapbox Faded & Local Privacy Settings
-        ProfileCard("Mapbox Faded GPS & privacy") {
-            Text(
-                "Style: mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl (Faded)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                when {
-                    mapboxToken.isNotBlank() -> "Live token saved locally on this device."
-                    buildToken.isNotBlank() -> "Live token loaded from local.properties."
-                    else -> "No key set yet — Track tab uses the built-in offline Faded route map."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = tokenInput,
-                onValueChange = { tokenInput = it },
-                label = { Text("Mapbox public token (pk.…)") },
-                placeholder = { Text("pk.eyJ1…") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FilledTonalButton(
-                onClick = { onMapboxTokenChange(tokenInput.trim()) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text("Save Mapbox key locally") }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        ProfileCard("App settings") {
             Toggle("Optional local followers circle", followersEnabled, onFollowersEnabledChange)
             Text(
-                "100% local on-device — zero backend servers or cloud accounts.",
+                "100% local on-device.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

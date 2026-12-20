@@ -13,6 +13,18 @@ import org.junit.Test
 class CoachChoreographyTest {
 
     @Test
+    fun counterPushupKeepsStraightLegsAndPlantedHands() {
+        val routine = requireNotNull(CoachCatalog.find("incline-push"))
+        val first = CoachCatalog.sample(routine, 0f).pose
+        (0..20).forEach { step ->
+            val pose = CoachCatalog.sample(routine, step / 20f).pose
+            assertTrue(pose.pelvis.distanceTo(pose.ankleL) >= BodyModel.LEG_REACH - 0.005f)
+            assertTrue(first.ankleL.distanceTo(pose.ankleL) < 0.005f)
+            assertTrue(first.handL.distanceTo(pose.handL) < 0.005f)
+        }
+    }
+
+    @Test
     fun everyHomeAndHistoricalMovementHasAnAnimatedCoachRoutine() {
         assertEquals(movements.size, CoachCatalog.allRoutines().size)
         for (movement in movements) {

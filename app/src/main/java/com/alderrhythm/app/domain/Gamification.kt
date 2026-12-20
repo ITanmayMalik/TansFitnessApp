@@ -107,41 +107,35 @@ object GamificationEngine {
         return sum
     }
 
+    internal data class ActivityAward(val key: String, val finishedAt: Long, val points: Int)
+
+    /** The first recorded workout or route completed on a local calendar day earns activity points. */
+    internal fun activityAwards(state: FitnessState, zone: ZoneId = ZoneId.systemDefault()): Map<LocalDate, ActivityAward> {
+        val workouts = state.history.mapNotNull { workout ->
+            workout.finishedAt?.takeIf { workout.sets.isNotEmpty() }?.let {
+                ActivityAward("w-${workout.id}", it, POINTS_PER_WORKOUT + workout.sets.size * POINTS_PER_SET)
+            }
+        }
+        val routes = state.gpsSessions.filter { it.durationSeconds > 0 || it.distanceMeters > 0 }.map {
+            ActivityAward("g-${it.id}", it.savedAt ?: (it.startedAt + it.durationSeconds * 1000L), POINTS_PER_GPS)
+        }
+        return (workouts + routes).sortedWith(compareBy(ActivityAward::finishedAt, ActivityAward::key))
+            .distinctBy { it.finishedAt.toLocalDate(zone) }.associateBy { it.finishedAt.toLocalDate(zone) }
+    }
+
+    private fun stepPoints(log: DailyWellnessLog): Int = when {
+        log.steps >= log.stepGoal.coerceAtLeast(1) -> POINTS_FULL_STEP_GOAL
+        log.steps >= 4_000 -> POINTS_HALF_STEP_GOAL
+        else -> 0
+    }
+
     fun pointsSummary(state: FitnessState, today: LocalDate = LocalDate.now()): PointsSummary {
-        val zone = ZoneId.systemDefault()
-        val weekAgo = today.minusDays(6)
-
-        val setPoints = (state.history + listOfNotNull(state.draft)).sumOf { it.sets.size * POINTS_PER_SET }
-        val completedPoints = state.history.size * POINTS_PER_WORKOUT
-        val gpsPoints = state.gpsSessions.size * POINTS_PER_GPS
-        val stepPoints = state.dailyLogs.values.sumOf { log ->
-            when {
-                log.steps >= log.stepGoal.coerceAtLeast(1) -> POINTS_FULL_STEP_GOAL
-                log.steps >= 4_000 -> POINTS_HALF_STEP_GOAL
-                else -> 0
-            }
-        }
-        val total = setPoints + completedPoints + gpsPoints + stepPoints
-
-        val weeklyWorkoutPts = state.history.filter { workout ->
-            workout.finishedAt?.toLocalDate(zone)?.let { !it.isBefore(weekAgo) && !it.isAfter(today) } == true
-        }.sumOf { POINTS_PER_WORKOUT + it.sets.size * POINTS_PER_SET }
-        val weeklyDraftPts = state.draft?.sets?.size?.times(POINTS_PER_SET) ?: 0
-        val weeklyGpsPts = state.gpsSessions.count { session ->
-            val d = session.startedAt.toLocalDate(zone)
-            !d.isBefore(weekAgo) && !d.isAfter(today)
-        } * POINTS_PER_GPS
-        val weeklyStepPts = state.dailyLogs.values.filter { log ->
-            runCatching { LocalDate.parse(log.isoDate) }.getOrNull()?.let { !it.isBefore(weekAgo) && !it.isAfter(today) } == true
-        }.sumOf { log ->
-            when {
-                log.steps >= log.stepGoal.coerceAtLeast(1) -> POINTS_FULL_STEP_GOAL
-                log.steps >= 4_000 -> POINTS_HALF_STEP_GOAL
-                else -> 0
-            }
-        }
-
-        val weekly = weeklyWorkoutPts + weeklyDraftPts + weeklyGpsPts + weeklyStepPts
+        val week = today.minusDays(6)..today
+        val activity = activityAwards(state)
+        val total = activity.values.sumOf(ActivityAward::points) + state.dailyLogs.values.sumOf(::stepPoints)
+        val weekly = activity.filterKeys { it in week }.values.sumOf(ActivityAward::points) +
+            state.dailyLogs.values.filter { log -> runCatching { LocalDate.parse(log.isoDate) in week }.getOrDefault(false) }
+                .sumOf(::stepPoints)
 
         val (level, title, floor, next) = when {
             total < 200 -> Quad(1, "Rising Starter", 0, 200)

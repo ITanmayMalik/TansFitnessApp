@@ -21,7 +21,7 @@ internal data class ReferenceExercise(
     val secondaryMuscles: List<String>,
     val instructions: List<String>,
 ) {
-    val steps: List<String> get() = instructions.map(String::trim).filter(String::isNotBlank)
+    val steps: List<String> get() = instructions.map { it.replace(8212.toChar(), '-').trim() }.filter(String::isNotBlank)
 }
 
 internal enum class CatalogOrder(val title: String) {

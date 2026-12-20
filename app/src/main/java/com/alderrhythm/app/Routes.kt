@@ -11,6 +11,9 @@ object Routes {
     const val HISTORY = "history"
     const val PROFILE = "profile"
 
+    const val SAVED_ROUTE = "saved-route/{id}"
+    fun savedRoute(id: String) = "saved-route/$id"
+
     fun checkIn(day: Int) = "check-in/$day"
     fun preview(day: Int) = "preview/$day"
 }

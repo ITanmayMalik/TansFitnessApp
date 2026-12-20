@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
 @Serializable
-enum class MenopauseStage { PERIMENOPAUSE, POSTMENOPAUSE, UNSURE }
+enum class MenopauseStage { PERIMENOPAUSE, POSTMENOPAUSE, UNSURE, PREMENOPAUSE }
 
 @Serializable
 enum class AgeRange { UNDER_40, AGE_40_49, AGE_50_59, AGE_60_69, AGE_70_PLUS, PREFER_NOT_TO_SAY }
@@ -56,6 +56,16 @@ data class Equipment(
 )
 
 @Serializable
+data class PersonalDetails(
+    val name: String = "",
+    val ageYears: Int? = null,
+    val bodyWeightGrams: Int? = null,
+    val heightCm: Int? = null,
+    val gender: String = "",
+    val photoJpegBase64: String? = null,
+)
+
+@Serializable
 data class Profile(
     val stage: MenopauseStage = MenopauseStage.UNSURE,
     val age: AgeRange = AgeRange.PREFER_NOT_TO_SAY,
@@ -72,6 +82,8 @@ data class Profile(
     val unit: WeightUnit = WeightUnit.LB,
     val health: HealthFlags = HealthFlags(),
     val equipment: Equipment = Equipment(),
+    val trainingScore: Double? = null,
+    val personal: PersonalDetails = PersonalDetails(),
 )
 
 @Serializable
@@ -140,6 +152,7 @@ data class SessionPlan(
     val minutes: Int,
     val exercises: List<Prescription>,
     val lighter: Boolean = false,
+    val guidedId: String? = null,
 )
 
 data class WeeklyPlan(
@@ -214,6 +227,7 @@ data class GpsSession(
     val caloriesBurned: Int,
     val points: List<GpsPoint> = emptyList(),
     val cheers: Int = 0,
+    val savedAt: Long? = null,
 )
 
 @Serializable
@@ -248,7 +262,6 @@ data class FitnessState(
     val followersEnabled: Boolean = false,
     val followers: List<FollowerBuddy> = emptyList(),
     val cheeredWorkoutIds: Set<String> = emptySet(),
-    val mapboxToken: String = "",
     val stepGoal: Int = 7_500,
     /** LIGHT (default), DARK or SYSTEM. */
     val themeMode: String = "LIGHT",

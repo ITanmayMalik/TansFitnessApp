@@ -1,12 +1,31 @@
 package com.alderrhythm.app.domain
 
 import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GamificationTest {
+
+    @Test
+    fun onlyFirstCompletedActivityPerDayEarnsWorkoutPoints() {
+        val zone = ZoneId.of("UTC")
+        val day = LocalDate.of(2026, 12, 20)
+        val start = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val exercise = Exercise("squat", "Squat", Focus.LOWER_BODY, "")
+        val workout = Workout("first", start, SessionPlan(0, "Strength", 15, emptyList()), CheckIn(),
+            sets = listOf(SetLog(0, exercise, Load(), 8, 5, start + 10_000)), finishedAt = start + 30_000)
+        val route = GpsSession("walk", GpsActivityKind.WALK, "Walk", start, 60, 100.0, 0, savedAt = start + 60_000)
+        val second = workout.copy(id = "second", finishedAt = start + 65_000)
+        val tomorrow = workout.copy(id = "tomorrow", finishedAt = start + 24 * 60 * 60 * 1000)
+        val result = GamificationEngine.activityAwards(
+            FitnessState(history = listOf(second, tomorrow, workout), gpsSessions = listOf(route)), zone,
+        )
+        assertEquals(listOf("w-first", "w-tomorrow"), result.values.map { it.key })
+        assertTrue(result.values.all { it.points == 75 })
+    }
 
     @Test
     fun routeDistanceSkipsTheGapBetweenPausedSegments() {
@@ -37,7 +56,7 @@ class GamificationTest {
             id = "ride-1",
             kind = GpsActivityKind.BIKE,
             title = "Bike ride",
-            startedAt = System.currentTimeMillis(),
+            startedAt = today.atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
             durationSeconds = 1_200,
             distanceMeters = meters * 4.0,
             caloriesBurned = GamificationEngine.estimateGpsCalories(GpsActivityKind.BIKE, 1_200, meters * 4.0),

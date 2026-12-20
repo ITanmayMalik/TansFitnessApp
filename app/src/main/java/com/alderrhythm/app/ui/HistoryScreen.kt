@@ -1,6 +1,9 @@
 package com.alderrhythm.app.ui
 
-import android.content.Intent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -47,6 +50,7 @@ private sealed interface FeedItem {
 internal fun HistoryScreen(
     state: FitnessState,
     unit: WeightUnit,
+    onOpenRoute: (GpsSession) -> Unit,
     onToggleActivityCheer: (String) -> Unit,
     onEnableFollowers: (Boolean) -> Unit,
     onAddBuddy: (String, String) -> Unit,
@@ -70,13 +74,15 @@ internal fun HistoryScreen(
     }
     val dateFmt = remember { DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()) }
 
-    fun shareRecap(text: String) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        runCatching { context.startActivity(Intent.createChooser(intent, "Share workout recap")) }
-    }
+    val awards = remember(state) { GamificationEngine.activityAwards(state) }
+    val awardByKey = awards.values.associate { it.key to it.points }
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
+    var shareError by remember { mutableStateOf(false) }
+    if (shareError) AlertDialog(
+        onDismissRequest = { shareError = false }, title = { Text("Could not share the image") },
+        confirmButton = { TextButton(onClick = { shareError = false }) { Text("OK") } },
+    )
 
     if (showAddBuddy) {
         AlertDialog(
@@ -173,14 +179,14 @@ internal fun HistoryScreen(
                                 when (entry) {
                                     is FeedItem.Strength -> {
                                         val w = entry.workout
-                                        val pts = GamificationEngine.POINTS_PER_WORKOUT + w.sets.size * GamificationEngine.POINTS_PER_SET
+                                        val pts = awardByKey[entry.key] ?: 0
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
                                                 Text(dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 Text(w.plan.title, style = MaterialTheme.typography.titleLarge)
                                             }
                                             Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                                                Text("+$pts pts", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                                Text(if (pts > 0) "+$pts pts" else "0 pts", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                             }
                                         }
                                         val status = if (w.endedEarly) "Partial · ${w.sets.size} sets" else "${w.sets.size} sets completed"
@@ -189,7 +195,6 @@ internal fun HistoryScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        val recapText = "Custom Fitness App: Completed ${w.plan.title} (${w.activeMinutes()} min, ${w.sets.size} sets, +$pts pts)!"
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             FilledTonalButton(
                                                 onClick = { onToggleActivityCheer(entry.key) },
@@ -200,29 +205,41 @@ internal fun HistoryScreen(
                                                 Text(if (cheered) "Cheered" else "Cheer")
                                             }
                                             OutlinedButton(
-                                                onClick = { shareRecap(recapText) },
+                                                enabled = !sharing,
+                                                onClick = {
+                                                    sharing = true
+                                                    scope.launch {
+                                                        try {
+                                                            shareWorkoutImage(context, w, pts)
+                                                        } catch (cancelled: CancellationException) {
+                                                            throw cancelled
+                                                        } catch (_: Exception) {
+                                                            shareError = true
+                                                        } finally {
+                                                            sharing = false
+                                                        }
+                                                    }
+                                                },
                                                 modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                RhythmIcon(RhythmSymbol.SHARE, modifier = Modifier.size(16.dp))
-                                                Spacer(Modifier.width(6.dp))
-                                                Text("Share")
-                                            }
+                                            ) { Text("Share summary") }
                                         }
                                     }
                                     is FeedItem.Gps -> {
                                         val s = entry.session
+                                        val pts = awardByKey[entry.key] ?: 0
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
                                                 Text(dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 Text(s.title, style = MaterialTheme.typography.titleLarge)
                                             }
                                             Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                                                Text("+50 pts", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                                Text(if (pts > 0) "+$pts pts" else "0 pts", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                             }
                                         }
                                         OfflineFadedRouteMap(
                                             points = s.points,
-                                            modifier = Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(16.dp)),
+                                            modifier = Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(16.dp))
+                                                .clickable(onClickLabel = "Open route") { onOpenRoute(s) },
                                             mini = true,
                                         )
                                         Text(
@@ -230,7 +247,6 @@ internal fun HistoryScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        val recapText = "Custom Fitness App GPS: ${s.title} — ${"%.2f".format(s.distanceMeters / 1000.0)} km in ${formatClock(s.durationSeconds)}!"
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             FilledTonalButton(
                                                 onClick = { onToggleActivityCheer(entry.key) },
@@ -241,13 +257,9 @@ internal fun HistoryScreen(
                                                 Text(if (cheered) "Cheered" else "Cheer")
                                             }
                                             OutlinedButton(
-                                                onClick = { shareRecap(recapText) },
+                                                onClick = { onOpenRoute(s) },
                                                 modifier = Modifier.heightIn(min = 48.dp),
-                                            ) {
-                                                RhythmIcon(RhythmSymbol.SHARE, modifier = Modifier.size(16.dp))
-                                                Spacer(Modifier.width(6.dp))
-                                                Text("Share")
-                                            }
+                                            ) { Text("Open route") }
                                         }
                                     }
                                 }
@@ -306,12 +318,31 @@ internal fun HistoryScreen(
                     val weekKm = state.gpsSessions.filter { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() >= weekStart }.sumOf { it.distanceMeters } / 1000.0
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 1.dp) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (today in awards) Text(
+                                "You already earned today's workout points.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             Text("Past 7 days", style = MaterialTheme.typography.titleMedium)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 SummaryStat("$weekWorkouts", "Workouts")
                                 SummaryStat("$weekMinutes", "Active min")
                                 SummaryStat("%,d".format(weekSteps), "Steps")
                                 SummaryStat("%.1f".format(weekKm), "km")
+                            }
+                        }
+                    }
+                }
+
+                if (state.gpsSessions.isNotEmpty()) item {
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Recent routes", style = MaterialTheme.typography.titleMedium)
+                            state.gpsSessions.take(3).forEach { route ->
+                                TextButton(
+                                    onClick = { onOpenRoute(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text("${route.title} · ${"%.2f".format(route.distanceMeters / 1000.0)} km")
+                                }
                             }
                         }
                     }
@@ -418,7 +449,7 @@ internal fun HistoryScreen(
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Optional local circle", style = MaterialTheme.typography.headlineMedium)
                                 Text(
-                                    "Turn on a private, on-device accountability circle to cheer buddies and keep workout motivation fun — zero backend servers, zero cloud accounts.",
+                                    "Turn on a private, on-device accountability circle to cheer buddies and keep workout motivation fun on this device.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Button(
@@ -437,7 +468,7 @@ internal fun HistoryScreen(
                                 ) { Text("+ Add buddy") }
                             }
                             Text(
-                                "100% local on this device — share your recap cards anytime using Android Share.",
+                                "100% local on this device. Share your recap cards anytime using Android Share.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

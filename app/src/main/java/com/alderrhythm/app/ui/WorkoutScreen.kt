@@ -469,7 +469,7 @@ internal fun WorkoutScreen(
                                     style = MaterialTheme.typography.displayMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
-                                Text("Counting down on its own — tap Done to finish early", style = MaterialTheme.typography.bodyMedium)
+                                Text("Counting down on its own. Tap Done to finish early", style = MaterialTheme.typography.bodyMedium)
                             } else {
                                 Text("$targetAmount $unitWord", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold)
                             }
@@ -504,6 +504,8 @@ internal fun WorkoutScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text(if (running) "Pause countdown" else "Resume countdown") }
             }
+
+            WorkoutMusicControls()
 
             // Swap & Guilt-free Skip Row
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -87,8 +87,6 @@ interface FitnessRepository {
 
     suspend fun toggleActivityCheer(activityId: String)
 
-    suspend fun setMapboxToken(token: String)
-
     suspend fun exportBackup(): BackupExport
 
     /** Merges workouts by ID and adopts the backup profile only when no profile exists. */

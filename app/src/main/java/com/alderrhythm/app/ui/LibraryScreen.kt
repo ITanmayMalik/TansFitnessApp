@@ -54,6 +54,7 @@ internal fun LibraryScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var includeExtended by rememberSaveable { mutableStateOf(false) }
+    var routinePreview by remember { mutableStateOf<GuidedQuickWorkout?>(null) }
     var inspected by remember { mutableStateOf<LibrarySheetEntry?>(null) }
 
     val media by rememberMediaCatalog()
@@ -99,6 +100,29 @@ internal fun LibraryScreen(
                 }
             }
             .take(60)
+    }
+
+    routinePreview?.let { quick ->
+        val plan = remember(quick, profile, history) { engine.buildGuidedSession(quick, profile ?: Profile(), history) }
+        if (plan != null) ModalBottomSheet(onDismissRequest = { routinePreview = null }) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(quick.title, style = MaterialTheme.typography.headlineSmall)
+                plan.exercises.forEach { rx ->
+                    Text(rx.exercise.name, style = MaterialTheme.typography.titleMedium)
+                    val units = if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
+                    Text("${rx.sets} × ${rx.target()} $units · ${loadLabel(rx.load, profile?.unit ?: WeightUnit.LB)}",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Button(
+                    onClick = { routinePreview = null; onStartGuided(plan) },
+                    enabled = !hasActiveDraft,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Start workout") }
+            }
+        }
     }
 
     if (inspected != null) {
@@ -152,7 +176,8 @@ internal fun LibraryScreen(
 
         if (tab == 0) {
             item {
-                val cats = listOf("All", "5-Min Quick", "Strength", "Mobility & Calm", "Cardio")
+                val cats = listOf("All", "Chest", "Back", "Legs", "Arms", "Shoulders", "Core", "Full Body",
+                    "5-Min Quick", "Strength", "Mobility & Calm", "Cardio")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     cats.forEach { cat ->
                         FilterChip(
@@ -206,6 +231,9 @@ internal fun LibraryScreen(
                             if (lead != null) {
                                 Text("Starts with ${lead.name}", style = MaterialTheme.typography.labelMedium)
                             }
+                            if (builtPlan != null) TextButton(
+                                onClick = { routinePreview = quick }, modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("View exercises") }
                             Button(
                                 onClick = { builtPlan?.let(onStartGuided) },
                                 enabled = builtPlan != null && !hasActiveDraft,
@@ -216,6 +244,7 @@ internal fun LibraryScreen(
                                 val label = when {
                                     hasActiveDraft -> "Workout active"
                                     profile?.health?.requiresCardiovascularClearance() == true -> "Clearance pending"
+                                    builtPlan == null -> "Needs different equipment or settings"
                                     else -> "Start now"
                                 }
                                 Text(label, fontWeight = FontWeight.Bold)

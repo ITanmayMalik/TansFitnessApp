@@ -1,5 +1,9 @@
 package com.alderrhythm.app.ui
 
+import com.alderrhythm.app.data.trainingInputs
+import com.alderrhythm.app.engine.difficultyPreset
+import java.time.LocalDate
+
 import android.content.Context
 import android.net.Uri
 import android.provider.Settings
@@ -116,6 +120,10 @@ private fun AlderNavigation(
         }
     }
 
+    if (profile != null) StepCounterEffect { date, delta ->
+        scope.launch { repository.addSteps(date, delta) }
+    }
+
     fun openTab(route: String, restore: Boolean = true) {
         val current = controller.currentDestination?.route
         if (route == current) return
@@ -169,11 +177,10 @@ private fun AlderNavigation(
             totalBadges = badges.size,
             stepGoal = current.stepGoal,
             followersEnabled = current.followersEnabled,
-            mapboxToken = current.mapboxToken,
             active = current.draft != null,
             onSave = { updated, seconds ->
                 submit {
-                    val closesWorkout = current.draft != null && currentProfile?.copy(unit = updated.unit) != updated
+                    val closesWorkout = current.draft != null && currentProfile?.trainingInputs() != updated.trainingInputs()
                     val hadSets = current.draft?.sets?.isNotEmpty() == true
                     repository.saveProfile(updated)
                     if (closesWorkout) timer.cancel()
@@ -181,7 +188,7 @@ private fun AlderNavigation(
                     returnToPlan()
                     when {
                         closesWorkout && hadSets -> "Profile saved. Active workout saved as a partial session."
-                        closesWorkout -> "Profile saved. Active workout cleared."
+                        closesWorkout -> "Profile saved. Workout plan refreshed."
                         else -> "Profile saved."
                     }
                 }
@@ -198,13 +205,23 @@ private fun AlderNavigation(
                     if (enabled) "Local accountability circle turned on." else "Followers circle hidden."
                 }
             },
-            onMapboxTokenChange = { token ->
+            onDifficultyChanged = { level ->
                 submit {
-                    repository.setMapboxToken(token)
-                    if (token.isNotBlank()) "Mapbox key saved locally for Faded style." else "Mapbox key cleared — using offline map."
+                    val latest = requireNotNull(latestState.value.profile)
+                    repository.saveProfile(latest.copy(difficulty = level, trainingScore = difficultyPreset(level), tweak = 0))
+                    timer.cancel()
+                    "Workout plan updated."
                 }
             },
-            themeMode = state.themeMode,
+            onScheduleChange = { count, dates ->
+                submit {
+                    val latest = requireNotNull(latestState.value.profile)
+                    repository.saveProfile(latest.copy(daysPerWeek = count, trainingDays = dates))
+                    timer.cancel()
+                    "Workout schedule updated."
+                }
+            },
+            themeMode = current.themeMode,
             onThemeModeChange = { mode -> submit { repository.setThemeMode(mode); null } },
             onReducedMotionChange = { enabled ->
                 submit {
@@ -232,7 +249,7 @@ private fun AlderNavigation(
             busy = busy,
             onComplete = { updated, seconds, reduced ->
                 submit {
-                    val closesWorkout = current.draft != null && current.profile?.copy(unit = updated.unit) != updated
+                    val closesWorkout = current.draft != null && current.profile?.trainingInputs() != updated.trainingInputs()
                     val hadSets = current.draft?.sets?.isNotEmpty() == true
                     repository.saveProfile(updated)
                     if (closesWorkout) timer.cancel()
@@ -242,7 +259,7 @@ private fun AlderNavigation(
                     when {
                         closesWorkout && hadSets -> "Plan updated. Active workout saved as a partial session."
                         isRevisit -> "Plan updated."
-                        else -> "Your Custom Fitness App plan is ready."
+                        else -> "Your Tans Fitness App plan is ready."
                     }
                 }
             },
@@ -273,12 +290,6 @@ private fun AlderNavigation(
                         },
                         onResume = { controller.navigate(Routes.WORKOUT) { launchSingleTop = true } },
                         onOpenTrack = { openTab(Routes.TRACK) },
-                        onAddSteps = { iso, delta ->
-                            submit {
-                                repository.addSteps(iso, delta)
-                                null
-                            }
-                        },
                         onSetSteps = { iso, steps ->
                             submit {
                                 repository.updateSteps(iso, steps)
@@ -294,19 +305,24 @@ private fun AlderNavigation(
                     state = current,
                     onSaveSession = { session, onSaved ->
                         submit {
+                            val claimed = GamificationEngine.activityAwards(latestState.value).containsKey(LocalDate.now())
                             repository.saveGpsSession(session)
                             onSaved()
-                            "GPS activity saved (+50 vitality pts)."
+                            if (claimed) "Route saved. You already earned today's workout points."
+                            else "Route saved. +50 workout points."
                         }
                     },
+                    onOpenRoute = { controller.navigate(Routes.savedRoute(it.id)) { launchSingleTop = true } },
                     busy = busy,
-                    onSaveMapboxToken = { token ->
-                        submit {
-                            repository.setMapboxToken(token)
-                            if (token.isNotBlank()) "Mapbox key saved locally." else "Mapbox key cleared."
-                        }
-                    },
                 )
+            }
+            composable(Routes.SAVED_ROUTE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { screen ->
+                val route = latestState.value.gpsSessions.firstOrNull { it.id == screen.arguments?.getString("id") }
+                if (route != null) SavedRouteScreen(route) { controller.popBackStack() }
+                else ScreenColumn {
+                    SectionBack("Activity") { controller.popBackStack() }
+                    Text("Route unavailable")
+                }
             }
             composable(Routes.ONBOARDING) {
                 onboardingContent(latestState.value.profile != null)
@@ -333,6 +349,7 @@ private fun AlderNavigation(
                 HistoryScreen(
                     state = current,
                     unit = current.profile?.unit ?: WeightUnit.LB,
+                    onOpenRoute = { controller.navigate(Routes.savedRoute(it.id)) { launchSingleTop = true } },
                     onToggleActivityCheer = { id ->
                         submit {
                             repository.toggleActivityCheer(id)
@@ -455,10 +472,15 @@ private fun AlderNavigation(
                         },
                         onFinish = { feedback ->
                             submit {
+                                val claimed = GamificationEngine.activityAwards(latestState.value).containsKey(LocalDate.now())
                                 repository.finishWorkout(workout.id, feedback)
                                 timer.cancel()
                                 openTab(Routes.HISTORY, restore = false)
-                                "Workout saved (+60 vitality pts)!"
+                                when {
+                                    workout.sets.isEmpty() -> "Workout saved."
+                                    claimed -> "Workout saved. You already earned today's workout points."
+                                    else -> "Workout saved. +${GamificationEngine.POINTS_PER_WORKOUT + workout.sets.size * GamificationEngine.POINTS_PER_SET} workout points."
+                                }
                             }
                         },
                         onBack = ::returnToPlan,

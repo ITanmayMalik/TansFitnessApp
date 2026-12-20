@@ -384,7 +384,7 @@ internal object CoachCatalog {
                 ),
             ),
             formChecklist = listOf(
-                "Keep your ribs soft — avoid over-arching your lower back.",
+                "Keep your ribs soft. Avoid over-arching your lower back.",
                 "Press gently through both heels and big toes.",
                 "Exhale on the lift; lower smoothly for 3 seconds.",
             ),
@@ -520,61 +520,7 @@ internal object CoachCatalog {
             accessibilityDescription = "Animated coach facing a wall performing a wall push-up, bending elbows to lean toward the wall and exhaling to press back.",
         ),
 
-        CoachRoutine(
-            exerciseId = "incline-push",
-            title = "Counter push-up",
-            view = CoachView.SIDE,
-            prop = CoachProp.COUNTER,
-            equipment = CoachEquipment.NONE,
-            cycleSeconds = 4.0f,
-            keyframes = listOf(
-                CoachKeyframe(
-                    0.0f, "Long line setup", "Hands firmly on counter edge with body straight.", BreathPhase.INHALE,
-                    CoachPose(
-                        head = p(0.60f, 0.35f), neck = p(0.57f, 0.40f),
-                        shoulderL = p(0.55f, 0.44f), shoulderR = p(0.54f, 0.45f),
-                        elbowL = p(0.64f, 0.49f), elbowR = p(0.63f, 0.50f),
-                        handL = p(0.71f, 0.55f), handR = p(0.70f, 0.56f),
-                        pelvis = p(0.43f, 0.59f),
-                        kneeL = p(0.35f, 0.71f), kneeR = p(0.34f, 0.72f),
-                        ankleL = p(0.28f, 0.845f), ankleR = p(0.27f, 0.845f),
-                        footL = p(0.335f, 0.85f), footR = p(0.325f, 0.85f),
-                    ),
-                ),
-                CoachKeyframe(
-                    0.48f, "Lower with control", "Inhale and lower chest toward the counter edge.", BreathPhase.INHALE,
-                    CoachPose(
-                        head = p(0.65f, 0.41f), neck = p(0.62f, 0.46f),
-                        shoulderL = p(0.60f, 0.50f), shoulderR = p(0.59f, 0.51f),
-                        elbowL = p(0.64f, 0.58f), elbowR = p(0.63f, 0.59f),
-                        handL = p(0.71f, 0.55f), handR = p(0.70f, 0.56f),
-                        pelvis = p(0.46f, 0.63f),
-                        kneeL = p(0.37f, 0.73f), kneeR = p(0.36f, 0.74f),
-                        ankleL = p(0.28f, 0.845f), ankleR = p(0.27f, 0.845f),
-                        footL = p(0.335f, 0.85f), footR = p(0.325f, 0.85f),
-                    ),
-                ),
-                CoachKeyframe(
-                    1.0f, "Press back up", "Exhale steadily as you straighten your arms.", BreathPhase.EXHALE,
-                    CoachPose(
-                        head = p(0.60f, 0.35f), neck = p(0.57f, 0.40f),
-                        shoulderL = p(0.55f, 0.44f), shoulderR = p(0.54f, 0.45f),
-                        elbowL = p(0.64f, 0.49f), elbowR = p(0.63f, 0.50f),
-                        handL = p(0.71f, 0.55f), handR = p(0.70f, 0.56f),
-                        pelvis = p(0.43f, 0.59f),
-                        kneeL = p(0.35f, 0.71f), kneeR = p(0.34f, 0.72f),
-                        ankleL = p(0.28f, 0.845f), ankleR = p(0.27f, 0.845f),
-                        footL = p(0.335f, 0.85f), footR = p(0.325f, 0.85f),
-                    ),
-                ),
-            ),
-            formChecklist = listOf(
-                "Use a fixed, sturdy counter that cannot slide.",
-                "Keep elbows angled gently back, not flared wide.",
-                "Use wall push-ups if wrists or shoulders feel tender.",
-            ),
-            accessibilityDescription = "Animated coach performing a counter push-up with hands resting on a sturdy waist-height counter.",
-        ),
+        counterPushupRoutine(),
 
         benchPressRoutine(barbell = false),
 
@@ -668,7 +614,7 @@ internal object CoachCatalog {
             formChecklist = listOf(
                 "Inspect the band for tears before every session.",
                 "Keep shoulders relaxed down away from ears.",
-                "Release the band tension slowly — avoid snapping back.",
+                "Release the band tension slowly. Avoid snapping back.",
             ),
             accessibilityDescription = "Animated coach standing facing forward holding a resistance band, pulling both hands wide apart at chest height and returning slowly.",
         ),
@@ -1023,7 +969,7 @@ internal object CoachCatalog {
                 ),
             ),
             formChecklist = listOf(
-                "Move strictly through the ankle — keep your knee steady.",
+                "Move strictly through the ankle. Keep your knee steady.",
                 "Keep breathing relaxed and rhythmic.",
                 "Complete both feet evenly.",
             ),
@@ -1068,7 +1014,7 @@ internal object CoachCatalog {
                 ),
             ),
             formChecklist = listOf(
-                "Avoid gripping hard — keep the motion comfortable.",
+                "Avoid gripping hard. Keep the motion comfortable.",
                 "Let shoulders stay relaxed away from your ears.",
                 "Pause briefly with fingers gently open.",
             ),
@@ -1123,7 +1069,7 @@ internal object CoachCatalog {
             ),
             formChecklist = listOf(
                 "Keep the back heel lightly grounded with a soft stretch.",
-                "Never bounce — hold calmly and breathe.",
+                "Never bounce. Hold calmly and breathe.",
                 "Switch legs halfway through the timer.",
             ),
             accessibilityDescription = "Animated coach lightly supported at a wall in a staggered stance performing a gentle calf and chest stretch.",
@@ -1597,7 +1543,7 @@ internal object CoachCatalog {
                 ),
             ),
             formChecklist = listOf(
-                "Keep your trunk level — avoid twisting as you pull.",
+                "Keep your trunk level. Avoid twisting as you pull.",
                 "Squeeze the shoulder blade gently back at the top.",
                 "Repeat evenly on the opposite arm.",
             ),
@@ -1642,7 +1588,7 @@ internal object CoachCatalog {
         ),
     )
 
-    private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines() + activeDrillRoutines()
+    private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines() + activeDrillRoutines() + targetedRoutines()
 
     private val byId = routines.associateBy { it.exerciseId }
     private val bends = routines.associate { routine ->
@@ -2126,15 +2072,17 @@ private fun benchPressRoutine(barbell: Boolean): CoachRoutine {
     )
 }
 
-private fun dumbbellCurlRoutine(): CoachRoutine {
+private fun dumbbellCurlRoutine(hammer: Boolean = false): CoachRoutine {
     val down = standingPose(
         handL = p(0.371f, 0.543f), elbowL = p(0.381f, 0.404f),
         handR = p(0.629f, 0.543f), elbowR = p(0.619f, 0.404f),
     )
     return rep(
-        "dumbbell-curl", "Dumbbell biceps curl", down,
+        if (hammer) "hammer-curl" else "dumbbell-curl",
+        if (hammer) "Dumbbell hammer curl" else "Dumbbell biceps curl", down,
         down.copy(handL = p(0.361f, 0.291f), handR = p(0.639f, 0.291f)),
-        "Start with a dumbbell in each hand and elbows at your sides.",
+        if (hammer) "Keep your palms facing each other and elbows at your sides."
+        else "Start with a dumbbell in each hand and elbows at your sides.",
         "Curl both weights", "Lift without swinging. Take three seconds to lower.",
         equipment = CoachEquipment.DUMBBELL_PAIR, view = CoachView.FRONT, cycle = 5.6f,
     )
@@ -2204,5 +2152,95 @@ private fun activeDrillRoutines(): List<CoachRoutine> {
         rep("prone-w", "Prone W raise", prone, w,
             "Lie face down with your forehead supported and elbows bent.",
             "Lift your arms", "Lift both elbows and hands slightly while keeping your ribs and hips down.", prop = CoachProp.MAT),
+    )
+}
+
+private fun counterPushupRoutine(): CoachRoutine {
+    fun pose(angle: Double, elbow: Vec2): CoachPose {
+        val heel = p(0.223f, 0.807f)
+        fun along(distance: Float) = p(heel.x + distance * cos(angle).toFloat(), heel.y - distance * sin(angle).toFloat())
+        val hip = along(BodyModel.LEG_REACH)
+        val shoulder = along(BodyModel.LEG_REACH + BodyModel.TORSO)
+        val knee = along(BodyModel.SHIN)
+        val hand = p(0.681f, 0.535f)
+        return sidePose(hip, shoulder, hand, elbow, knee, heel,
+            toeDir = p(0.85f, 0.52f), head = along(BodyModel.LEG_REACH + BodyModel.TORSO + 0.115f),
+        ).copy(kneeR = knee, ankleR = heel, footR = p(0.296f, 0.851f), footL = p(0.296f, 0.851f))
+    }
+    return rep("incline-push", "Counter push-up", pose(0.99, p(0.60f, 0.459f)), pose(0.77, p(0.589f, 0.552f)),
+        "Keep your head, hips and heels in a long line. Grip the counter edge firmly.",
+        "Lower your chest", "Bend only at the elbows and shoulders, then exhale as you press away.",
+        prop = CoachProp.COUNTER, exertion = BreathPhase.INHALE)
+}
+
+private fun targetedRoutines(): List<CoachRoutine> {
+    fun splitSquat(hipX: Float, hipY: Float, kneeY: Float): CoachPose {
+        val knee = p(0.598f, kneeY)
+        val foot = p(0.63f, 0.832f)
+        return sidePose(p(hipX, hipY), p(hipX + 0.045f, hipY - 0.22f),
+            p(hipX + 0.066f, hipY + 0.033f), p(hipX + 0.045f, hipY - 0.09f), knee, foot,
+        ).copy(kneeR = p(0.357f, hipY + 0.117f), ankleR = p(0.295f, 0.653f), footR = p(0.25f, 0.718f))
+    }
+    val lateralStart = standingPose(p(0.363f, 0.534f), p(0.37f, 0.405f), p(0.637f, 0.534f), p(0.63f, 0.405f))
+    val lateralEnd = standingPose(p(0.164f, 0.319f), p(0.293f, 0.296f), p(0.836f, 0.319f), p(0.707f, 0.296f))
+    val tricepsStart = standingPose(p(0.51f, 0.237f), p(0.414f, 0.168f), p(0.492f, 0.237f), p(0.588f, 0.168f))
+    val tricepsEnd = standingPose(p(0.51f, 0.045f), p(0.419f, 0.165f), p(0.492f, 0.045f), p(0.581f, 0.165f))
+    val flyStart = sidePose(
+        p(0.407f, 0.562f), p(0.59f, 0.439f), p(0.625f, 0.688f), p(0.609f, 0.563f),
+        p(0.491f, 0.703f), p(0.45f, 0.831f),
+    )
+    val flyEnd = flyStart.copy(
+        handL = p(0.4f, 0.326f), elbowL = p(0.476f, 0.385f),
+        handR = p(0.785f, 0.396f), elbowR = p(0.695f, 0.415f),
+    )
+    val sideStart = sidePose(
+        p(0.438f, 0.787f), p(0.646f, 0.718f), p(0.761f, 0.836f),
+        p(0.633f, 0.828f), p(0.27f, 0.798f), p(0.118f, 0.798f),
+        toeDir = p(0.1f, 0.8f), head = p(0.747f, 0.681f),
+    ).copy(handR = p(0.444f, 0.711f), elbowR = p(0.511f, 0.647f))
+    val sideUp = sideStart.copy(
+        pelvis = p(0.435f, 0.751f), kneeL = p(0.273f, 0.775f), kneeR = p(0.263f, 0.778f),
+        handR = p(0.441f, 0.683f), chestExpansion = 0.017f,
+    )
+    val bugStart = sidePose(
+        p(0.537f, 0.802f), p(0.318f, 0.803f), p(0.31f, 0.545f),
+        p(0.316f, 0.676f), p(0.543f, 0.638f), p(0.694f, 0.622f),
+        toeDir = p(0.4f, -0.5f), head = p(0.201f, 0.786f),
+    )
+    val bugLeft = bugStart.copy(elbowL = p(0.235f, 0.711f), handL = p(0.104f, 0.758f),
+        kneeR = p(0.673f, 0.743f), ankleR = p(0.847f, 0.805f), footR = p(0.896f, 0.736f))
+    val bugRight = bugStart.copy(elbowR = p(0.235f, 0.711f), handR = p(0.104f, 0.758f),
+        kneeL = p(0.673f, 0.743f), ankleL = p(0.847f, 0.805f), footL = p(0.896f, 0.736f))
+    val deadBug = CoachRoutine(
+        "dead-bug", "Dead bug", CoachView.SIDE, CoachProp.MAT, CoachEquipment.NONE, 6f,
+        listOf(bugStart, bugLeft, bugStart, bugRight, bugStart).mapIndexed { i, pose ->
+            CoachKeyframe(i / 4f, if (i % 2 == 0) "Reset" else "Reach opposite limbs",
+                "Keep your ribs down while one arm and the opposite leg lower.", BreathPhase.STEADY, pose)
+        },
+        listOf("Keep the small of your back steady.", "Move opposite limbs slowly."),
+        "Dead bug with alternating opposite arm and leg reaches on a mat.",
+    )
+    return listOf(
+        rep("bulgarian-split-squat", "Dumbbell Bulgarian split squat",
+            splitSquat(0.471f, 0.555f, 0.695f), splitSquat(0.495f, 0.691f, 0.72f),
+            "Rest your rear foot on a low, stable bench.", "Lower the rear knee",
+            "Keep the front heel planted and drive through the front leg.",
+            prop = CoachProp.BENCH, equipment = CoachEquipment.DUMBBELL_PAIR, exertion = BreathPhase.INHALE),
+        rep("dumbbell-lateral-raise", "Dumbbell lateral raise", lateralStart, lateralEnd,
+            "Stand tall with the weights alongside your legs.", "Raise out to the sides",
+            "Lead with soft elbows and stop near shoulder height.",
+            equipment = CoachEquipment.DUMBBELL_PAIR, view = CoachView.FRONT),
+        rep("dumbbell-triceps-extension", "Overhead dumbbell triceps extension", tricepsStart, tricepsEnd,
+            "Hold one dumbbell with both hands behind your head.", "Straighten your elbows",
+            "Keep your upper arms still and your ribs over your hips.",
+            equipment = CoachEquipment.DUMBBELL_SINGLE, view = CoachView.FRONT),
+        rep("dumbbell-reverse-fly", "Dumbbell reverse fly", flyStart, flyEnd,
+            "Hinge with a long spine and let the dumbbells hang.", "Open your arms",
+            "Raise the weights out to the sides with soft elbows.", equipment = CoachEquipment.DUMBBELL_PAIR),
+        dumbbellCurlRoutine(hammer = true),
+        rep("side-plank", "Side plank", sideStart, sideUp,
+            "Stack your feet with your elbow under your shoulder.", "Lift the hips",
+            "Hold a long line without rolling your hips. Switch sides halfway.", prop = CoachProp.MAT),
+        deadBug,
     )
 }

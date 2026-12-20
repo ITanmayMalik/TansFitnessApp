@@ -43,7 +43,7 @@ internal fun GuidanceBottomSheet(onDismiss: () -> Unit) {
         ) {
             Text("Research & medical guidance", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Evidence-informed starting guidance — never a medical prescription or diagnosis.",
+                "Evidence-informed starting guidance for your exercise plan.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -68,7 +68,7 @@ internal fun GuidanceBottomSheet(onDismiss: () -> Unit) {
                 badge = "SAFETY & SPECIALISTS",
                 title = "Bone, pelvic-floor & heart care",
                 body = "If you have osteoporosis, prior fractures, pelvic-floor symptoms (heaviness, leaking, prolapse), heart conditions, high blood pressure, dizziness, or chest pain, check with a GP, clinician, or pelvic-health physiotherapist before progressing intensity.",
-                linkLabel = "Royal Osteoporosis Society — Safe bone exercise",
+                linkLabel = "Royal Osteoporosis Society. Safe bone exercise",
                 url = ROS_BONE_URL,
             )
 
@@ -76,9 +76,9 @@ internal fun GuidanceBottomSheet(onDismiss: () -> Unit) {
                 badge = "ADDITIONAL REFERENCES",
                 title = "Pelvic floor & blood pressure",
                 body = "Exhale gently during effort, avoid heavy breath-holding/straining, and follow your clinician's pace guidance.",
-                linkLabel = "St George's NHS — Pelvic organ prolapse",
+                linkLabel = "St George's NHS. Pelvic organ prolapse",
                 url = ST_GEORGES_PELVIC_URL,
-                secondaryLink = "American Heart Association — BP & activity" to AHA_BP_URL,
+                secondaryLink = "American Heart Association. BP & activity" to AHA_BP_URL,
             )
 
             Button(

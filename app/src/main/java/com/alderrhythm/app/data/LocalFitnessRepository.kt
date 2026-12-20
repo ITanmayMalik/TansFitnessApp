@@ -17,7 +17,8 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.withTransaction
 import com.alderrhythm.app.domain.*
-import com.alderrhythm.app.engine.level
+import com.alderrhythm.app.engine.afterTrainingFeedback
+import com.alderrhythm.app.engine.averageDifficulty
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.HomeTraining
 import com.alderrhythm.app.engine.guidedQuickWorkouts
@@ -43,7 +44,6 @@ private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
 private val themeModeKey = stringPreferencesKey("theme_mode")
 private val restDayKey = stringPreferencesKey("rest_day_date")
 private val followersEnabledKey = booleanPreferencesKey("followers_enabled")
-private val mapboxTokenKey = stringPreferencesKey("mapbox_public_token")
 private val stepGoalKey = intPreferencesKey("step_goal")
 
 private const val profileKey = "profile"
@@ -104,7 +104,6 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             themeMode = prefs[themeModeKey]?.takeIf { it in setOf("LIGHT", "DARK", "SYSTEM") } ?: "LIGHT",
             restDayDate = prefs[restDayKey]?.takeIf(String::isNotBlank),
             followersEnabled = prefs[followersEnabledKey] ?: false,
-            mapboxToken = prefs[mapboxTokenKey].orEmpty(),
             stepGoal = goal,
         )
     }.onStart {
@@ -121,10 +120,17 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         validateProfile(profile)
         database.withTransaction {
             val current = records.snapshot().toFitnessState()
-            if (current.profile?.copy(unit = profile.unit) != profile) {
+            if (current.profile?.trainingInputs() != profile.trainingInputs()) {
                 current.draft?.let { draft ->
-                    if (draft.sets.isNotEmpty()) putWorkout(draft.finish(endedEarly = true))
-                    else records.delete(workoutKey(draft.id))
+                    if (draft.sets.isNotEmpty()) {
+                        putWorkout(draft.finish(endedEarly = true))
+                    } else {
+                        val guided = guidedQuickWorkouts.firstOrNull { it.id == draft.plan.guidedId || it.title == draft.plan.title }
+                        val refreshed = if (guided != null) engine.buildGuidedSession(guided, profile, current.history)
+                            else engine.session(profile, draft.plan.dayIndex, draft.checkIn, current.history)
+                        if (refreshed != null) putWorkout(draft.copy(plan = refreshed, skippedSlots = emptySet()))
+                        else records.delete(workoutKey(draft.id))
+                    }
                 }
             }
             records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile)))
@@ -283,14 +289,9 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             }
             putWorkout(workout.finish(endedEarly = incomplete).copy(feedback = feedback))
             val profile = current.profile
-            if (profile != null && feedback != null && feedback != 0) {
-                // Too easy adds a small step (about two more reps); two steps move up a level. Too hard does the reverse.
-                var level = profile.level()
-                var tweak = profile.tweak - feedback
-                if (tweak >= 2 && level < 3) { level += 1; tweak = 0 }
-                else if (tweak <= -2 && level > 0) { level -= 1; tweak = 0 }
-                else tweak = tweak.coerceIn(-1, 1)
-                records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile.copy(difficulty = level, tweak = tweak))))
+            if (profile != null && feedback != null && workout.sets.isNotEmpty() && workout.plan.averageDifficulty() > 0) {
+                val updated = profile.afterTrainingFeedback(feedback)
+                if (updated != profile) records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(updated)))
             }
         }
     }
@@ -410,13 +411,6 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         }
     }
 
-    override suspend fun setMapboxToken(token: String) {
-        val cleaned = token.trim()
-        preferences.edit { prefs ->
-            if (cleaned.isBlank()) prefs.remove(mapboxTokenKey) else prefs[mapboxTokenKey] = cleaned
-        }
-    }
-
     override suspend fun exportBackup(): BackupExport = withContext(Dispatchers.Default) {
         val current = records.snapshot().toFitnessState()
         exportWithinLimit(
@@ -485,6 +479,11 @@ private fun List<FitnessRecord>.toFitnessState(): FitnessState {
         cheeredWorkoutIds = cheers,
     )
 }
+
+internal fun Profile.trainingInputs() = copy(
+    unit = WeightUnit.LB,
+    personal = personal.copy(name = "", gender = "", photoJpegBase64 = null),
+)
 
 private fun FitnessState.activeWorkout(id: String): Workout = checkNotNull(draft?.takeIf { it.id == id }) {
     "This workout is no longer active."

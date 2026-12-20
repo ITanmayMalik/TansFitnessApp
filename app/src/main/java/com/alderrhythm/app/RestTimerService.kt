@@ -41,7 +41,7 @@ class RestTimerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Custom Fitness App rest timer")
+            .setContentTitle("Tans Fitness App rest timer")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentIntent(openApp)
             .setVisibility(Notification.VISIBILITY_PRIVATE)

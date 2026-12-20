@@ -146,6 +146,8 @@ internal fun OnboardingScreen(
         daysPerWeek = days.coerceIn(1, WeekSchedule.MAX_SESSIONS),
         trainingDays = trainDays.toSet(),
         difficulty = difficulty,
+        trainingScore = if (initial.difficulty == difficulty && initial.experience == experience) initial.trainingScore else null,
+        personal = initial.personal,
         minutesPerSession = minutes.coerceIn(5, 120),
         unit = unit,
         health = HealthFlags(
@@ -239,31 +241,25 @@ internal fun OnboardingScreen(
 
                 when (current) {
                     Step.EXPERIENCE -> {
-                        Option("New to it", "Little or no regular exercise", experience == Experience.NEW) { experience = Experience.NEW }
-                        Option("Getting back into it", "I've exercised before", experience == Experience.RETURNING) { experience = Experience.RETURNING }
-                        Option("Training regularly", "I work out most weeks", experience == Experience.REGULAR) { experience = Experience.REGULAR }
+                        Option("New to it", "Little or no regular exercise", experience == Experience.NEW) { if (experience != Experience.NEW) difficultyChoice = -1; experience = Experience.NEW }
+                        Option("Getting back into it", "I've exercised before", experience == Experience.RETURNING) { if (experience != Experience.RETURNING) difficultyChoice = -1; experience = Experience.RETURNING }
+                        Option("Training regularly", "I work out most weeks", experience == Experience.REGULAR) { if (experience != Experience.REGULAR) difficultyChoice = -1; experience = Experience.REGULAR }
                     }
 
                     Step.STAGE -> {
+                        Option("Premenopause", null, stage == MenopauseStage.PREMENOPAUSE) { stage = MenopauseStage.PREMENOPAUSE }
                         Option("Perimenopause", null, stage == MenopauseStage.PERIMENOPAUSE) { stage = MenopauseStage.PERIMENOPAUSE }
                         Option("Postmenopause", null, stage == MenopauseStage.POSTMENOPAUSE) { stage = MenopauseStage.POSTMENOPAUSE }
                         Option("Not sure or prefer not to say", null, stage == MenopauseStage.UNSURE) { stage = MenopauseStage.UNSURE }
                     }
 
-                    Step.DAYS -> (1..WeekSchedule.MAX_SESSIONS).chunked(4).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            row.forEach { d ->
-                                Tile("$d", if (d == 1) "workout" else "workouts", days == d, Modifier.weight(1f)) {
-                                    days = d
-                                    // Re-suggest days whenever the count changes so the pick always fits.
-                                    trainDays = WeekSchedule.effectiveDays(
-                                        initial.copy(daysPerWeek = d, trainingDays = trainDays.toSet().takeIf { it.size in WeekSchedule.minDaysFor(d)..minOf(d, 7) } ?: emptySet()),
-                                    ).toList()
-                                }
-                            }
-                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
+                    Step.DAYS -> WorkoutsPerWeekPicker(days, onChange = { count ->
+                        days = count
+                        val stillValid = trainDays.size in WeekSchedule.minDaysFor(count)..minOf(count, 7)
+                        trainDays = WeekSchedule.effectiveDays(
+                            initial.copy(daysPerWeek = count, trainingDays = if (stillValid) trainDays.toSet() else emptySet()),
+                        ).toList()
+                    })
 
                     Step.DAY_PICKER -> {
                         val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")

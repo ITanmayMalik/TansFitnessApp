@@ -26,7 +26,7 @@ class AlderPlanEngineTest {
         val plan = engine.weekly(Profile(daysPerWeek = 3), emptyList())
         assertEquals(3, plan.days.size)
         plan.days.forEach { day ->
-            assertEquals(Focus.entries.toSet() - Focus.CORE, day.exercises.map { it.exercise.focus }.toSet())
+            assertEquals(Focus.entries.toSet(), day.exercises.map { it.exercise.focus }.toSet())
             assertTrue(day.exercises.all { it.loadOptions == listOf(Load()) })
         }
         assertNull(engine.session(Profile(), 2, CheckIn(), emptyList()))
@@ -125,7 +125,14 @@ class AlderPlanEngineTest {
     @Test fun historyCanContinueAnOwnedLoadAboveTheFirstExposureLimit() {
         val previous = buildHistory(strengthProfile(4_000, 14_000), 1).single()
         val heavier = previous.sets.first().load.copy(grams = 14_000)
-        val history = listOf(previous.copy(sets = previous.sets.map { it.copy(load = heavier) }))
+        val prescriptions = previous.plan.exercises.map { rx ->
+            if (rx.exercise.id != previous.sets.first().exercise.id || heavier in rx.loadOptions) rx
+            else rx.copy(loadOptions = rx.loadOptions + heavier)
+        }
+        val history = listOf(previous.copy(
+            plan = previous.plan.copy(exercises = prescriptions),
+            sets = previous.sets.map { it.copy(load = heavier) },
+        ))
         val continuation = engine.weekly(strengthProfile(14_000), history).days.first().at(Focus.LOWER_BODY)
         assertEquals(heavier, continuation.load)
     }
@@ -307,7 +314,9 @@ class AlderPlanEngineTest {
     }
 
     @Test fun everyGuidedWorkoutRequiresCardiovascularClearanceWhenFlagged() {
-        val ordinary = Profile()
+        val ordinary = Profile(experience = Experience.REGULAR, equipment = Equipment(
+            dumbbells = listOf(WeightStock(2_000, 2)), bands = setOf(BandStrength.LIGHT), bench = true,
+        ))
         val pending = ordinary.copy(health = HealthFlags(cardiovascularConcern = true))
         val cleared = pending.copy(health = pending.health.copy(cardiovascularCleared = true))
 
@@ -316,6 +325,36 @@ class AlderPlanEngineTest {
             assertNotNull(quick.id, engine.buildGuidedSession(quick, ordinary, emptyList()))
             assertNotNull(quick.id, engine.buildGuidedSession(quick, cleared, emptyList()))
         }
+    }
+
+    @Test fun hiddenTargetsTrackExperienceAndFeedbackAcrossPlans() {
+        assertEquals(movements.map { it.exercise.id }.toSet(), movementDifficulty.keys)
+        assertTrue(movementDifficulty.values.all { it in 0.0..10.0 })
+        assertEquals(2.5, Profile().trainingTarget(), 0.0)
+        assertEquals(7.0, Profile(experience = Experience.REGULAR).trainingTarget(), 0.0)
+        val equipment = Equipment(dumbbells = listOf(WeightStock(4_000, 2), WeightStock(12_000, 2)), bench = true)
+        val profile = Profile(equipment = equipment, difficulty = 0, experience = Experience.REGULAR)
+        val easy = engine.weekly(profile, emptyList()).days.first()
+        val progressed = profile.afterTrainingFeedback(-1)
+        assertEquals(3.25, progressed.trainingTarget(), 0.0)
+        val next = engine.weekly(progressed, emptyList()).days.first()
+        assertTrue(next != easy)
+        assertEquals(2.25, progressed.afterTrainingFeedback(1).trainingTarget(), 0.0)
+        val hard = engine.weekly(profile.copy(difficulty = 2), emptyList()).days.first()
+        assertTrue(hard.averageDifficulty() > easy.averageDifficulty())
+    }
+
+    @Test fun guidedTemplatesKeepTheirMovementFocusAndOwnedLoads() {
+        val profile = Profile(experience = Experience.REGULAR, equipment =
+            Equipment(dumbbells = listOf(WeightStock(6_000, 2)), bench = true))
+        val chest = guidedQuickWorkouts.first { it.id == "chest" }
+        val plan = requireNotNull(engine.buildGuidedSession(chest, profile, emptyList()))
+        val work = plan.exercises.filter { sessionPhase(it.exercise) == SessionPhase.STRENGTH }
+        assertTrue(work.size >= 2)
+        assertTrue(work.all { it.exercise.focus == Focus.PUSH })
+        assertTrue(work.flatMap { it.loadOptions }.all { it.grams == null || it.grams == 6_000 })
+        val arms = guidedQuickWorkouts.first { it.id == "arms" }
+        assertNull(engine.buildGuidedSession(arms, Profile(), emptyList()))
     }
 
     private fun buildHistory(profile: Profile, sessions: Int): List<Workout> {
@@ -331,7 +370,7 @@ class AlderPlanEngineTest {
         return history
     }
 
-    private fun strengthProfile(vararg grams: Int) = Profile(experience = Experience.REGULAR,
+    private fun strengthProfile(vararg grams: Int) = Profile(experience = Experience.REGULAR, difficulty = 0,
         equipment = Equipment(dumbbells = grams.map { WeightStock(it, 2) }))
 
     private fun SessionPlan.at(focus: Focus) = exercises.first { it.exercise.focus == focus }

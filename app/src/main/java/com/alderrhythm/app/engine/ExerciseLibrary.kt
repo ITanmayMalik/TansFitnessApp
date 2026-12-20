@@ -29,7 +29,8 @@ internal data class GuidedQuickWorkout(
     val subtitle: String,
     val category: String,
     val minutes: Int,
-    val exerciseIds: List<String>,
+    val exerciseIds: List<String> = emptyList(),
+    val slots: List<List<String>> = emptyList(),
 )
 
 private fun movement(
@@ -67,9 +68,9 @@ private val baseMovements = listOf(
         "Hold one weight at each side. Sit gently to a firm chair, then exhale and stand. Move slowly enough to stay steady.", *lower, *upper, gear = Gear.DUMBBELL, pieces = 2),
     movement("chair-stand", "Chair stand", Focus.LOWER_BODY,
         "Start on a firm chair that cannot slide. Stand as you exhale, then lower with control. Use a higher seat or light hand support if helpful.", *lower, beginnerFriendly = true),
-    movement("glute-bridge", "Floor glute bridge", Focus.LOWER_BODY,
+    movement("glute-bridge", "Floor glute bridge", Focus.MOBILITY,
         "Lie on your back on a mat with knees bent and feet planted hip-width apart. Exhale and gently lift your hips into a comfortable line, then lower slowly.",
-        Joint.BACK, Joint.HIP, Joint.KNEE, beginnerFriendly = true),
+        Joint.BACK, Joint.HIP, Joint.KNEE, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
     movement("seated-knee", "Seated knee extension", Focus.LOWER_BODY,
         "Sit upright, slowly straighten one knee through a comfortable range, then lower. Repeat on the other side. The target is per side.", Joint.KNEE, beginnerFriendly = true),
     movement("seated-heel", "Seated heel raise", Focus.LOWER_BODY,
@@ -208,12 +209,36 @@ private val activeDrills = listOf(
         Joint.KNEE, Joint.ANKLE, Joint.FOOT, Joint.SHOULDER, beginnerFriendly = true),
 )
 
-internal val movements: List<Movement> = baseMovements + progressiveMovements + activeDrills
+private val targetedMovements = listOf(
+    movement("bulgarian-split-squat", "Dumbbell Bulgarian split squat", Focus.LOWER_BODY,
+        "Use a low, stable bench for the rear foot. Keep most of your weight on the front foot. Lower with control and exhale as you rise. Repeat on both sides.",
+        *lower, *upper, gear = Gear.DUMBBELL, pieces = 2, bench = true, rank = 3, added = true),
+    movement("dumbbell-lateral-raise", "Dumbbell lateral raise", Focus.PUSH,
+        "Stand with a dumbbell in each hand, elbows soft. Raise your arms out to shoulder height without shrugging, then lower slowly.",
+        *upper, gear = Gear.DUMBBELL, pieces = 2, rank = 1, added = true),
+    movement("dumbbell-triceps-extension", "Overhead dumbbell triceps extension", Focus.PUSH,
+        "Hold one dumbbell securely with both hands overhead. Keep upper arms steady as you lower behind your head, then straighten the elbows.",
+        *upper, Joint.BACK, gear = Gear.DUMBBELL, rank = 2, added = true),
+    movement("dumbbell-reverse-fly", "Dumbbell reverse fly", Focus.PULL,
+        "Hinge at the hips with a long spine and soft knees. With elbows slightly bent, raise the weights out to the sides and lower slowly.",
+        *upper, Joint.BACK, Joint.HIP, gear = Gear.DUMBBELL, pieces = 2, rank = 2, added = true, spinalBending = true),
+    movement("hammer-curl", "Dumbbell hammer curl", Focus.PULL,
+        "Hold the dumbbells with palms facing each other. Curl without moving the upper arms and lower the weights under control.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST, gear = Gear.DUMBBELL, pieces = 2, rank = 1, added = true),
+    movement("side-plank", "Side plank", Focus.CORE,
+        "Lie on your side with your elbow under your shoulder. Lift your hips without rotating. Breathe steadily and switch sides halfway.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.BACK, Joint.HIP, timed = true, rank = 2, added = true),
+    movement("dead-bug", "Dead bug", Focus.CORE,
+        "Lie on your back with arms up and knees bent. Slowly lower one arm and the opposite heel. Keep your ribs down and alternate sides.",
+        Joint.SHOULDER, Joint.BACK, Joint.HIP, Joint.KNEE, beginnerFriendly = true),
+)
+
+internal val movements: List<Movement> = baseMovements + progressiveMovements + activeDrills + targetedMovements
 
 internal fun movementById(id: String): Movement? = movements.firstOrNull { it.exercise.id == id }
 
 internal fun sessionPhase(exercise: Exercise): SessionPhase = when (exercise.id) {
-    "warmup-march", "warmup-rolls", "arm-circles" -> SessionPhase.WARM_UP
+    "warmup-march", "warmup-rolls", "arm-circles", "glute-bridge" -> SessionPhase.WARM_UP
     "breath", "cooldown-stretch" -> SessionPhase.COOL_DOWN
     else -> when (exercise.focus) {
         Focus.LOWER_BODY, Focus.PUSH, Focus.PULL -> SessionPhase.STRENGTH
@@ -258,6 +283,61 @@ internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id)
 
 /** Curated 5-15 minute quick workouts tailored to user equipment & health rules. */
 internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
+    routine("chest", "Chest Day", "Chest", 30, "Horizontal presses and push-ups.",
+        "dumbbell-bench barbell-bench dumbbell-floor pushup incline-push wall-press",
+        "pushup incline-push wall-press band-press dumbbell-floor",
+        "band-press dumbbell-floor dumbbell-bench incline-push wall-press"),
+    routine("back", "Back Day", "Back", 30, "Rows, upper-back work and trunk control.",
+        "dumbbell-row one-arm-standing-row band-row prone-w",
+        "dumbbell-reverse-fly band-pull prone-w superman",
+        "one-arm-standing-row band-row band-pull prone-w"),
+    routine("legs", "Leg Day", "Legs", 35, "Squats, single-leg strength and calves.",
+        "kettlebell-goblet-squat dumbbell-goblet-squat bodyweight-squat dumbbell-stand goblet-stand chair-stand",
+        "bulgarian-split-squat split-squat reverse-lunge",
+        "barbell-deadlift dumbbell-rdl hip-thrust single-leg-bridge",
+        "standing-calf-raise"),
+    routine("arms", "Arms Day", "Arms", 25, "Biceps, triceps and forearms.",
+        "barbell-curl dumbbell-curl hammer-curl",
+        "dumbbell-triceps-extension dumbbell-floor pushup incline-push wall-press",
+        "hammer-curl dumbbell-curl barbell-curl"),
+    routine("shoulders", "Shoulder Day", "Shoulders", 25, "Shoulder presses, raises and upper-back control.",
+        "standing-press overhead-press band-press incline-push",
+        "dumbbell-lateral-raise band-pull prone-w",
+        "dumbbell-reverse-fly band-pull prone-w"),
+    routine("glutes", "Glutes & Hamstrings", "Legs", 30, "Hip hinges, glute strength and single-leg work.",
+        "barbell-deadlift dumbbell-rdl hip-thrust single-leg-bridge",
+        "bulgarian-split-squat split-squat reverse-lunge bodyweight-squat chair-stand",
+        "hip-thrust single-leg-bridge dumbbell-goblet-squat bodyweight-squat"),
+    routine("quads", "Quads & Calves", "Legs", 25, "Knee-dominant strength and calf raises.",
+        "kettlebell-goblet-squat dumbbell-goblet-squat bodyweight-squat chair-stand",
+        "bulgarian-split-squat split-squat reverse-lunge",
+        "standing-calf-raise"),
+    routine("core", "Core Stability", "Core", 20, "Work your front, side and cross-body trunk control.",
+        "plank dead-bug", "side-plank", "bird-dog dead-bug"),
+    routine("push", "Push Day", "Chest", 35, "Chest, shoulders and triceps.",
+        "barbell-bench dumbbell-bench dumbbell-floor pushup incline-push wall-press",
+        "standing-press overhead-press band-press",
+        "dumbbell-triceps-extension pushup incline-push wall-press",
+        "dumbbell-lateral-raise"),
+    routine("pull", "Pull Day", "Back", 35, "Back, rear shoulders and biceps.",
+        "dumbbell-row one-arm-standing-row band-row prone-w",
+        "dumbbell-reverse-fly band-pull prone-w superman",
+        "barbell-curl dumbbell-curl hammer-curl"),
+    routine("upper", "Upper Body Strength", "Full Body", 35, "Horizontal push and pull with shoulder and arm work.",
+        "dumbbell-bench dumbbell-floor pushup incline-push wall-press",
+        "dumbbell-row one-arm-standing-row band-row prone-w",
+        "standing-press overhead-press band-press",
+        "hammer-curl dumbbell-curl band-pull"),
+    routine("full", "Full Body Strength", "Full Body", 40, "Squat, hinge, push, pull and core.",
+        "kettlebell-goblet-squat dumbbell-goblet-squat bodyweight-squat chair-stand",
+        "barbell-deadlift dumbbell-rdl hip-thrust single-leg-bridge",
+        "dumbbell-bench dumbbell-floor pushup incline-push wall-press",
+        "dumbbell-row one-arm-standing-row band-row prone-w",
+        "side-plank plank bird-dog dead-bug"),
+    routine("balance", "Balance & Lower Body", "Core", 20, "Single-leg control and steady lower-body work.",
+        "single-leg-reach tandem",
+        "split-squat reverse-lunge chair-stand",
+        "standing-calf-raise", "dead-bug bird-dog"),
     GuidedQuickWorkout(
         id = "quick-5-spark",
         title = "5-Min Morning Spark",
@@ -307,6 +387,10 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         exerciseIds = listOf("warmup-march", "walk", "tandem", "standing-ankle-rock", "cooldown-stretch"),
     ),
 )
+
+private fun routine(
+    id: String, title: String, category: String, minutes: Int, subtitle: String, vararg slots: String,
+) = GuidedQuickWorkout(id, title, subtitle, category, minutes, slots = slots.map { it.split(' ') })
 
 /** Gradual weekly moderate-activity target aligned toward NHS 150 min/week guidance, not a mandatory starting rule. */
 internal fun gradualWeeklyMinutesGoal(experience: Experience): Int = when (experience) {

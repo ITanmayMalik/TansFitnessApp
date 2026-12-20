@@ -24,7 +24,7 @@ class MediaCatalogTest {
             "machine-row", "band-pull", "dumbbell-row", "barbell-curl", "bike",
         )
         assertEquals(586, reference.size)
-        assertEquals(53, plan.size)
+        assertEquals(60, plan.size)
         assertEquals(127, catalog.exerciseCount)
         assertEquals(coveredPlan, catalog.exerciseIds.intersect(plan.keys))
         val referenceIds = catalog.exerciseIds - plan.keys

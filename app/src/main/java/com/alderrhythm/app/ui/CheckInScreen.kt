@@ -35,9 +35,9 @@ internal fun CheckInScreen(onPreview: (CheckIn) -> Unit, onRestDay: () -> Unit =
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("High joint pain — take a rest day", style = MaterialTheme.typography.titleMedium)
+                Text("High joint pain. Take a rest day", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Custom Fitness App defers sessions when joint pain is high. If symptoms persist or worsen, check with your clinician.",
+                    "Tans Fitness App defers sessions when joint pain is high. If symptoms persist or worsen, check with your clinician.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
