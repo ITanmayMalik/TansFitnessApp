@@ -1,9 +1,11 @@
 package com.alderrhythm.app.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Dao
 import androidx.room.Database
@@ -16,6 +18,7 @@ import androidx.room.Upsert
 import androidx.room.withTransaction
 import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.HomeTraining
+import com.alderrhythm.app.engine.movements
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -32,10 +35,12 @@ import kotlinx.serialization.json.Json
 
 private val Context.fitnessPreferences by preferencesDataStore("alder_preferences")
 private val restKey = intPreferencesKey("rest_seconds")
+private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
+private val restDayKey = stringPreferencesKey("rest_day_date")
 private const val profileKey = "profile"
 private fun workoutKey(id: String) = "workout/$id"
 
-internal val fitnessJson = Json { encodeDefaults = true }
+internal val fitnessJson = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
 @Entity(tableName = "fitness_records")
 internal data class FitnessRecord(@PrimaryKey val key: String, val json: String)
@@ -73,12 +78,17 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
     private val database = FitnessDatabase.open(context)
     private val records = database.records()
     private val preferences = context.applicationContext.fitnessPreferences
-    private val restSeconds = preferences.data.catch { error ->
+    private val prefsFlow = preferences.data.catch { error ->
         if (error is IOException) emit(emptyPreferences()) else throw error
-    }.map { it[restKey]?.coerceIn(15, 120) ?: 60 }
+    }
+    private val restSeconds = prefsFlow.map { it[restKey]?.coerceIn(15, 120) ?: 60 }
 
-    override val state = combine(records.observe(), restSeconds) { rows, seconds ->
-        rows.toFitnessState().copy(restSeconds = seconds)
+    override val state = combine(records.observe(), prefsFlow) { rows, prefs ->
+        rows.toFitnessState().copy(
+            restSeconds = prefs[restKey]?.coerceIn(15, 120) ?: 60,
+            reducedMotion = prefs[reducedMotionKey] ?: false,
+            restDayDate = prefs[restDayKey]?.takeIf(String::isNotBlank),
+        )
     }.onStart {
         database.withTransaction {
             val draft = records.snapshot().toFitnessState().draft
@@ -108,6 +118,16 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
         preferences.edit { it[restKey] = seconds }
     }
 
+    override suspend fun setReducedMotion(enabled: Boolean) {
+        preferences.edit { it[reducedMotionKey] = enabled }
+    }
+
+    override suspend fun setRestDay(isoDate: String?) {
+        preferences.edit { prefs ->
+            if (isoDate.isNullOrBlank()) prefs.remove(restDayKey) else prefs[restDayKey] = isoDate
+        }
+    }
+
     override suspend fun startWorkout(dayIndex: Int, checkIn: CheckIn): Workout = database.withTransaction {
         val current = records.snapshot().toFitnessState()
         check(current.draft == null) { "Finish the active workout before starting another." }
@@ -116,6 +136,28 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
             "This workout is deferred based on your profile or check-in."
         }
         Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), plan, checkIn).also { putWorkout(it) }
+    }
+
+    override suspend fun startRestorativeSession(): Workout = database.withTransaction {
+        val current = records.snapshot().toFitnessState()
+        check(current.draft == null) { "Finish the active workout before starting another." }
+        val profile = checkNotNull(current.profile) { "Save your profile before starting a workout." }
+        val breath = movements.first { it.exercise.id == "breath" }.exercise
+        val rolls = movements.first { it.exercise.id == "warmup-rolls" }
+        val items = buildList {
+            if (rolls.joints.none { it in profile.health.painfulJoints }) {
+                add(Prescription(rolls.exercise, Load(), listOf(Load()), 1, 45, 60))
+            }
+            add(Prescription(breath, Load(), listOf(Load()), 1, 60, 120))
+        }
+        val plan = SessionPlan(
+            dayIndex = 0,
+            title = "Restorative breathing & mobility",
+            minutes = 5,
+            exercises = items,
+            lighter = true,
+        )
+        Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), plan, CheckIn()).also { putWorkout(it) }
     }
 
     override suspend fun substitute(workoutId: String, slot: Int, exerciseId: String) {
@@ -128,8 +170,51 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
                 .firstOrNull { it.exercise.id == exerciseId }
             requireNotNull(replacement) { "This substitution is no longer available." }
             val exercises = workout.plan.exercises.toMutableList().apply { set(slot, replacement) }
-            putWorkout(workout.copy(plan = workout.plan.copy(exercises = exercises)))
+            putWorkout(workout.copy(
+                plan = workout.plan.copy(exercises = exercises),
+                skippedSlots = workout.skippedSlots - slot,
+            ))
         }
+    }
+
+    override suspend fun skipMovement(workoutId: String, slot: Int) {
+        database.withTransaction {
+            val workout = records.snapshot().toFitnessState().activeWorkout(workoutId)
+            require(slot in workout.plan.exercises.indices) { "Select a workout exercise." }
+            check(workout.sets.none { it.slot == slot }) { "This exercise already has a logged set." }
+            putWorkout(workout.copy(skippedSlots = workout.skippedSlots + slot))
+        }
+    }
+
+    override suspend fun unskipMovement(workoutId: String, slot: Int) {
+        database.withTransaction {
+            val workout = records.snapshot().toFitnessState().activeWorkout(workoutId)
+            putWorkout(workout.copy(skippedSlots = workout.skippedSlots - slot))
+        }
+    }
+
+    override suspend fun logQuickActivity(title: String, exercise: Exercise, seconds: Int) {
+        val clamped = seconds.coerceIn(60, 3600)
+        val now = System.currentTimeMillis()
+        val rx = Prescription(exercise, Load(), listOf(Load()), 1, clamped, clamped)
+        val plan = SessionPlan(
+            dayIndex = 0,
+            title = title,
+            minutes = (clamped / 60).coerceIn(5, 60),
+            exercises = listOf(rx),
+            lighter = false,
+        )
+        val log = SetLog(0, exercise, Load(), clamped, 4, now)
+        val workout = Workout(
+            id = UUID.randomUUID().toString(),
+            startedAt = now,
+            plan = plan,
+            checkIn = CheckIn(),
+            sets = listOf(log),
+            finishedAt = now,
+            endedEarly = false,
+        )
+        database.withTransaction { putWorkout(workout) }
     }
 
     override suspend fun recordSet(workoutId: String, slot: Int, expectedExerciseId: String, expectedSetsInSlot: Int, load: Load, amount: Int, effort: Int) {
@@ -142,7 +227,7 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
             require(load in prescription.loadOptions) { "Choose a load listed for this exercise." }
             require(validAmount(amount, prescription.exercise.targetUnit) && effort in 1..10) { "Enter a valid amount and an effort from 1 to 10." }
             val log = SetLog(slot, prescription.exercise, load, amount, effort, maxOf(workout.startedAt, System.currentTimeMillis()))
-            putWorkout(workout.copy(sets = workout.sets + log))
+            putWorkout(workout.copy(sets = workout.sets + log, skippedSlots = workout.skippedSlots - slot))
         }
     }
 
@@ -152,7 +237,7 @@ class LocalFitnessRepository(context: Context, private val engine: PlanEngine) :
             if (current.history.any { it.id == workoutId }) return@withTransaction
             val workout = current.activeWorkout(workoutId)
             val incomplete = workout.plan.exercises.withIndex().any { (slot, prescription) ->
-                workout.sets.count { it.slot == slot } < prescription.sets
+                slot !in workout.skippedSlots && workout.sets.count { it.slot == slot } < prescription.sets
             }
             putWorkout(workout.finish(endedEarly = incomplete))
         }

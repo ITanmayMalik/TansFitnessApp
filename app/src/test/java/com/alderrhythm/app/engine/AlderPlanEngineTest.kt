@@ -233,6 +233,41 @@ class AlderPlanEngineTest {
         assertEquals(listOf("breath"), session.exercises.map { it.exercise.id })
     }
 
+    @Test fun structuredSessionIncludesWarmUpMainPhasesCoolDownAndRoleFilteredSwaps() {
+        val profile = Profile(daysPerWeek = 2)
+        val day0 = engine.session(profile, 0, CheckIn(), emptyList())!!
+        val phases = day0.exercises.map { sessionPhase(it.exercise) }
+        assertEquals(SessionPhase.WARM_UP, phases.first())
+        assertEquals(SessionPhase.COOL_DOWN, phases.last())
+        assertTrue(phases.containsAll(listOf(
+            SessionPhase.WARM_UP, SessionPhase.STRENGTH, SessionPhase.CARDIO,
+            SessionPhase.BALANCE, SessionPhase.MOBILITY, SessionPhase.COOL_DOWN,
+        )))
+        val draft = Workout("structured", 100, day0, CheckIn())
+        val warmUpSwaps = engine.alternatives(profile, draft, 0, emptyList())
+        assertTrue(warmUpSwaps.isNotEmpty())
+        assertTrue(warmUpSwaps.all { sessionPhase(it.exercise) == SessionPhase.WARM_UP })
+    }
+
+    @Test fun newHomeMovementsRespectJointAndEquipmentFilters() {
+        val bands = Profile(equipment = Equipment(bands = setOf(BandStrength.LIGHT)))
+        val session = engine.session(bands, 0, CheckIn(), emptyList())!!
+        val pullSlot = session.exercises.indexOfFirst { it.exercise.focus == Focus.PULL }
+        val pullSwaps = engine.alternatives(bands, Workout("b", 10, session, CheckIn()), pullSlot, emptyList())
+        assertTrue(pullSwaps.any { it.exercise.id == "band-row" })
+
+        val noBand = Profile()
+        val bwSession = engine.session(noBand, 0, CheckIn(), emptyList())!!
+        val bwPullSlot = bwSession.exercises.indexOfFirst { it.exercise.focus == Focus.PULL }
+        val bwPullSwaps = engine.alternatives(noBand, Workout("bw", 10, bwSession, CheckIn()), bwPullSlot, emptyList())
+        assertTrue(bwPullSwaps.none { it.exercise.id == "band-row" })
+
+        val hipKneePain = Profile(health = HealthFlags(painfulJoints = setOf(Joint.HIP, Joint.KNEE)))
+        val gentleSession = engine.session(hipKneePain, 0, CheckIn(), emptyList())!!
+        assertTrue(gentleSession.exercises.none { it.exercise.id == "glute-bridge" || it.exercise.id == "warmup-march" })
+        assertTrue(gentleSession.exercises.any { it.exercise.id == "warmup-rolls" })
+    }
+
     private fun buildHistory(profile: Profile, sessions: Int): List<Workout> {
         val history = mutableListOf<Workout>()
         repeat(sessions) { i ->

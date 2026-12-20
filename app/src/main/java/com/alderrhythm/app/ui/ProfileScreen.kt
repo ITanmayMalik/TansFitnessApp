@@ -28,13 +28,17 @@ private val profileSaver = Saver<Profile, String>(
 internal fun ProfileScreen(
     initial: Profile,
     initialRest: Int,
+    initialReducedMotion: Boolean = false,
     active: Boolean,
     onSave: (Profile, Int) -> Unit,
+    onReducedMotionChange: (Boolean) -> Unit = {},
+    onOpenOnboarding: () -> Unit = {},
     onExport: () -> Unit,
     onImport: () -> Unit,
     onboarding: Boolean,
     busy: Boolean,
 ) {
+    var showGuidance by remember { mutableStateOf(false) }
     var section by rememberSaveable { mutableStateOf(ProfileSection.ROUTINE) }
     var profile by rememberSaveable(initial, stateSaver = profileSaver) { mutableStateOf(initial) }
     var rest by rememberSaveable(initialRest) { mutableStateOf(initialRest.toString()) }
@@ -152,7 +156,18 @@ internal fun ProfileScreen(
                                 supportingText = { Text("15–120 seconds") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             )
-                            ProfileNotice("Alder Rhythm offers general fitness guidance. Check with your clinician before starting or changing your routine.")
+                            HorizontalDivider()
+                            Toggle("Reduced motion for coach", initialReducedMotion, onReducedMotionChange)
+                            Text(
+                                "Step-by-step coach poses instead of continuous animation.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            ProfileNotice("SteadyRise offers general fitness guidance. Check with your clinician before starting or changing your routine.")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { showGuidance = true }) { Text("Research & guidance") }
+                                OutlinedButton(onClick = onOpenOnboarding) { Text("Open guided setup") }
+                            }
                             BackupActions(onExport, onImport, busy)
                         }
                         ProfileSection.HEALTH -> {
@@ -266,6 +281,7 @@ internal fun ProfileScreen(
             if (!compact) footer()
         }
     }
+    if (showGuidance) GuidanceSourcesDialog { showGuidance = false }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

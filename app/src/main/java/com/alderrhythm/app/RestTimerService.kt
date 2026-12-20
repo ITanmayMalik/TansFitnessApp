@@ -23,7 +23,7 @@ class RestTimerService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val wakeLock by lazy {
         getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AlderRhythm:RestTimer")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SteadyRise:RestTimer")
     }
     private var tone: ToneGenerator? = null
 
@@ -41,7 +41,7 @@ class RestTimerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Rest timer")
+            .setContentTitle("SteadyRise rest timer")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentIntent(openApp)
             .setVisibility(Notification.VISIBILITY_PRIVATE)

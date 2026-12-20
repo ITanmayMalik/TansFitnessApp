@@ -63,4 +63,20 @@ class FitnessBackupTest {
         val divergent = archived.copy(sets = listOf(set.copy(effort = 6)))
         assertTrue(workoutsToImport(FitnessState(history = listOf(divergent)), final).isEmpty())
     }
+
+    @Test fun skippedSlotsRoundTripRejectOutOfRangeAndKeepLegacyJsonReadable() {
+        val withSkip = foreignDraft.copy(id = "skip-test", finishedAt = 120, skippedSlots = setOf(1))
+        val encoded = encodeBackup(FitnessBackup(1, profile, listOf(withSkip), 60))
+        val decoded = decodeBackup(encoded)
+        assertEquals(setOf(1), decoded.workouts.single().skippedSlots)
+
+        val badSkip = withSkip.copy(skippedSlots = setOf(plan.exercises.size))
+        assertThrows(IllegalArgumentException::class.java) {
+            decodeBackup(fitnessJson.encodeToString(FitnessBackup(1, profile, listOf(badSkip), 60)))
+        }
+
+        // Legacy backup JSON without skippedSlots field decodes cleanly with empty set default
+        val legacyJson = encoded.replace("\"skippedSlots\":[1],", "").replace(",\"skippedSlots\":[1]", "")
+        assertTrue(decodeBackup(legacyJson).workouts.single().skippedSlots.isEmpty())
+    }
 }

@@ -2,6 +2,7 @@ package com.alderrhythm.app.ui
 
 import android.content.Context
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.fadeIn
@@ -30,6 +31,7 @@ import androidx.navigation.navArgument
 import com.alderrhythm.app.RestTimer
 import com.alderrhythm.app.Routes
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.sessionPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,6 +69,12 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
     val profile = state.profile
     val latestState = rememberUpdatedState(state)
     val context = LocalContext.current
+    val systemReducedMotion = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+    }
+    val effectiveReducedMotion = state.reducedMotion || systemReducedMotion
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
@@ -136,6 +144,7 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
         ProfileScreen(
             initial = profile ?: Profile(),
             initialRest = state.restSeconds,
+            initialReducedMotion = state.reducedMotion,
             active = state.draft != null,
             onSave = { updated, seconds ->
                 submit {
@@ -152,10 +161,48 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                     }
                 }
             },
-            onExport = { export.launch("alder-rhythm-backup.json") },
+            onReducedMotionChange = { enabled ->
+                submit {
+                    repository.setReducedMotion(enabled)
+                    if (enabled) "Reduced motion turned on." else "Animated coach turned on."
+                }
+            },
+            onOpenOnboarding = {
+                controller.navigate(Routes.ONBOARDING) { launchSingleTop = true }
+            },
+            onExport = { export.launch("steadyrise-backup.json") },
             onImport = { import.launch(arrayOf("application/json", "text/*")) },
             onboarding = profile == null,
             busy = busy,
+        )
+    }
+
+    val onboardingContent: @Composable (isRevisit: Boolean) -> Unit = { isRevisit ->
+        val current = latestState.value
+        OnboardingScreen(
+            initial = current.profile ?: Profile(),
+            initialRest = current.restSeconds,
+            initialReducedMotion = current.reducedMotion,
+            isRevisit = isRevisit,
+            busy = busy,
+            onComplete = { updated, seconds, reduced ->
+                submit {
+                    val closesWorkout = current.draft != null && current.profile?.copy(unit = updated.unit) != updated
+                    val hadSets = current.draft?.sets?.isNotEmpty() == true
+                    repository.saveProfile(updated)
+                    if (closesWorkout) timer.cancel()
+                    repository.setRestSeconds(seconds)
+                    repository.setReducedMotion(reduced)
+                    returnToPlan()
+                    when {
+                        closesWorkout && hadSets -> "Plan updated. Active workout saved as a partial session."
+                        isRevisit -> "Plan updated."
+                        else -> "Your SteadyRise plan is ready."
+                    }
+                }
+            },
+            onImport = { import.launch(arrayOf("application/json", "text/*")) },
+            onCancel = if (isRevisit) ({ controller.popBackStack() }) else null,
         )
     }
 
@@ -165,7 +212,7 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                 val state = latestState.value
                 val profile = state.profile
                 if (profile == null) {
-                    account()
+                    onboardingContent(false)
                 } else {
                     val plan = remember(profile, state.history) { engine.weekly(profile, state.history) }
                     TodayScreen(
@@ -178,8 +225,30 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                         },
                         onResume = { controller.navigate(Routes.WORKOUT) { launchSingleTop = true } },
                         onProfile = { openTab(Routes.PROFILE) },
+                        onLogQuickActivity = { title, exercise, seconds ->
+                            submit {
+                                repository.logQuickActivity(title, exercise, seconds)
+                                "Logged ${seconds / 60} min of ${title.lowercase()}."
+                            }
+                        },
+                        onRestDay = { isoDate ->
+                            submit {
+                                repository.setRestDay(isoDate)
+                                if (isoDate != null) "Rest day noted. Take it easy today." else null
+                            }
+                        },
+                        onStartRestorative = {
+                            submit {
+                                repository.startRestorativeSession()
+                                controller.navigate(Routes.WORKOUT) { launchSingleTop = true }
+                                null
+                            }
+                        },
                     )
                 }
+            }
+            composable(Routes.ONBOARDING) {
+                onboardingContent(latestState.value.profile != null)
             }
             composable(Routes.LIBRARY) { LibraryScreen() }
             composable(Routes.HISTORY) {
@@ -242,7 +311,13 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                     }
                 } else {
                     WorkoutScreen(
-                        workout, profile, state.restSeconds, timer, engine, state.history,
+                        w = workout,
+                        p = profile,
+                        rest = state.restSeconds,
+                        reducedMotion = effectiveReducedMotion,
+                        timer = timer,
+                        engine = engine,
+                        history = state.history,
                         onSet = { slot, count, load, amount, effort ->
                             submit {
                                 repository.recordSet(workout.id, slot, workout.plan.exercises[slot].exercise.id, count, load, amount, effort)
@@ -252,6 +327,18 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                         onSubstitute = { slot, id ->
                             submit {
                                 repository.substitute(workout.id, slot, id)
+                                null
+                            }
+                        },
+                        onSkip = { slot ->
+                            submit {
+                                repository.skipMovement(workout.id, slot)
+                                "Movement skipped for today."
+                            }
+                        },
+                        onUnskip = { slot ->
+                            submit {
+                                repository.unskipMovement(workout.id, slot)
                                 null
                             }
                         },
@@ -355,6 +442,11 @@ private fun PreviewScreen(plan: SessionPlan?, unit: WeightUnit, busy: Boolean, o
                         ) {
                             ExerciseThumbnail(prescription.exercise.id, prescription.exercise.name, Modifier.size(48.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    sessionPhase(prescription.exercise).title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                                 Text(
                                     "${index + 1}. ${prescription.exercise.name}",
                                     style = MaterialTheme.typography.titleMedium,

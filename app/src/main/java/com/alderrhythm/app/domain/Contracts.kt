@@ -25,9 +25,21 @@ interface FitnessRepository {
 
     suspend fun setRestSeconds(seconds: Int)
 
+    suspend fun setReducedMotion(enabled: Boolean)
+
+    suspend fun setRestDay(isoDate: String?)
+
     suspend fun startWorkout(dayIndex: Int, checkIn: CheckIn): Workout
 
+    suspend fun startRestorativeSession(): Workout
+
     suspend fun substitute(workoutId: String, slot: Int, exerciseId: String)
+
+    suspend fun skipMovement(workoutId: String, slot: Int)
+
+    suspend fun unskipMovement(workoutId: String, slot: Int)
+
+    suspend fun logQuickActivity(title: String, exercise: Exercise, seconds: Int)
 
     suspend fun recordSet(
         workoutId: String,

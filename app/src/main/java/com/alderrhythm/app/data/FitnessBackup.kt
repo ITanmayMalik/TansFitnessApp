@@ -23,7 +23,7 @@ internal fun decodeBackup(contents: String): FitnessBackup {
     val backup = try {
         fitnessJson.decodeFromString<FitnessBackup>(contents)
     } catch (_: SerializationException) {
-        throw IllegalArgumentException("This is not a valid Alder Rhythm backup.")
+        throw IllegalArgumentException("This is not a valid SteadyRise backup.")
     }
     require(backup.version == 1) { "This backup version is unsupported." }
     require(backup.restSeconds in 15..120) { "The backup has an invalid rest time." }
@@ -81,6 +81,7 @@ private fun validateWorkout(workout: Workout) {
     val plan = workout.plan
     require(plan.dayIndex in 0..2 && plan.title.isNotBlank() && plan.title.length <= 256 &&
         plan.minutes in 5..60 && plan.exercises.size in 1..12) { "The backup has an invalid workout plan." }
+    require(workout.skippedSlots.all { it in plan.exercises.indices }) { "The backup has an invalid skipped movement." }
     for (prescription in plan.exercises) {
         val (exercise, load, loads, sets, minimum, maximum, tempo) = prescription
         require(exercise.id.isNotBlank() && exercise.id.length <= 128 && exercise.name.isNotBlank() &&

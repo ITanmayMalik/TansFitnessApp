@@ -82,6 +82,16 @@ data class CheckIn(
 enum class Focus { LOWER_BODY, PUSH, PULL, BALANCE, MOBILITY, CARDIO }
 
 @Serializable
+enum class SessionPhase(val title: String) {
+    WARM_UP("Warm-up"),
+    STRENGTH("Strength"),
+    CARDIO("Walking & cardio"),
+    BALANCE("Balance"),
+    MOBILITY("Mobility"),
+    COOL_DOWN("Cool-down"),
+}
+
+@Serializable
 enum class TargetUnit { REPS, SECONDS }
 
 @Serializable
@@ -149,6 +159,7 @@ data class Workout(
     val sets: List<SetLog> = emptyList(),
     val finishedAt: Long? = null,
     val endedEarly: Boolean = false,
+    val skippedSlots: Set<Int> = emptySet(),
 )
 
 data class FitnessState(
@@ -156,4 +167,6 @@ data class FitnessState(
     val draft: Workout? = null,
     val history: List<Workout> = emptyList(),
     val restSeconds: Int = 60,
+    val reducedMotion: Boolean = false,
+    val restDayDate: String? = null,
 )

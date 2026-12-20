@@ -79,10 +79,18 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier) {
                     line(middle, 18f, end, 12f)
                 }
                 RhythmSymbol.MARK -> {
-                    line(4f, 18.5f, 12f, 5f)
-                    line(12f, 5f, 20f, 18.5f)
-                    line(8f, 15f, 16f, 15f)
-                    drawCircle(color, 1.4f, Offset(18.8f, 6.4f))
+                    val rise = Path().apply {
+                        moveTo(3.5f, 16.5f)
+                        cubicTo(7.5f, 16.5f, 8.8f, 11.5f, 12.2f, 11.5f)
+                        cubicTo(15.6f, 11.5f, 16.5f, 6.8f, 20.5f, 6.8f)
+                    }
+                    val arc = Path().apply {
+                        moveTo(4.5f, 19.6f)
+                        cubicTo(9f, 19.6f, 12f, 15.6f, 19.5f, 14.5f)
+                    }
+                    drawPath(rise, color, style = Stroke(2.1f, cap = StrokeCap.Round))
+                    drawPath(arc, color, style = Stroke(1.5f, cap = StrokeCap.Round))
+                    drawCircle(color, 1.5f, Offset(20.1f, 4.4f))
                 }
                 RhythmSymbol.CLOCK -> {
                     drawCircle(color, radius = 8.5f, center = Offset(12f, 12f), style = stroke)

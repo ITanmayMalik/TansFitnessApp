@@ -20,6 +20,7 @@ class AlderPlanEngine : PlanEngine {
         }
         val notices = buildList {
             add("Leave a recovery day between strength sessions. Breathe steadily and stop a movement if it increases discomfort.")
+            add("Gradually build toward 2+ strength days and steady weekly walking or moderate movement at your own pace (WHC/BMS & NHS guidance).")
             if (health.boneDensityConcern) {
                 add("The plan uses low-impact movement and avoids loaded spinal bending and twisting.")
             }
@@ -38,14 +39,31 @@ class AlderPlanEngine : PlanEngine {
         if (checkIn.jointPain == Severity.HIGH) return null
         val lighter = checkIn.needsLighterSession()
         val constraints = trainingConstraints(profile, lighter || checkIn.jointPain == Severity.MODERATE)
-        val exercises = Focus.entries.mapNotNull { focus ->
-            val candidates = candidates(profile, focus, constraints, history)
+        val warmUp = candidates(profile, Focus.MOBILITY, constraints, history, MovementRole.WARM_UP)
+            .let { list -> if (dayIndex == 1 && list.size > 1) list[1] else list.firstOrNull() }
+            ?.let { prescribeTimedRole(it, if (lighter) 30 to 45 else 45 to 60) }
+        val mainExercises = Focus.entries.mapNotNull { focus ->
+            val candidates = candidates(profile, focus, constraints, history, MovementRole.MAIN)
             val chosen = if (focus in strength && dayIndex == 1 && candidates.size > 2) {
                 candidates[1]
             } else {
                 candidates.firstOrNull()
             }
             chosen?.let { prescribe(profile, it, lighter) }
+        }
+        val coolDownStretch = candidates(profile, Focus.MOBILITY, constraints, history, MovementRole.COOL_DOWN)
+            .firstOrNull()
+            ?.let { prescribeTimedRole(it, if (lighter) 20 to 30 else 25 to 35) }
+        val breathCoolDown = if (mainExercises.isNotEmpty() && mainExercises.none { it.exercise.id == "breath" }) {
+            movementById("breath")?.let { breath ->
+                Prescription(breath.exercise, Load(), listOf(Load()), 1, if (lighter) 30 else 45, if (lighter) 45 else 60)
+            }
+        } else null
+        val exercises = buildList {
+            warmUp?.let(::add)
+            addAll(mainExercises)
+            coolDownStretch?.let(::add)
+            breathCoolDown?.let(::add)
         }
         if (exercises.isEmpty()) return null
         val minutes = profile.minutesPerSession.coerceIn(10, 60)
@@ -63,14 +81,31 @@ class AlderPlanEngine : PlanEngine {
         if (workout.checkIn.jointPain == Severity.HIGH) return emptyList()
         val current = workout.plan.exercises.getOrNull(slot) ?: return emptyList()
         val lighter = workout.plan.lighter || workout.checkIn.needsLighterSession()
-        return candidates(profile, current.exercise.focus, trainingConstraints(profile, lighter), history)
+        val role = movementById(current.exercise.id)?.role ?: MovementRole.MAIN
+        return candidates(profile, current.exercise.focus, trainingConstraints(profile, lighter), history, role)
             .filter { it.movement.exercise.id != current.exercise.id }
-            .map { prescribe(profile, it, lighter) }
+            .map { candidate ->
+                when (role) {
+                    MovementRole.WARM_UP -> prescribeTimedRole(candidate, if (lighter) 30 to 45 else 45 to 60)
+                    MovementRole.COOL_DOWN -> prescribeTimedRole(candidate, if (lighter) 20 to 30 else 25 to 35)
+                    MovementRole.MAIN -> prescribe(profile, candidate, lighter)
+                }
+            }
     }
 
-    private fun candidates(profile: Profile, focus: Focus, constrained: Boolean, history: List<Workout>): List<Candidate> {
+    private fun prescribeTimedRole(candidate: Candidate, range: Pair<Int, Int>): Prescription =
+        Prescription(candidate.movement.exercise, candidate.loads.first(), candidate.loads, 1, range.first, range.second)
+
+    private fun candidates(
+        profile: Profile,
+        focus: Focus,
+        constrained: Boolean,
+        history: List<Workout>,
+        role: MovementRole = MovementRole.MAIN,
+    ): List<Candidate> {
         val finished = history.filter { it.finishedAt != null }.sortedByDescending { it.finishedAt }
         return movements.asSequence()
+            .filter { it.role == role }
             .filter { HomeTraining.supports(it.exercise.id) }
             .filter { it.exercise.focus == focus }
             .filter { movement -> movement.joints.none { it in profile.health.painfulJoints } }
