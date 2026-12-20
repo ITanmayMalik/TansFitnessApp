@@ -116,11 +116,9 @@ internal fun LibraryScreen(
                     exerciseId = item.id,
                     exerciseName = item.name,
                     reducedMotion = reducedMotion,
-                    compact = true,
                     primaryMuscles = item.primaryMuscles,
                     equipment = item.equipment,
                     category = item.category,
-                    showChecklist = false,
                 )
                 Text("Quick form cues", style = MaterialTheme.typography.titleMedium)
                 item.cues.take(3).forEach { cue ->

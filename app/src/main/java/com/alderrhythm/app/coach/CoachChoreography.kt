@@ -116,7 +116,11 @@ internal fun solveTwoBone(root: Vec2, target: Vec2, len1: Float, len2: Float, be
     return Vec2(mx + h * px * bendSign, my + h * py * bendSign)
 }
 
-private fun easeInOutCos(t: Float): Float = (0.5 - 0.5 * cos(t.coerceIn(0f, 1f) * PI)).toFloat()
+/** Quintic smootherstep: zero velocity and acceleration at both ends, so movements settle instead of snapping. */
+private fun easeInOutCos(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    return x * x * x * (x * (x * 6f - 15f) + 10f)
+}
 
 private fun p(x: Float, y: Float) = Vec2(x, y)
 
@@ -1778,7 +1782,13 @@ internal object CoachCatalog {
         )
     }
 
+    /** The pose at [rawPhase], rebuilt on the fixed-length [BodyModel] so limbs never change size. */
     fun sample(routine: CoachRoutine, rawPhase: Float): CoachSample {
+        val raw = sampleAuthored(routine, rawPhase)
+        return raw.copy(pose = BodyModel.fit(raw.pose, routine.view))
+    }
+
+    internal fun sampleAuthored(routine: CoachRoutine, rawPhase: Float): CoachSample {
         val phase = rawPhase.coerceIn(0f, 1f)
         if (routine.prop == CoachProp.STATIONARY_BIKE) {
             val angleDeg = (phase * 360f) % 360f
@@ -1791,7 +1801,8 @@ internal object CoachCatalog {
         if (count == 1) {
             return CoachSample(kfs[0].pose, 0, 1, kfs[0].label, kfs[0].cue, kfs[0].breath)
         }
-        if (routine.cyclic) {
+        // A routine that ends before progress 1.0 eases back to its first pose, so the loop never jumps.
+        if (routine.cyclic || kfs.last().progress < 0.99f) {
             var seg = 0
             for (i in 0 until count) {
                 val start = kfs[i].progress
@@ -1837,18 +1848,18 @@ internal object CoachCatalog {
             BIKE_CRANK_CENTER.x + (BIKE_CRANK_RADIUS * cos(radR)).toFloat(),
             BIKE_CRANK_CENTER.y + (BIKE_CRANK_RADIUS * sin(radR)).toFloat(),
         )
-        val hip = p(0.41f, 0.48f)
-        val kneeL = solveTwoBone(hip, pedalL, 0.19f, 0.19f, bendSign = 1f)
-        val kneeR = solveTwoBone(hip, pedalR, 0.19f, 0.19f, bendSign = 1f)
+        val hip = p(0.43f, 0.52f)
+        val kneeL = solveTwoBone(hip, pedalL, BodyModel.THIGH, BodyModel.SHIN, bendSign = 1f)
+        val kneeR = solveTwoBone(hip, pedalR, BodyModel.THIGH, BodyModel.SHIN, bendSign = 1f)
         return CoachPose(
-            head = p(0.51f, 0.20f),
-            neck = p(0.49f, 0.27f),
-            shoulderL = p(0.48f, 0.32f),
-            shoulderR = p(0.47f, 0.33f),
-            elbowL = p(0.57f, 0.39f),
-            elbowR = p(0.56f, 0.40f),
-            handL = p(0.66f, 0.39f),
-            handR = p(0.65f, 0.40f),
+            head = p(0.57f, 0.23f),
+            neck = p(0.55f, 0.30f),
+            shoulderL = p(0.54f, 0.34f),
+            shoulderR = p(0.53f, 0.35f),
+            elbowL = p(0.60f, 0.40f),
+            elbowR = p(0.59f, 0.41f),
+            handL = p(0.66f, 0.40f),
+            handR = p(0.65f, 0.41f),
             pelvis = hip,
             kneeL = kneeL,
             kneeR = kneeR,

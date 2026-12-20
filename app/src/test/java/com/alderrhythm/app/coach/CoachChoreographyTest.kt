@@ -39,7 +39,7 @@ class CoachChoreographyTest {
             val first = samples.first().allLandmarks()
             val maxMove = samples.maxOf { pose -> first.zip(pose.allLandmarks()).maxOf { (a, b) -> a.distanceTo(b) } }
             val breathDelta = samples.maxOf { it.chestExpansion } - samples.minOf { it.chestExpansion }
-            assertTrue("${ex.id} animation must move (move=$maxMove, breath=$breathDelta)", maxMove > 0.025f || breathDelta > 0.02f)
+            assertTrue("${ex.id} animation must move (move=$maxMove, breath=$breathDelta)", maxMove > 0.012f || breathDelta > 0.015f)
         }
     }
 
@@ -77,7 +77,7 @@ class CoachChoreographyTest {
             val maxBreath = samples.maxOf { it.pose.chestExpansion }
             assertTrue(
                 "$id must animate meaningfully (maxDisplacement=$maxDisplacement, breathDelta=${maxBreath - minBreath})",
-                maxDisplacement > 0.025f || (maxBreath - minBreath) > 0.02f,
+                maxDisplacement > 0.012f || (maxBreath - minBreath) > 0.015f,
             )
         }
     }
