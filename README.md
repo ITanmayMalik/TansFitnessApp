@@ -18,8 +18,16 @@ Room stores the health profile, equipment, active workout, and workout history. 
 
 ## Exercise guidance
 
+The offline Library includes all 897 records from [Free Exercise DB at revision a304abf2](https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1), distributed under The Unlicense. Search by name or filter by category, muscle, or equipment. The Library is a reference. Personalized plans and exercise swaps use the curated movements and profile rules built into Alder Rhythm. See [catalog attribution](app/src/main/assets/catalog/SOURCE.txt).
+
 The app provides general fitness guidance. For individual restrictions, including what to do after a fracture or when managing cardiovascular or pelvic floor symptoms, check with your clinician.
 
 - [Royal Osteoporosis Society guidance on exercising safely for bones](https://theros.org.uk/information-and-support/exercise/how-to-exercise-safely-for-bones/)
 - [St George’s University Hospitals NHS guidance on pelvic organ prolapse](https://www.stgeorges.nhs.uk/service/living-with-and-beyond-cancer-2/supporting-pelvic-health-abdominal-related-concerns-sparc/pelvic-organ-prolapse-saprc/)
 - [American Heart Association guidance on activity and high blood pressure](https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure)
+
+## Dashboard artwork
+
+[alder_training_hero.jpg](app/src/main/res/drawable-nodpi/alder_training_hero.jpg) was created with the built-in ImageGen tool.
+
+> Use case photorealistic-natural. Create an original editorial photograph for a wide horizontal fitness dashboard card for women in midlife. A woman about 55 with silver-streaked dark hair, wearing a dusty plum athletic top, sits upright on a workout bench taking a calm rest between sets, looking to the right with relaxed confidence. Waist-up portrait and upper part of bench, subject in the right half. Left half mostly empty dark aubergine studio wall for app text added later. Diffuse morning sidelight in a modern simple studio, blush highlights, rich deep burgundy and purple palette, realistic skin texture and ordinary healthy body. Wide 3:2 frame intended to crop to 2:1, keep head and torso comfortably within central height. No text, logo, watermark or lettering. This is decorative editorial imagery without specific exercise instruction.

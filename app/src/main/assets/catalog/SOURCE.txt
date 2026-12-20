@@ -1,0 +1,7 @@
+Free Exercise DB · yuhonas/free-exercise-db contributors
+https://github.com/yuhonas/free-exercise-db
+Source revision a304abf2afcf2d2e89db658431f2a1ae52b5ebf1
+https://github.com/yuhonas/free-exercise-db/blob/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1/dist/exercises.json
+Source JSON SHA-256 92bc8e1dc8f083023edfdf3e10eae7e829e9f64d3d3631d7d268b438b38dc248
+License The Unlicense (see LICENSE)
+This offline edition retains all 897 exercise records. Image references were removed and the JSON was compressed.

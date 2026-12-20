@@ -1,85 +1,330 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.alderrhythm.app.ui
 
-import android.os.SystemClock
-import androidx.activity.compose.BackHandler
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.alderrhythm.app.Routes
-import com.alderrhythm.app.RestTimer
 import com.alderrhythm.app.domain.*
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
+import kotlinx.serialization.json.Json
+import java.util.Locale
 
-@Composable internal fun ProfileScreen(initial: Profile, initialRest: Int, active: Boolean, onSave: (Profile, Int) -> Unit, onExport: () -> Unit, onImport: () -> Unit) {
-    var machineErrors by remember { mutableStateOf(emptySet<Machine>()) }; var inventoryError by remember { mutableStateOf<String?>(null) }; var p by remember(initial) { mutableStateOf(initial) }; var rest by remember { mutableStateOf(initialRest.toString()) }
-    Text("Your profile", style = MaterialTheme.typography.headlineLarge)
-    Text("Alder Rhythm offers general fitness guidance. Check with your clinician before starting or changing your routine.")
-    if (active) Text("Changes to your training profile or equipment close this workout and keep your logged sets.")
-    Choices("Menopause stage", MenopauseStage.entries, p.stage) { p = p.copy(stage = it) }; Choices("Age range", AgeRange.entries, p.age) { p = p.copy(age = it) }; Choices("Experience", Experience.entries, p.experience) { p = p.copy(experience = it) }; Choices("Days per week", listOf(2, 3), p.daysPerWeek) { p = p.copy(daysPerWeek = it) }; Choices("Minutes per session", listOf(20, 25, 30, 40, 45), p.minutesPerSession) { p = p.copy(minutesPerSession = it) }; Choices("Weight unit", WeightUnit.entries, p.unit) { p = p.copy(unit = it) }
-    var h = p.health
-    Toggle("Osteoporosis or osteopenia", h.boneDensityConcern) { p = p.copy(health = h.copy(boneDensityConcern = it, boneImpactCleared = if (it) h.boneImpactCleared else false)) }; if (h.boneDensityConcern) Toggle("Clinician cleared impact exercise", h.boneImpactCleared) { p = p.copy(health = h.copy(boneImpactCleared = it)) }
-    Toggle("Pelvic floor or prolapse symptoms", h.pelvicFloorSymptoms) { p = p.copy(health = h.copy(pelvicFloorSymptoms = it)) }; Toggle("Heart or blood pressure concerns", h.cardiovascularConcern) { p = p.copy(health = h.copy(cardiovascularConcern = it, cardiovascularCleared = if (it) h.cardiovascularCleared else false)) }; if (h.cardiovascularConcern) Toggle("Clinician cleared exercise", h.cardiovascularCleared) { p = p.copy(health = h.copy(cardiovascularCleared = it)) }
-    Text("Painful joints", style = MaterialTheme.typography.titleMedium); Joint.entries.forEach { j -> Toggle(label(j), j in h.painfulJoints) { p = p.copy(health = h.copy(painfulJoints = if (it) h.painfulJoints + j else h.painfulJoints - j)) } }
-    Text("Equipment", style = MaterialTheme.typography.titleLarge); Text("Leave empty for bodyweight training. Enter weights in ${p.unit.suffix} as weight:quantity, separated by commas.")
-    var db by remember { mutableStateOf(initial.equipment.dumbbells.joinToString { "${initial.unit.fromGrams(it.grams)}:${it.quantity}" }) }; var kb by remember { mutableStateOf(initial.equipment.kettlebells.joinToString { "${initial.unit.fromGrams(it.grams)}:${it.quantity}" }) }; var plates by remember { mutableStateOf(initial.equipment.plates.joinToString { "${initial.unit.fromGrams(it.grams)}:${it.quantity}" }) }; var bar by remember { mutableStateOf(initial.equipment.barbellGrams?.let { initial.unit.fromGrams(it).toString() } ?: "") }
-    var inventoryUnit by remember { mutableStateOf(initial.unit) }
-    LaunchedEffect(p.unit) {
-        if (inventoryUnit != p.unit) {
-            fun convert(s: String): String = s.split(',').joinToString(",") { entry ->
-                val parts = entry.trim().split(':')
-                val weight = parts.firstOrNull()?.toDoubleOrNull()
-                if (weight == null) entry else "${p.unit.fromGrams(inventoryUnit.toGrams(weight))}:${parts.getOrNull(1) ?: ""}"
+private enum class ProfileSection(val title: String) { ROUTINE("Routine"), HEALTH("Health"), EQUIPMENT("Equipment") }
+
+private val profileSaver = Saver<Profile, String>(
+    save = { Json.encodeToString(it) },
+    restore = { Json.decodeFromString<Profile>(it) },
+)
+
+@Composable
+internal fun ProfileScreen(
+    initial: Profile,
+    initialRest: Int,
+    active: Boolean,
+    onSave: (Profile, Int) -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    onboarding: Boolean,
+    busy: Boolean,
+) {
+    var section by rememberSaveable { mutableStateOf(ProfileSection.ROUTINE) }
+    var profile by rememberSaveable(initial, stateSaver = profileSaver) { mutableStateOf(initial) }
+    var rest by rememberSaveable(initialRest) { mutableStateOf(initialRest.toString()) }
+    var dumbbells by rememberSaveable(initial) { mutableStateOf(stockText(initial.equipment.dumbbells, initial.unit)) }
+    var kettlebells by rememberSaveable(initial) { mutableStateOf(stockText(initial.equipment.kettlebells, initial.unit)) }
+    var plates by rememberSaveable(initial) { mutableStateOf(stockText(initial.equipment.plates, initial.unit)) }
+    var bar by rememberSaveable(initial) { mutableStateOf(initial.equipment.barbellGrams?.let { inputWeight(it, initial.unit) }.orEmpty()) }
+    var machineText by rememberSaveable(initial) {
+        mutableStateOf(ArrayList(Machine.entries.map { machine ->
+            initial.equipment.machineLoads[machine].orEmpty().sorted().joinToString { inputWeight(it, initial.unit) }
+        }))
+    }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun changeUnit(unit: WeightUnit) {
+        val from = profile.unit
+        if (from == unit) return
+        dumbbells = convertWeights(dumbbells, from, unit, counted = true)
+        kettlebells = convertWeights(kettlebells, from, unit, counted = true)
+        plates = convertWeights(plates, from, unit, counted = true)
+        bar = convertWeights(bar, from, unit)
+        machineText = ArrayList(machineText.map { convertWeights(it, from, unit) })
+        profile = profile.copy(unit = unit)
+    }
+
+    fun save() {
+        val parsedRest = rest.toIntOrNull()
+        if (parsedRest == null || parsedRest !in 15..120) {
+            section = ProfileSection.ROUTINE
+            error = "Choose a rest time from 15 to 120 seconds."
+            return
+        }
+        val unit = profile.unit
+        val updatedEquipment = runCatching {
+            val machineLoads = profile.equipment.machineLoads.toMutableMap()
+            for (machine in profile.equipment.machines) {
+                if (machine == Machine.STATIONARY_BIKE) continue
+                val entered = machineText[machine.ordinal]
+                if (entered.isNotBlank()) {
+                    machineLoads[machine] = entered.split(',').map { parseWeight(it, unit) }.toSet()
+                } else if (machineLoads[machine]?.isNotEmpty() == true) {
+                    machineLoads.remove(machine)
+                }
             }
-            db = convert(db); kb = convert(kb); plates = convert(plates)
-            bar = bar.toDoubleOrNull()?.let { p.unit.fromGrams(inventoryUnit.toGrams(it)).toString() } ?: bar
-            inventoryUnit = p.unit
+            profile.equipment.copy(
+                dumbbells = parseStock(dumbbells, unit),
+                kettlebells = parseStock(kettlebells, unit),
+                barbellGrams = bar.takeIf(String::isNotBlank)?.let { parseWeight(it, unit) },
+                plates = parseStock(plates, unit),
+                machineLoads = machineLoads,
+            )
+        }.getOrElse {
+            section = ProfileSection.EQUIPMENT
+            error = "Check your weights and counts. Use positive numbers, such as 5:2 for two 5 ${unit.suffix} weights."
+            return
+        }
+
+        error = null
+        onSave(profile.copy(equipment = updatedEquipment), parsedRest)
+    }
+
+    val header: @Composable () -> Unit = {
+        Column(Modifier.padding(horizontal = 22.dp).padding(top = 20.dp, bottom = 12.dp)) {
+            Text(if (onboarding) "Make it yours" else "Your profile", style = MaterialTheme.typography.displaySmall)
+            Spacer(Modifier.height(5.dp))
+            Text(
+                if (onboarding) "Set up your routine, health needs and equipment." else "Manage the details that shape your training.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(14.dp))
+            PrimaryTabRow(selectedTabIndex = section.ordinal, containerColor = MaterialTheme.colorScheme.background) {
+                ProfileSection.entries.forEach { item ->
+                    Tab(selected = item == section, onClick = { section = item; error = null }, text = { Text(item.title) })
+                }
+            }
         }
     }
-    OutlinedTextField(db, { db = it }, label = { Text("Dumbbells: weight:count") }); OutlinedTextField(kb, { kb = it }, label = { Text("Kettlebells: weight:count") }); OutlinedTextField(bar, { bar = it }, label = { Text("Barbell weight") }); OutlinedTextField(plates, { plates = it }, label = { Text("Plates: weight:count") })
-    var e = p.equipment; Toggle("Bench", e.bench) { p = p.copy(equipment = e.copy(bench = it)) }; BandStrength.entries.forEach { b -> Toggle("${label(b)} band", b in e.bands) { p = p.copy(equipment = e.copy(bands = if (it) e.bands + b else e.bands - b)) } }; Machine.entries.forEach { m -> Toggle(label(m), m in e.machines) { p = p.copy(equipment = e.copy(machines = if (it) e.machines + m else e.machines - m)) }; if (m in e.machines) { var loads by remember(m, p.unit) { mutableStateOf(e.machineLoads[m]?.joinToString { p.unit.fromGrams(it).toString() } ?: "") }; OutlinedTextField(loads, { loads = it; val valid = it.isBlank() || it.split(',').all { x -> (x.trim().toDoubleOrNull() ?: 0.0) > 0 }; machineErrors = if (valid) machineErrors - m else machineErrors + m; if (valid) p = p.copy(equipment = p.equipment.copy(machineLoads = p.equipment.machineLoads + (m to it.split(',').mapNotNull { x -> x.trim().toDoubleOrNull()?.let(p.unit::toGrams) }.toSet()))) }, isError = m in machineErrors, supportingText = { if (m in machineErrors) Text("Enter positive loads separated by commas.") }, label = { Text("Available loads (${p.unit.suffix})") }) } }
-    OutlinedTextField(rest, { rest = it }, label = { Text("Rest timer seconds") })
-    inventoryError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    Button(onClick = {
-        val stockValid = listOf(db, kb, plates).all { field ->
-            field.isBlank() || field.split(',').all { entry ->
-                val parts = entry.trim().split(':')
-                parts.size == 2 && (parts[0].toDoubleOrNull() ?: 0.0) > 0 && (parts[1].toIntOrNull() ?: 0) > 0
+    val fields: @Composable ColumnScope.() -> Unit = {
+                    if (active) ProfileNotice("Changes to training or equipment close the active workout and keep its sets.")
+                    when (section) {
+                        ProfileSection.ROUTINE -> {
+                            MenuChoices("Menopause stage", MenopauseStage.entries, profile.stage) { profile = profile.copy(stage = it) }
+                            MenuChoices("Age range", AgeRange.entries, profile.age) { profile = profile.copy(age = it) }
+                            MenuChoices("Training experience", Experience.entries, profile.experience) { profile = profile.copy(experience = it) }
+                            ProfileChips("Days per week", listOf(2, 3), profile.daysPerWeek) { profile = profile.copy(daysPerWeek = it) }
+                            ProfileChips("Minutes per session", (listOf(20, 25, 30, 40, 45) + profile.minutesPerSession).distinct().sorted(), profile.minutesPerSession) {
+                                profile = profile.copy(minutesPerSession = it)
+                            }
+                            ProfileChips("Weight unit", WeightUnit.entries, profile.unit, ::changeUnit)
+                            OutlinedTextField(
+                                rest, { rest = it }, Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text("Rest timer seconds") },
+                                supportingText = { Text("15–120 seconds") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                            ProfileNotice("Alder Rhythm offers general fitness guidance. Check with your clinician before starting or changing your routine.")
+                            BackupActions(onExport, onImport, busy)
+                        }
+                        ProfileSection.HEALTH -> {
+                            val health = profile.health
+                            Text("Health considerations", style = MaterialTheme.typography.headlineMedium)
+                            Toggle("Osteoporosis or osteopenia", health.boneDensityConcern) {
+                                profile = profile.copy(health = health.copy(boneDensityConcern = it, boneImpactCleared = it && health.boneImpactCleared))
+                            }
+                            if (health.boneDensityConcern) Toggle("Clinician cleared impact exercise", health.boneImpactCleared) {
+                                profile = profile.copy(health = health.copy(boneImpactCleared = it))
+                            }
+                            Toggle("Pelvic floor or prolapse symptoms", health.pelvicFloorSymptoms) {
+                                profile = profile.copy(health = health.copy(pelvicFloorSymptoms = it))
+                            }
+                            Toggle("Heart or blood pressure concerns", health.cardiovascularConcern) {
+                                profile = profile.copy(health = health.copy(cardiovascularConcern = it, cardiovascularCleared = it && health.cardiovascularCleared))
+                            }
+                            if (health.cardiovascularConcern) Toggle("Clinician cleared exercise", health.cardiovascularCleared) {
+                                profile = profile.copy(health = health.copy(cardiovascularCleared = it))
+                            }
+                            HorizontalDivider()
+                            Text("Painful joints", style = MaterialTheme.typography.titleLarge)
+                            Joint.entries.forEach { joint ->
+                                Toggle(label(joint), joint in health.painfulJoints) {
+                                    val joints = if (it) health.painfulJoints + joint else health.painfulJoints - joint
+                                    profile = profile.copy(health = health.copy(painfulJoints = joints))
+                                }
+                            }
+                        }
+                        ProfileSection.EQUIPMENT -> {
+                            val equipment = profile.equipment
+                            val unit = profile.unit.suffix
+                            Text("Your equipment", style = MaterialTheme.typography.headlineMedium)
+                            Text("Leave equipment blank for bodyweight sessions. For weights with quantities, enter 5:2 for two 5 $unit weights. Separate sizes with commas.")
+                            EquipmentField("Dumbbells ($unit)", dumbbells, "5:2, 10:2") { dumbbells = it }
+                            EquipmentField("Kettlebells ($unit)", kettlebells, "8:1, 12:1") { kettlebells = it }
+                            EquipmentField("Barbell weight ($unit)", bar, "20") { bar = it }
+                            EquipmentField("Plates ($unit)", plates, "2.5:2, 5:2") { plates = it }
+                            Toggle("Bench", equipment.bench) { profile = profile.copy(equipment = equipment.copy(bench = it)) }
+                            HorizontalDivider()
+                            Text("Bands", style = MaterialTheme.typography.titleLarge)
+                            BandStrength.entries.forEach { band ->
+                                Toggle(label(band), band in equipment.bands) {
+                                    val bands = if (it) equipment.bands + band else equipment.bands - band
+                                    profile = profile.copy(equipment = equipment.copy(bands = bands))
+                                }
+                            }
+                            Text("Machines", style = MaterialTheme.typography.titleLarge)
+                            Machine.entries.forEach { machine ->
+                                Toggle(label(machine), machine in equipment.machines) {
+                                    val machines = if (it) equipment.machines + machine else equipment.machines - machine
+                                    profile = profile.copy(equipment = equipment.copy(machines = machines))
+                                }
+                                if (machine in equipment.machines && machine != Machine.STATIONARY_BIKE) {
+                                    EquipmentField("${label(machine)} loads ($unit)", machineText[machine.ordinal], "10, 15, 20") { changed ->
+                                        machineText = ArrayList(machineText).apply { set(machine.ordinal, changed) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+    }
+    val footer: @Composable () -> Unit = {
+        Surface(tonalElevation = 2.dp) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                val advancing = onboarding && section != ProfileSection.EQUIPMENT
+                Button(
+                    onClick = {
+                        if (advancing) section = ProfileSection.entries[section.ordinal + 1] else save()
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                ) {
+                    Text(when {
+                        busy -> "Saving…"
+                        advancing -> "Continue to ${ProfileSection.entries[section.ordinal + 1].title.lowercase()}"
+                        onboarding -> "Build my plan"
+                        else -> "Save profile"
+                    })
+                }
             }
         }
-        if (!stockValid || machineErrors.isNotEmpty() || (bar.isNotBlank() && (bar.toDoubleOrNull() ?: 0.0) <= 0)) {
-            inventoryError = "Enter positive weights and counts, such as 10:2."
-        } else {
-            inventoryError = null
-            onSave(p.copy(equipment = p.equipment.copy(
-                dumbbells = parseStock(db, p.unit), kettlebells = parseStock(kb, p.unit),
-                plates = parseStock(plates, p.unit), barbellGrams = bar.toDoubleOrNull()?.let(p.unit::toGrams),
-            )), rest.toIntOrNull()?.coerceIn(15, 120) ?: 60)
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 420.dp
+        Column(Modifier.fillMaxSize()) {
+            if (!compact) header()
+            key(section) {
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                    if (compact) header()
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        content = fields,
+                    )
+                    if (compact) footer()
+                }
+            }
+            if (!compact) footer()
         }
-    }, modifier = Modifier.fillMaxWidth()) { Text("Save profile") }
-    Text("Backups contain readable health data. Store them somewhere private. Import merges workouts and may add an imported partial workout to history."); OutlinedButton(onClick = onExport) { Text("Export backup") }; OutlinedButton(onClick = onImport) { Text("Import backup") }
+    }
 }
 
-
-
-
-private fun parseStock(value: String, unit: WeightUnit): List<WeightStock> =
-    value.split(',').mapNotNull { entry ->
-        val parts = entry.trim().split(':')
-        val weight = parts.getOrNull(0)?.toDoubleOrNull()
-        val count = parts.getOrNull(1)?.toIntOrNull()
-        if (weight != null && weight > 0 && count != null && count > 0) WeightStock(unit.toGrams(weight), count) else null
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T : Any> MenuChoices(title: String, choices: List<T>, selected: T, onClick: (T) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            label(selected), {}, readOnly = true, singleLine = true,
+            label = { Text(title) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { choice ->
+                DropdownMenuItem(text = { Text(label(choice)) }, onClick = { onClick(choice); expanded = false })
+            }
+        }
     }
+}
+
+@Composable
+private fun <T : Any> ProfileChips(title: String, choices: List<T>, selected: T, onClick: (T) -> Unit) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { item ->
+                FilterChip(selected == item, { onClick(item) }, label = { Text(label(item)) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileNotice(message: String) {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+        Text(message, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+@Composable
+private fun BackupActions(onExport: () -> Unit, onImport: () -> Unit, busy: Boolean) {
+    Text("Backups", style = MaterialTheme.typography.titleLarge)
+    Text("Backup files contain readable health data. Import merges your workout history.")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        OutlinedButton(onClick = onImport, enabled = !busy) { Text("Import backup") }
+        OutlinedButton(onClick = onExport, enabled = !busy) { Text("Export backup") }
+    }
+}
+
+@Composable
+private fun EquipmentField(title: String, value: String, example: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value, onChange, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(title) },
+        placeholder = { Text(example) },
+    )
+}
+
+private fun inputWeight(grams: Int, unit: WeightUnit): String =
+    String.format(Locale.ROOT, "%.3f", unit.fromGrams(grams)).trimEnd('0').trimEnd('.')
+
+private fun stockText(stock: List<WeightStock>, unit: WeightUnit): String =
+    stock.joinToString { "${inputWeight(it.grams, unit)}:${it.quantity}" }
+
+private fun convertWeights(value: String, from: WeightUnit, to: WeightUnit, counted: Boolean = false): String =
+    value.split(',').joinToString(", ") { entry ->
+        val parts = entry.trim().split(':')
+        val weight = runCatching { parseWeight(parts.first(), from) }.getOrNull()
+        if (weight == null || (counted && parts.size != 2)) entry.trim()
+        else {
+            val converted = inputWeight(weight, to)
+            if (counted) "$converted:${parts[1]}" else converted
+        }
+    }
+
+private fun parseWeight(text: String, unit: WeightUnit): Int {
+    val weight = requireNotNull(text.trim().toDoubleOrNull())
+    require(weight.isFinite() && weight > 0 && weight * unit.gramsPerUnit <= 500_000.5)
+    return unit.toGrams(weight).also { require(it in 1..500_000) }
+}
+
+private fun parseStock(value: String, unit: WeightUnit): List<WeightStock> {
+    if (value.isBlank()) return emptyList()
+    return value.split(',').map { entry ->
+        val parts = entry.split(':')
+        require(parts.size == 2)
+        val quantity = requireNotNull(parts[1].trim().toIntOrNull())
+        require(quantity > 0)
+        WeightStock(parseWeight(parts[0], unit), quantity)
+    }
+}

@@ -1,49 +1,48 @@
 package com.alderrhythm.app.ui
 
-import android.os.SystemClock
-import androidx.activity.compose.BackHandler
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.alderrhythm.app.Routes
-import com.alderrhythm.app.RestTimer
-import com.alderrhythm.app.domain.*
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
+import com.alderrhythm.app.domain.CheckIn
+import com.alderrhythm.app.domain.Severity
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CheckInScreen(onPreview: (CheckIn) -> Unit) {
-    var c by remember { mutableStateOf(CheckIn()) }
+    var sleep by rememberSaveable { mutableStateOf(Severity.NONE) }
+    var energy by rememberSaveable { mutableStateOf(Severity.NONE) }
+    var flashes by rememberSaveable { mutableStateOf(Severity.NONE) }
+    var pain by rememberSaveable { mutableStateOf(Severity.NONE) }
+
     Text("How are you today?", style = MaterialTheme.typography.headlineLarge)
-    Text("Your answers adapt this session.")
-    SeverityChoices("Poor sleep", c.sleep) { c = c.copy(sleep = it) }
-    SeverityChoices("Low energy", c.lowEnergy) { c = c.copy(lowEnergy = it) }
-    SeverityChoices("Hot flashes", c.hotFlashes) { c = c.copy(hotFlashes = it) }
-    SeverityChoices("Joint pain", c.jointPain) { c = c.copy(jointPain = it) }
-    Button(onClick = { onPreview(c) }, modifier = Modifier.fillMaxWidth()) { Text("Preview session") }
+    Text("Your answers help set the pace for this session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SeverityChoices("Poor sleep", sleep) { sleep = it }
+    SeverityChoices("Low energy", energy) { energy = it }
+    SeverityChoices("Hot flashes", flashes) { flashes = it }
+    SeverityChoices("Joint pain", pain) { pain = it }
+    Button(
+        onClick = { onPreview(CheckIn(sleep, energy, flashes, pain)) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+    ) { Text("Preview session") }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SeverityChoices(title: String, selected: Severity, onSelect: (Severity) -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Severity.entries.forEach { severity ->
-            FilterChip(selected = selected == severity, onClick = { onSelect(severity) }, label = { Text(label(severity)) })
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Severity.entries.forEach { severity ->
+                    FilterChip(selected = selected == severity, onClick = { onSelect(severity) }, label = { Text(label(severity)) })
+                }
+            }
         }
     }
 }
