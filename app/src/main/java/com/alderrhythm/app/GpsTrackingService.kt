@@ -1,0 +1,216 @@
+package com.alderrhythm.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import com.alderrhythm.app.domain.GpsActivityKind
+import com.alderrhythm.app.domain.GpsPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal enum class GpsStatus { READY, STARTING, SEARCHING, RECORDING, PAUSED, SAVED, PERMISSION, LOCATION_OFF, UNAVAILABLE }
+
+internal data class GpsDraft(
+    val kind: GpsActivityKind = GpsActivityKind.BIKE,
+    val status: GpsStatus = GpsStatus.READY,
+    val startedAtMs: Long = 0,
+    val elapsedMs: Long = 0,
+    val runningSinceMs: Long? = null,
+    val points: List<GpsPoint> = emptyList(),
+) {
+    val active get() = status == GpsStatus.STARTING || runningSinceMs != null
+
+    fun elapsedSeconds(now: Long = SystemClock.elapsedRealtime()): Int =
+        ((elapsedMs + (runningSinceMs?.let { (now - it).coerceAtLeast(0L) } ?: 0L)) / 1000).toInt()
+}
+
+/** Shared by the location service and Track screen. Mutations run on Android's main thread. */
+internal class GpsRecording(private val context: Context) {
+    private val draft = MutableStateFlow(GpsDraft())
+    val state = draft.asStateFlow()
+    var segment = 0
+        private set
+
+    fun select(kind: GpsActivityKind) {
+        if (!draft.value.active && draft.value.startedAtMs == 0L) draft.value = draft.value.copy(kind = kind)
+    }
+
+    fun start() {
+        if (draft.value.active) return
+        if (!hasPreciseLocation(context)) return mark(GpsStatus.PERMISSION)
+        val location = context.getSystemService(LocationManager::class.java)
+        if (!location.isProviderEnabled(LocationManager.GPS_PROVIDER)) return mark(GpsStatus.LOCATION_OFF)
+        draft.value = draft.value.copy(status = GpsStatus.STARTING)
+        val intent = Intent(context, GpsTrackingService::class.java).putExtra(EXTRA_SEGMENT, ++segment)
+        try {
+            ContextCompat.startForegroundService(context, intent)
+        } catch (_: SecurityException) {
+            mark(GpsStatus.PERMISSION)
+        } catch (_: IllegalStateException) {
+            mark(GpsStatus.UNAVAILABLE)
+        }
+    }
+
+    fun begin() {
+        draft.value = draft.value.copy(
+            status = GpsStatus.SEARCHING,
+            startedAtMs = draft.value.startedAtMs.takeIf { it > 0 } ?: System.currentTimeMillis(),
+            runningSinceMs = SystemClock.elapsedRealtime(),
+        )
+    }
+
+    fun add(location: Location) {
+        val current = draft.value
+        val start = current.runningSinceMs ?: return
+        val fixMs = location.elapsedRealtimeNanos / 1_000_000
+        if (fixMs < start || SystemClock.elapsedRealtime() - fixMs > 15_000) return
+        if (!location.hasAccuracy() || location.accuracy > 35f) return
+        val startsSegment = current.status == GpsStatus.SEARCHING
+        val prior = current.points.lastOrNull()
+        if (prior != null && !startsSegment) {
+            val distance = FloatArray(1)
+            Location.distanceBetween(prior.lat, prior.lon, location.latitude, location.longitude, distance)
+            if (distance[0] < maxOf(4f, location.accuracy / 2)) return
+        }
+        val point = GpsPoint(location.latitude, location.longitude, location.time, startsSegment && prior != null)
+        draft.value = current.copy(status = GpsStatus.RECORDING, points = current.points + point)
+    }
+
+    fun pause() {
+        mark(GpsStatus.PAUSED)
+        context.stopService(Intent(context, GpsTrackingService::class.java))
+    }
+
+    fun mark(status: GpsStatus) {
+        val current = draft.value
+        val activeMs = current.runningSinceMs?.let { (SystemClock.elapsedRealtime() - it).coerceAtLeast(0L) } ?: 0L
+        draft.value = current.copy(status = status, elapsedMs = current.elapsedMs + activeMs, runningSinceMs = null)
+    }
+
+    fun clear(status: GpsStatus = GpsStatus.READY) {
+        if (draft.value.active) pause()
+        draft.value = GpsDraft(kind = draft.value.kind, status = status)
+    }
+}
+
+internal fun hasPreciseLocation(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+private const val EXTRA_SEGMENT = "segment"
+
+class GpsTrackingService : Service() {
+    private val recording get() = (application as AlderRhythmApplication).gpsRecording
+    private val location by lazy { getSystemService(LocationManager::class.java) }
+    private var segment = 0
+
+    private val listener = object : LocationListener {
+        override fun onLocationChanged(fix: Location) {
+            if (segment == recording.segment) recording.add(fix)
+        }
+
+        override fun onProviderDisabled(provider: String) {
+            if (segment != recording.segment) return
+            recording.mark(GpsStatus.LOCATION_OFF)
+            stopSelf()
+        }
+
+        override fun onProviderEnabled(provider: String) = Unit
+
+        @Deprecated("Required on Android 9 and earlier")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    @SuppressLint("MissingPermission")
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val requested = intent?.getIntExtra(EXTRA_SEGMENT, 0) ?: 0
+        if (intent?.action == ACTION_PAUSE) {
+            if (requested == recording.segment && recording.state.value.active) recording.pause()
+            return START_NOT_STICKY
+        }
+        if (requested != recording.segment || !recording.state.value.active) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        segment = requested
+        try {
+            val notification = notification()
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            if (!location.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                recording.mark(GpsStatus.LOCATION_OFF)
+                stopSelf(startId)
+            } else {
+                location.removeUpdates(listener)
+                location.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 4f, listener, Looper.getMainLooper())
+                recording.begin()
+            }
+        } catch (_: SecurityException) {
+            recording.mark(if (hasPreciseLocation(this)) GpsStatus.UNAVAILABLE else GpsStatus.PERMISSION)
+            stopSelf(startId)
+        } catch (_: IllegalArgumentException) {
+            recording.mark(GpsStatus.UNAVAILABLE)
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        location.removeUpdates(listener)
+        if (segment == recording.segment && recording.state.value.active) recording.mark(GpsStatus.PAUSED)
+        super.onDestroy()
+    }
+
+    private fun notification(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, "GPS tracking", NotificationManager.IMPORTANCE_LOW),
+        )
+        val openApp = PendingIntent.getActivity(
+            this, 243, Intent(this, MainActivity::class.java)
+                .setAction(ACTION_OPEN_GPS)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val pause = PendingIntent.getService(
+            this, segment, Intent(this, GpsTrackingService::class.java)
+                .setAction(ACTION_PAUSE).putExtra(EXTRA_SEGMENT, segment),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT,
+        )
+        val title = "Recording " + recording.state.value.kind.label.lowercase() + " with GPS"
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setContentTitle(title)
+            .setContentIntent(openApp)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Pause", pause).build())
+            .build()
+    }
+
+    private companion object {
+        const val ACTION_PAUSE = "com.alderrhythm.app.PAUSE_GPS"
+        const val CHANNEL = "gps-recording"
+        const val NOTIFICATION_ID = 243
+    }
+}

@@ -29,59 +29,90 @@ internal object BodyModel {
 
     private const val SLACK = 0.002f
 
-    fun fit(pose: CoachPose, view: CoachView): CoachPose {
+    internal data class Bends(val elbowL: Float, val elbowR: Float, val kneeL: Float, val kneeR: Float)
+
+    private data class Roots(
+        val shoulderL: Vec2,
+        val shoulderR: Vec2,
+        val hipL: Vec2,
+        val hipR: Vec2,
+    )
+
+    /**
+     * Pick the bend branch with the clearest authored joint for each limb. Keeping that branch for
+     * the whole routine prevents the elbow or knee jumping to the opposite IK solution mid-rep.
+     */
+    fun bends(poses: List<CoachPose>, view: CoachView): Bends {
+        val roots = poses.map { roots(it, view) }
+        fun bend(default: Float, side: (CoachPose, Roots) -> Float): Float {
+            val strongest = poses.indices.map { side(poses[it], roots[it]) }.maxByOrNull { abs(it) } ?: 0f
+            return when {
+                strongest > 0.004f -> 1f
+                strongest < -0.004f -> -1f
+                else -> default
+            }
+        }
+        return Bends(
+            bend(-1f) { pose, root -> jointSide(root.shoulderL, pose.handL, pose.elbowL) },
+            bend(if (view == CoachView.FRONT) 1f else -1f) { pose, root -> jointSide(root.shoulderR, pose.handR, pose.elbowR) },
+            bend(1f) { pose, root -> jointSide(root.hipL, pose.ankleL, pose.kneeL) },
+            bend(1f) { pose, root -> jointSide(root.hipR, pose.ankleR, pose.kneeR) },
+        )
+    }
+
+    private fun jointSide(root: Vec2, target: Vec2, joint: Vec2): Float {
+        val axis = unit(target, root, Vec2(0f, 1f))
+        return (joint.x - root.x) * axis.y - (joint.y - root.y) * axis.x
+    }
+
+    private fun roots(pose: CoachPose, view: CoachView): Roots {
         val pelvis = pose.pelvis
         val origMid = pose.shoulderL.lerp(pose.shoulderR, 0.5f)
-        val spine = unit(origMid, pelvis, Vec2(0f, -1f)) // pelvis -> shoulders
+        val spine = unit(origMid, pelvis, Vec2(0f, -1f))
         val mid = Vec2(pelvis.x + spine.x * TORSO, pelvis.y + spine.y * TORSO)
-
-        val front = view == CoachView.FRONT
-        val perp = Vec2(-spine.y, spine.x)
-        val shoulderL: Vec2
-        val shoulderR: Vec2
-        if (front) {
-            shoulderL = Vec2(mid.x - perp.x * SHOULDER_HALF, mid.y - perp.y * SHOULDER_HALF)
-            shoulderR = Vec2(mid.x + perp.x * SHOULDER_HALF, mid.y + perp.y * SHOULDER_HALF)
-        } else {
-            shoulderL = Vec2(mid.x + clampLen(pose.shoulderL.x - origMid.x, pose.shoulderL.y - origMid.y, 0.02f).x,
-                mid.y + clampLen(pose.shoulderL.x - origMid.x, pose.shoulderL.y - origMid.y, 0.02f).y)
-            shoulderR = Vec2(mid.x + clampLen(pose.shoulderR.x - origMid.x, pose.shoulderR.y - origMid.y, 0.02f).x,
-                mid.y + clampLen(pose.shoulderR.x - origMid.x, pose.shoulderR.y - origMid.y, 0.02f).y)
+        if (view == CoachView.FRONT) {
+            val perp = Vec2(-spine.y, spine.x)
+            return Roots(
+                shoulderL = Vec2(mid.x - perp.x * SHOULDER_HALF, mid.y - perp.y * SHOULDER_HALF),
+                shoulderR = Vec2(mid.x + perp.x * SHOULDER_HALF, mid.y + perp.y * SHOULDER_HALF),
+                hipL = Vec2(pelvis.x - HIP_HALF, pelvis.y),
+                hipR = Vec2(pelvis.x + HIP_HALF, pelvis.y),
+            )
         }
+        fun shoulder(landmark: Vec2): Vec2 {
+            val offset = clampLen(landmark.x - origMid.x, landmark.y - origMid.y, 0.02f)
+            return Vec2(mid.x + offset.x, mid.y + offset.y)
+        }
+        return Roots(shoulder(pose.shoulderL), shoulder(pose.shoulderR), pelvis, pelvis)
+    }
 
+    fun fit(pose: CoachPose, view: CoachView, bends: Bends): CoachPose {
+        val (shoulderL, shoulderR, hipL, hipR) = roots(pose, view)
+        val mid = shoulderL.lerp(shoulderR, 0.5f)
+        val origMid = pose.shoulderL.lerp(pose.shoulderR, 0.5f)
+        val spine = unit(origMid, pose.pelvis, Vec2(0f, -1f))
         val neckDir = unit(pose.neck, origMid, spine)
         val neck = Vec2(mid.x + neckDir.x * NECK, mid.y + neckDir.y * NECK)
         val headDir = unit(pose.head, pose.neck, neckDir)
         val head = Vec2(neck.x + headDir.x * HEAD_CENTER, neck.y + headDir.y * HEAD_CENTER)
 
-        val hipL: Vec2
-        val hipR: Vec2
-        if (front) {
-            hipL = Vec2(pelvis.x - HIP_HALF, pelvis.y)
-            hipR = Vec2(pelvis.x + HIP_HALF, pelvis.y)
-        } else {
-            hipL = pelvis
-            hipR = pelvis
-        }
-
-        val armBend = if (front) floatArrayOf(-1f, 1f) else floatArrayOf(-1f, -1f)
-        val (elbowL, handL) = limb(shoulderL, pose.handL, pose.elbowL, UPPER_ARM, FOREARM, armBend[0])
-        val (elbowR, handR) = limb(shoulderR, pose.handR, pose.elbowR, UPPER_ARM, FOREARM, armBend[1])
-        val (kneeL, ankleL) = limb(hipL, pose.ankleL, pose.kneeL, THIGH, SHIN, 1f)
-        val (kneeR, ankleR) = limb(hipR, pose.ankleR, pose.kneeR, THIGH, SHIN, 1f)
+        val (elbowL, handL) = limb(shoulderL, pose.handL, UPPER_ARM, FOREARM, bends.elbowL)
+        val (elbowR, handR) = limb(shoulderR, pose.handR, UPPER_ARM, FOREARM, bends.elbowR)
+        val (kneeL, ankleL) = limb(hipL, pose.ankleL, THIGH, SHIN, bends.kneeL)
+        val (kneeR, ankleR) = limb(hipR, pose.ankleR, THIGH, SHIN, bends.kneeR)
+        val front = view == CoachView.FRONT
 
         return pose.copy(
             head = head, neck = neck,
             shoulderL = shoulderL, shoulderR = shoulderR,
             elbowL = elbowL, elbowR = elbowR, handL = handL, handR = handR,
-            pelvis = pelvis,
             kneeL = kneeL, kneeR = kneeR, ankleL = ankleL, ankleR = ankleR,
             footL = toe(ankleL, pose.ankleL, pose.footL, front), footR = toe(ankleR, pose.ankleR, pose.footR, front),
         )
     }
 
     /** Joint and end point of a two-bone limb with fixed bone lengths. */
-    private fun limb(root: Vec2, target: Vec2, authoredJoint: Vec2, upper: Float, lower: Float, defaultBend: Float): Pair<Vec2, Vec2> {
+    private fun limb(root: Vec2, target: Vec2, upper: Float, lower: Float, bend: Float): Pair<Vec2, Vec2> {
         val dx = target.x - root.x
         val dy = target.y - root.y
         val reach = upper + lower - SLACK
@@ -94,8 +125,6 @@ internal object BodyModel {
         val h = sqrt((upper * upper - a * a).coerceAtLeast(0f))
         val px = uy
         val py = -ux
-        val side = (authoredJoint.x - root.x) * px + (authoredJoint.y - root.y) * py
-        val bend = if (abs(side) > 0.004f) (if (side > 0f) 1f else -1f) else defaultBend
         val joint = Vec2(root.x + ux * a + px * h * bend, root.y + uy * a + py * h * bend)
         return joint to end
     }

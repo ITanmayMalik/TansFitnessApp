@@ -200,6 +200,7 @@ data class GpsPoint(
     val lat: Double,
     val lon: Double,
     val timestampMs: Long,
+    val startsSegment: Boolean = false,
 )
 
 @Serializable

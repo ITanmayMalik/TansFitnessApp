@@ -4,19 +4,17 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -28,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -36,14 +33,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.alderrhythm.app.AlderRhythmApplication
+import com.alderrhythm.app.GpsStatus
 import com.alderrhythm.app.R
+import com.alderrhythm.app.hasPreciseLocation
 import com.alderrhythm.app.domain.*
 import kotlinx.coroutines.delay
 import java.util.UUID
+import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
 internal fun GpsTrackScreen(
@@ -56,75 +54,40 @@ internal fun GpsTrackScreen(
     val buildToken = remember(context) { context.getString(R.string.mapbox_public_token).trim() }
     val effectiveToken = state.mapboxToken.ifBlank { buildToken }.trim()
 
-    val draft: GpsDraftViewModel = viewModel()
-    var kind by draft.kind
-    var recording by draft.recording
-    var startedAtMs by draft.startedAtMs
-    var elapsedSec by draft.elapsedSec
-    var points by draft.points
-    var simStep by draft.simStep
-    var simulated by draft.simulated
+    val tracker = (context.applicationContext as AlderRhythmApplication).gpsRecording
+    val draft by tracker.state.collectAsState()
+    val kind = draft.kind
+    val points = draft.points
+    val recording = draft.active
     var showKeyDialog by rememberSaveable { mutableStateOf(false) }
+    var showBasemap by rememberSaveable { mutableStateOf(true) }
+    val hasMapToken = effectiveToken.matches(Regex("pk[.][A-Za-z0-9._-]+"))
+    val showMap = showBasemap && hasMapToken
     var keyDraft by rememberSaveable(state.mapboxToken) { mutableStateOf(state.mapboxToken) }
-    var statusText by rememberSaveable { mutableStateOf("Ready to track your ride or walk") }
+    val statusText = when (draft.status) {
+        GpsStatus.READY -> "Ready to track your ride or walk"
+        GpsStatus.STARTING -> "Starting GPS…"
+        GpsStatus.SEARCHING -> "Looking for a GPS signal. Move outdoors for a clearer signal."
+        GpsStatus.RECORDING -> "Live GPS · Recording ${kind.label.lowercase()}"
+        GpsStatus.PAUSED -> "Paused · Resume or save your route"
+        GpsStatus.SAVED -> "Route saved"
+        GpsStatus.PERMISSION -> "Allow precise location in app permissions to record a route."
+        GpsStatus.LOCATION_OFF -> "Turn on device location, then start or resume GPS."
+        GpsStatus.UNAVAILABLE -> "GPS could not start. Try again."
+    }
 
     val distanceMeters = remember(points) { GamificationEngine.totalRouteMeters(points) }
-    val estCalories = remember(kind, elapsedSec, distanceMeters) {
-        GamificationEngine.estimateGpsCalories(kind, elapsedSec, distanceMeters)
+    val elapsedSec by produceState(draft.elapsedSeconds(), draft.runningSinceMs, draft.elapsedMs) {
+        value = tracker.state.value.elapsedSeconds()
+        while (draft.runningSinceMs != null) {
+            delay(1_000)
+            value = tracker.state.value.elapsedSeconds()
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { grants ->
-        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) {
-            recording = true
-            if (startedAtMs == 0L) startedAtMs = System.currentTimeMillis()
-            statusText = "GPS active — tracking ${kind.label.lowercase()}"
-        } else {
-            recording = true
-            if (startedAtMs == 0L) startedAtMs = System.currentTimeMillis()
-            statusText = "Location off — timer active (use +0.25 km to simulate)"
-        }
-    }
-
-    // Live timer while recording
-    LaunchedEffect(recording) {
-        while (recording) {
-            delay(1000L)
-            elapsedSec += 1
-        }
-    }
-
-    // Android LocationManager listener while recording
-    DisposableEffect(recording, simulated, context) {
-        if (!recording || simulated) {
-            onDispose {}
-        } else {
-            val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (!hasFine && !hasCoarse) {
-                onDispose {}
-            } else {
-                val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-                val listener = LocationListener { loc: Location ->
-                    val pt = GpsPoint(loc.latitude, loc.longitude, System.currentTimeMillis())
-                    points = points + pt
-                }
-                @SuppressLint("MissingPermission")
-                fun startUpdates() {
-                    if (lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
-                        lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 4f, listener)
-                    } else if (lm?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true) {
-                        lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3_000L, 6f, listener)
-                    }
-                }
-                runCatching { startUpdates() }
-                onDispose { runCatching { lm?.removeUpdates(listener) } }
-            }
-        }
-    }
+    ) { tracker.start() }
 
     if (showKeyDialog) {
         AlertDialog(
@@ -173,11 +136,11 @@ internal fun GpsTrackScreen(
                 .fillMaxWidth()
                 .height(310.dp)
                 .then(
-                    if (effectiveToken.startsWith("pk.")) Modifier
+                    if (showMap) Modifier
                     else Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
                 ),
         ) {
-            if (effectiveToken.startsWith("pk.")) {
+            if (showMap) {
                 MapboxFadedWebView(
                     token = effectiveToken,
                     points = points,
@@ -196,18 +159,12 @@ internal fun GpsTrackScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.94f),
             ) {
                 Text(
-                    if (effectiveToken.startsWith("pk.")) "Mapbox · Faded (live)" else "Faded · Offline vector map",
+                    if (showMap) "Mapbox · Faded (live)" else "Offline route",
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            // Top-right Mapbox key action button
-            FilledTonalButton(
-                onClick = { keyDraft = state.mapboxToken; showKeyDialog = true },
-                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).heightIn(min = 48.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) { Text(if (effectiveToken.startsWith("pk.")) "Edit key" else "Mapbox key") }
         }
 
         // Controls & Metrics Card (Pump House bottom overlay sheet style)
@@ -215,12 +172,25 @@ internal fun GpsTrackScreen(
             Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (hasMapToken) {
+                    FilledTonalButton(
+                        onClick = { showBasemap = !showBasemap },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text(if (showMap) "Route only" else "Show map") }
+                }
+                OutlinedButton(
+                    onClick = { keyDraft = state.mapboxToken; showKeyDialog = true },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(if (hasMapToken) "Edit key" else "Mapbox key") }
+            }
             // Activity Selector Pills
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GpsActivityKind.entries.forEach { option ->
                     FilterChip(
                         selected = kind == option,
-                        onClick = { if (!recording) kind = option },
+                        onClick = { tracker.select(option) },
+                        enabled = !recording && draft.startedAtMs == 0L,
                         label = {
                             Text(
                                 when (option) {
@@ -254,100 +224,79 @@ internal fun GpsTrackScreen(
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${"%.2f".format(distanceMeters / 1000.0)} km", style = MaterialTheme.typography.labelLarge)
-                        val paceSpeed = if (elapsedSec > 0 && distanceMeters > 0) {
-                            if (kind == GpsActivityKind.BIKE) {
-                                "%.1f km/h".format((distanceMeters / 1000.0) / (elapsedSec / 3600.0))
+                    val paceSpeed = if (elapsedSec > 0 && distanceMeters > 0) {
+                        if (kind == GpsActivityKind.BIKE) {
+                            "%.1f km/h".format((distanceMeters / 1000.0) / (elapsedSec / 3600.0))
+                        } else {
+                            val minPerKm = (elapsedSec / 60.0) / (distanceMeters / 1000.0)
+                            "%.1f min/km".format(minPerKm)
+                        }
+                    } else "—"
+                    Text(if (kind == GpsActivityKind.BIKE) "Speed: $paceSpeed" else "Pace: $paceSpeed", style = MaterialTheme.typography.labelLarge)
+                    Button(
+                        onClick = {
+                            if (recording) {
+                                tracker.pause()
+                            } else if (hasPreciseLocation(context)) {
+                                tracker.start()
                             } else {
-                                val minPerKm = (elapsedSec / 60.0) / (distanceMeters / 1000.0)
-                                "%.1f min/km".format(minPerKm)
-                            }
-                        } else "—"
-                        Text("Pace: $paceSpeed", style = MaterialTheme.typography.labelLarge)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = {
-                                if (recording) {
-                                    recording = false
-                                    statusText = "Paused — tap Resume or Save"
-                                } else if (simulated) {
-                                    recording = true
-                                    statusText = "Demo timer active"
-                                } else {
-                                    permissionLauncher.launch(
-                                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                                    )
-                                }
-                            },
-                            enabled = !busy,
-                            modifier = Modifier.weight(1.3f).heightIn(min = 52.dp),
-                        ) { Text(if (recording) "Pause" else if (elapsedSec > 0) "Resume" else "Start GPS", fontWeight = FontWeight.Bold) }
-                        FilledTonalButton(
-                            onClick = {
-                                simulated = true
-                                // Indoor / emulator demo route segment (~0.25 km curved path)
-                                val baseLat = 41.8827
-                                val baseLon = -87.6233
-                                val idx = simStep
-                                simStep += 1
-                                val angle = idx * 0.62
-                                val pt = GpsPoint(
-                                    lat = baseLat + 0.0018 * sin(angle) + idx * 0.0012,
-                                    lon = baseLon + 0.0022 * cos(angle) + idx * 0.0010,
-                                    timestampMs = System.currentTimeMillis(),
+                                permissionLauncher.launch(
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
                                 )
-                                points = points + pt
-                                if (startedAtMs == 0L) startedAtMs = System.currentTimeMillis()
-                                elapsedSec += 50
-                                statusText = "Simulated GPS point added (+${"%.2f".format(GamificationEngine.totalRouteMeters(points) / 1000.0)} km)"
+                            }
+                        },
+                        enabled = !busy && draft.status != GpsStatus.STARTING,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) {
+                        Text(
+                            when {
+                                recording -> "Pause"
+                                draft.startedAtMs > 0 -> "Resume GPS"
+                                else -> "Start GPS"
                             },
-                            enabled = !busy && !recording && (points.isEmpty() || simulated),
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                        ) { Text("Add demo point") }
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
-                    if (elapsedSec > 0 || points.isNotEmpty()) {
+                    if (draft.status == GpsStatus.PERMISSION || draft.status == GpsStatus.LOCATION_OFF) {
+                        OutlinedButton(
+                            onClick = {
+                                val intent = if (draft.status == GpsStatus.PERMISSION) {
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                } else {
+                                    Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                                }
+                                context.startActivity(intent)
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(if (draft.status == GpsStatus.PERMISSION) "App settings" else "Location settings") }
+                    }
+                    if (draft.startedAtMs > 0L) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(
-                                onClick = {
-                                    recording = false
-                                    startedAtMs = 0L
-                                    elapsedSec = 0
-                                    points = emptyList()
-                                    simStep = 0
-                                    simulated = false
-                                    statusText = "Ready to track your ride or walk"
-                                },
+                                onClick = { tracker.clear() },
                                 enabled = !busy,
                                 modifier = Modifier.weight(0.9f).heightIn(min = 48.dp),
                             ) { Text("Clear") }
                             Button(
                                 onClick = {
+                                    tracker.pause()
+                                    val paused = tracker.state.value
                                     val session = GpsSession(
                                         id = UUID.randomUUID().toString(),
-                                        kind = kind,
-                                        title = if (simulated) "Demo · ${kind.label}" else kind.label,
-                                        startedAt = if (startedAtMs > 0L) startedAtMs else System.currentTimeMillis(),
-                                        durationSeconds = elapsedSec.coerceAtLeast(30),
-                                        distanceMeters = distanceMeters,
-                                        caloriesBurned = estCalories.coerceAtLeast(10),
-                                        points = points,
+                                        kind = paused.kind,
+                                        title = paused.kind.label,
+                                        startedAt = paused.startedAtMs,
+                                        durationSeconds = paused.elapsedSeconds().coerceAtLeast(1),
+                                        distanceMeters = GamificationEngine.totalRouteMeters(paused.points),
+                                        caloriesBurned = 0,
+                                        points = paused.points,
                                     )
-                                    recording = false
-                                    onSaveSession(session) {
-                                        startedAtMs = 0L
-                                        elapsedSec = 0
-                                        points = emptyList()
-                                        simStep = 0
-                                        simulated = false
-                                        statusText = "Saved! +50 vitality pts earned"
-                                    }
+                                    onSaveSession(session) { tracker.clear(GpsStatus.SAVED) }
                                 },
-                                enabled = !busy,
+                                enabled = !busy && points.isNotEmpty(),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
                                 modifier = Modifier.weight(1.3f).heightIn(min = 48.dp),
-                            ) { Text("Save (+50 pts)", fontWeight = FontWeight.Bold) }
+                            ) { Text("Save route", fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -398,67 +347,39 @@ internal fun OfflineFadedRouteMap(
 ) {
     val dark = LocalIsDark.current
     val bg = if (dark) Color(0xFF1A1A27) else Color(0xFFF3F4F8)
-    val road = if (dark) Color(0xFF2B2A3E) else Color(0xFFFFFFFF)
-    val park = if (dark) Color(0xFF203028) else Color(0xFFDDEBD8)
-    val accentRoad = if (dark) Color(0xFF3E384D) else Color(0xFFF3E4C5)
+    val grid = if (dark) Color(0xFF2B2A3E) else Color.White
     val routeColor = PumpCoral
     val pinOuter = if (dark) Color.White else PumpInk
 
     Canvas(modifier.background(bg)) {
         val w = size.width
         val h = size.height
-
-        // Faded park polygons (matching Pump House Map/Map aesthetic)
-        drawRect(park, topLeft = Offset(w * 0.08f, h * 0.56f), size = androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.26f))
-        drawRect(park, topLeft = Offset(w * 0.68f, h * 0.14f), size = androidx.compose.ui.geometry.Size(w * 0.22f, h * 0.22f))
-
-        // Faded street grid
-        val strokeRoad = if (mini) 3f else 8f
         for (i in 1..4) {
-            val y = h * (i * 0.2f)
-            drawLine(road, Offset(0f, y - h * 0.05f), Offset(w, y + h * 0.05f), strokeWidth = strokeRoad)
-            val x = w * (i * 0.22f)
-            drawLine(road, Offset(x + w * 0.04f, 0f), Offset(x - w * 0.06f, h), strokeWidth = strokeRoad)
+            val y = h * i / 5
+            val x = w * i / 5
+            drawLine(grid, Offset(0f, y), Offset(w, y))
+            drawLine(grid, Offset(x, 0f), Offset(x, h))
         }
-        drawLine(accentRoad, Offset(0f, h * 0.85f), Offset(w, h * 0.35f), strokeWidth = strokeRoad * 1.4f)
 
-        // Draw route polyline (or preview dotted loop when idle)
-        val pathPoints: List<Offset> = if (points.size >= 2) {
-            val minLat = points.minOf { it.lat }
-            val maxLat = points.maxOf { it.lat }.let { if (it - minLat < 0.0005) minLat + 0.0005 else it }
-            val minLon = points.minOf { it.lon }
-            val maxLon = points.maxOf { it.lon }.let { if (it - minLon < 0.0005) minLon + 0.0005 else it }
-            val pad = if (mini) 0.18f else 0.20f
-            points.map { pt ->
-                val nx = ((pt.lon - minLon) / (maxLon - minLon)).toFloat()
-                val ny = 1f - ((pt.lat - minLat) / (maxLat - minLat)).toFloat()
-                Offset(w * (pad + nx * (1f - pad * 2f)), h * (pad + ny * (1f - pad * 2f)))
-            }
-        } else {
-            listOf(
-                Offset(w * 0.24f, h * 0.72f),
-                Offset(w * 0.36f, h * 0.56f),
-                Offset(w * 0.34f, h * 0.34f),
-                Offset(w * 0.56f, h * 0.28f),
-                Offset(w * 0.68f, h * 0.44f),
+        if (points.isEmpty()) return@Canvas
+        val minLat = points.minOf { it.lat }
+        val minLon = points.minOf { it.lon }
+        val latSpan = points.maxOf { it.lat } - minLat
+        val lonSpan = points.maxOf { it.lon } - minLon
+        val lonScale = cos((minLat + latSpan / 2) * PI / 180)
+        val scale = minOf(w * 0.74 / (lonSpan * lonScale).coerceAtLeast(1e-6), h * 0.74 / latSpan.coerceAtLeast(1e-6))
+        val pathPoints = points.map { point ->
+            Offset(
+                w / 2 + ((point.lon - minLon - lonSpan / 2) * lonScale * scale).toFloat(),
+                h / 2 - ((point.lat - minLat - latSpan / 2) * scale).toFloat(),
             )
         }
-
         val path = Path().apply {
-            moveTo(pathPoints.first().x, pathPoints.first().y)
-            for (i in 1 until pathPoints.size) lineTo(pathPoints[i].x, pathPoints[i].y)
+            pathPoints.forEachIndexed { i, pt ->
+                if (i == 0 || points[i].startsSegment) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+            }
         }
-        drawPath(
-            path,
-            color = routeColor.copy(alpha = if (points.size >= 2) 1f else 0.65f),
-            style = Stroke(
-                width = if (mini) 4.5f else 9f,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-                pathEffect = if (points.size >= 2) null else PathEffect.dashPathEffect(floatArrayOf(12f, 12f)),
-            ),
-        )
-        // Current marker pin
+        drawPath(path, routeColor, style = Stroke(if (mini) 4.5f else 9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         val head = pathPoints.last()
         drawCircle(pinOuter, radius = if (mini) 6f else 13f, center = head)
         drawCircle(routeColor, radius = if (mini) 3f else 6f, center = head)
@@ -473,10 +394,9 @@ private fun MapboxFadedWebView(
     modifier: Modifier = Modifier,
 ) {
     val coordsJson = remember(points) {
-        points.joinToString(",", prefix = "[", postfix = "]") { "[${it.lon},${it.lat}]" }
+        points.joinToString(",", prefix = "[", postfix = "]") { "[${it.lon},${it.lat},${it.startsSegment}]" }
     }
-    val safeToken = token.replace("'", "").replace("\"", "")
-    val html = remember(safeToken) {
+    val html = remember(token) {
         """
         <!DOCTYPE html>
         <html>
@@ -489,7 +409,7 @@ private fun MapboxFadedWebView(
         <body>
           <div id="map"></div><div id="status" style="position:absolute;left:8px;bottom:8px;right:8px;font:12px sans-serif;color:#7a1030;background:rgba(255,255,255,.9);padding:4px 8px;border-radius:8px;display:none"></div>
           <script>
-            mapboxgl.accessToken = '$safeToken';
+            mapboxgl.accessToken = '$token';
             const statusEl = document.getElementById('status');
             function showStatus(t) { statusEl.style.display = t ? 'block' : 'none'; statusEl.textContent = t; }
             window.onerror = function(m) { showStatus('Map script: ' + m); };
@@ -498,6 +418,15 @@ private fun MapboxFadedWebView(
             fit();
             let pending = [];
             let fellBack = false;
+            let marker;
+            function routeData(coords) {
+              const segments = [];
+              coords.forEach(([lon, lat, startsSegment]) => {
+                if (!segments.length || startsSegment) segments.push([]);
+                segments[segments.length - 1].push([lon, lat]);
+              });
+              return { type: 'Feature', geometry: { type: 'MultiLineString', coordinates: segments.filter(line => line.length > 1) } };
+            }
             const map = new mapboxgl.Map({
               container: 'map',
               style: '$MAPBOX_FADED_STYLE_URI',
@@ -509,7 +438,7 @@ private fun MapboxFadedWebView(
               if (map.getSource('route')) return;
               map.addSource('route', {
                 type: 'geojson',
-                data: { type: 'Feature', geometry: { type: 'LineString', coordinates: pending } }
+                data: routeData(pending)
               });
               map.addLayer({
                 id: 'route-line',
@@ -532,34 +461,51 @@ private fun MapboxFadedWebView(
             window.updateRoute = function(coords) {
               pending = coords;
               const src = map.getSource('route');
-              if (src) src.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords } });
-              if (coords.length > 0) map.easeTo({ center: coords[coords.length - 1], zoom: 15 });
+              if (src) src.setData(routeData(coords));
+              if (coords.length > 0) {
+                const [lon, lat] = coords[coords.length - 1];
+                if (!marker) marker = new mapboxgl.Marker({ color: '#FF6079' });
+                marker.setLngLat([lon, lat]).addTo(map);
+                if (coords.length === 1) map.jumpTo({ center: [lon, lat], zoom: 15 });
+                else map.easeTo({ center: [lon, lat], duration: 500 });
+              } else if (marker) {
+                marker.remove();
+                marker = null;
+              }
             };
           </script>
         </body>
         </html>
         """.trimIndent()
     }
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            WebView(ctx).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.allowFileAccess = false
-                setBackgroundColor(android.graphics.Color.WHITE)
-                webChromeClient = object : android.webkit.WebChromeClient() {
-                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                        android.util.Log.d("AlderMap", m.message())
-                        return true
+    val route by rememberUpdatedState(coordsJson)
+    key(html) {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.allowFileAccess = false
+                    setBackgroundColor(android.graphics.Color.WHITE)
+                    webChromeClient = object : android.webkit.WebChromeClient() {
+                        override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                            android.util.Log.d("AlderMap", m.message())
+                            return true
+                        }
                     }
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            view.evaluateJavascript("if (window.updateRoute) window.updateRoute($route);", null)
+                        }
+                    }
+                    loadDataWithBaseURL("https://api.mapbox.com", html, "text/html", "UTF-8", null)
                 }
-                webViewClient = WebViewClient()
-                loadDataWithBaseURL("https://api.mapbox.com", html, "text/html", "UTF-8", null)
-            }
-        },
-        update = { webView ->
-            webView.evaluateJavascript("if (window.updateRoute) window.updateRoute($coordsJson);", null)
-        },
-    )
+            },
+            onRelease = { it.destroy() },
+            update = { webView ->
+                webView.evaluateJavascript("if (window.updateRoute) window.updateRoute($coordsJson);", null)
+            },
+        )
+    }
 }

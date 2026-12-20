@@ -9,6 +9,17 @@ import org.junit.Test
 class GamificationTest {
 
     @Test
+    fun routeDistanceSkipsTheGapBetweenPausedSegments() {
+        val start = GpsPoint(41.0, -87.0, 1_000L)
+        val pause = GpsPoint(41.001, -87.0, 60_000L)
+        val resume = GpsPoint(42.0, -87.0, 120_000L, startsSegment = true)
+        val finish = GpsPoint(42.001, -87.0, 180_000L)
+        val recorded = GamificationEngine.totalRouteMeters(listOf(start, pause)) +
+            GamificationEngine.totalRouteMeters(listOf(resume, finish))
+        assertEquals(recorded, GamificationEngine.totalRouteMeters(listOf(start, pause, resume, finish)), 0.01)
+    }
+
+    @Test
     fun mapboxStyleUsesOriginalFadedAndNeverFadedCopy() {
         assertEquals("mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl", MAPBOX_FADED_STYLE_URI)
         assertFalse(MAPBOX_FADED_STYLE_URI.contains("copy", ignoreCase = true))

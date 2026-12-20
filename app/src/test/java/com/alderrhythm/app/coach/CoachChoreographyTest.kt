@@ -6,6 +6,7 @@ import com.alderrhythm.app.engine.movements
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,25 +23,27 @@ class CoachChoreographyTest {
     }
 
     @Test
-    fun all586ReferenceExercisesResolveToValidAnimatedCoachRoutines() {
-        val assets = listOf(java.io.File("src/main/assets"), java.io.File("app/src/main/assets"))
-            .first(java.io.File::isDirectory)
-        val catalog = com.alderrhythm.app.catalog.ReferenceCatalog.read(
-            java.io.File(assets, com.alderrhythm.app.catalog.ReferenceCatalog.ASSET_PATH).inputStream(),
-        )
-        assertEquals(586, catalog.size)
-        val all = catalog.browse().flatMap { it.exercises }
-        assertEquals(586, all.size)
-        for (ex in all) {
-            val routine = CoachCatalog.resolveForAnyExercise(ex.id, ex.name, ex.primaryMuscles, ex.equipment, ex.category)
-            assertTrue("Missing keyframes for ${ex.id}", routine.keyframes.size >= 2)
-            assertTrue("Missing title for ${ex.id}", routine.title.isNotBlank())
-            val samples = (0 until 10).map { CoachCatalog.sample(routine, it / 10f).pose }
-            val first = samples.first().allLandmarks()
-            val maxMove = samples.maxOf { pose -> first.zip(pose.allLandmarks()).maxOf { (a, b) -> a.distanceTo(b) } }
-            val breathDelta = samples.maxOf { it.chestExpansion } - samples.minOf { it.chestExpansion }
-            assertTrue("${ex.id} animation must move (move=$maxMove, breath=$breathDelta)", maxMove > 0.012f || breathDelta > 0.015f)
-        }
+    fun referencePreviewsRequireTheSameExercise() {
+        assertEquals("pushup", CoachCatalog.findExact("reference-1", "Push-up")?.exerciseId)
+        assertNull(CoachCatalog.findExact("reference-2", "Suspended push-up with feet on a ball"))
+    }
+
+    @Test
+    fun progressiveRoutinesKeepTheRightPointsOfContact() {
+        fun sample(id: String, phase: Float) = CoachCatalog.sample(requireNotNull(CoachCatalog.find(id)), phase).pose
+        val splitStart = sample("split-squat", 0f)
+        val splitBottom = sample("split-squat", 0.5f)
+        assertEquals(CoachProp.NONE, CoachCatalog.find("split-squat")?.prop)
+        assertTrue(splitStart.ankleL.distanceTo(splitBottom.ankleL) < 0.005f)
+        assertTrue(splitStart.ankleR.distanceTo(splitBottom.ankleR) < 0.005f)
+        assertTrue(splitBottom.kneeR.y > splitStart.kneeR.y + 0.06f)
+
+        val bridge = sample("single-leg-bridge", 0.5f)
+        assertTrue(bridge.ankleR.y < bridge.ankleL.y - 0.15f)
+        val press = sample("standing-press", 0.5f)
+        assertEquals(CoachProp.NONE, CoachCatalog.find("standing-press")?.prop)
+        assertTrue(press.handL.y < press.head.y && press.handR.y < press.head.y)
+        assertTrue(sample("barbell-deadlift", 0.5f).handL.y < sample("barbell-deadlift", 0f).handL.y - 0.20f)
     }
 
     @Test

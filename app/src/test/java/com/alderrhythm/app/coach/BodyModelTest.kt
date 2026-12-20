@@ -56,6 +56,16 @@ class BodyModelTest {
     }
 
     @Test
+    fun adjacentFramesMoveContinuously() {
+        val jumps = CoachCatalog.allRoutines().mapNotNull { routine ->
+            val gap = (0..200).map { CoachCatalog.sample(routine, it / 200f).pose.allLandmarks() }
+                .zipWithNext().maxOf { (a, b) -> a.zip(b).maxOf { (x, y) -> x.distanceTo(y) } }
+            if (gap > 0.045f) "${routine.exerciseId} $gap" else null
+        }
+        assertTrue(jumps.joinToString(), jumps.isEmpty())
+    }
+
+    @Test
     fun loopsReturnToTheirStartingPose() {
         val report = StringBuilder()
         for (routine in CoachCatalog.allRoutines()) {

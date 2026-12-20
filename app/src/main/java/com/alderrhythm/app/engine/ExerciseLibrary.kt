@@ -157,8 +157,8 @@ private val progressiveMovements = listOf(
     movement("single-leg-bridge", "Single-leg glute bridge", Focus.LOWER_BODY,
         "Lie on your back with one foot planted and the other leg extended. Drive your hips up with your glute, hold for a beat, then lower slowly. The target is per side.",
         Joint.BACK, Joint.HIP, Joint.KNEE, rank = 2, added = true),
-    movement("hip-thrust", "Dumbbell hip thrust", Focus.LOWER_BODY,
-        "Lie on a mat with a dumbbell across your hips and feet planted. Press through your heels to lift your hips to a straight line, squeeze, then lower slowly.",
+    movement("hip-thrust", "Dumbbell glute bridge", Focus.LOWER_BODY,
+        "Lie on a mat with a dumbbell across your hips and feet planted. Press through your heels to lift your hips to a straight line, then lower slowly.",
         Joint.BACK, Joint.HIP, Joint.KNEE, gear = Gear.DUMBBELL, rank = 2, added = true),
     movement("barbell-deadlift", "Barbell deadlift", Focus.LOWER_BODY,
         "Bar over mid-foot, hips back, flat back. Brace, push the floor away and stand tall, then lower the bar with control. Use only with good technique.",
@@ -193,12 +193,27 @@ private val progressiveMovements = listOf(
         Joint.SHOULDER, Joint.WRIST, Joint.KNEE, rank = 1, added = true),
 )
 
-internal val movements: List<Movement> = baseMovements + progressiveMovements
+private val activeDrills = listOf(
+    movement("arm-circles", "Standing arm circles", Focus.MOBILITY,
+        "Stand tall with soft knees. Reach your arms out and make small, slow circles. Switch direction halfway.",
+        Joint.NECK, Joint.SHOULDER, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("standing-calf-raise", "Standing calf raise", Focus.LOWER_BODY,
+        "Hold a sturdy counter lightly. Lift both heels together, pause, then lower slowly.",
+        Joint.ANKLE, Joint.FOOT, beginnerFriendly = true),
+    movement("prone-w", "Prone W raise", Focus.PULL,
+        "Lie face down with your forehead supported and arms bent into a W. Keep your ribs down and lift your elbows and hands slightly, then lower slowly.",
+        Joint.BACK, Joint.NECK, Joint.SHOULDER, Joint.ELBOW, beginnerFriendly = true),
+    movement("standing-ankle-rock", "Standing ankle rocks", Focus.MOBILITY,
+        "Hold a sturdy counter lightly with your heels down. Bend your knees a little to rock forward over your toes, then straighten gently.",
+        Joint.KNEE, Joint.ANKLE, Joint.FOOT, Joint.SHOULDER, beginnerFriendly = true),
+)
+
+internal val movements: List<Movement> = baseMovements + progressiveMovements + activeDrills
 
 internal fun movementById(id: String): Movement? = movements.firstOrNull { it.exercise.id == id }
 
 internal fun sessionPhase(exercise: Exercise): SessionPhase = when (exercise.id) {
-    "warmup-march", "warmup-rolls" -> SessionPhase.WARM_UP
+    "warmup-march", "warmup-rolls", "arm-circles" -> SessionPhase.WARM_UP
     "breath", "cooldown-stretch" -> SessionPhase.COOL_DOWN
     else -> when (exercise.focus) {
         Focus.LOWER_BODY, Focus.PUSH, Focus.PULL -> SessionPhase.STRENGTH
@@ -210,11 +225,11 @@ internal fun sessionPhase(exercise: Exercise): SessionPhase = when (exercise.id)
 
 internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id) {
     "warmup-march" -> "Hips, Knees & Circulation"
-    "warmup-rolls" -> "Shoulders & Upper Back"
+    "warmup-rolls", "arm-circles" -> "Shoulders & Upper Back"
     "leg-press", "goblet-stand", "dumbbell-stand", "chair-stand", "reverse-lunge" -> "Glutes, Quads & Hips"
     "glute-bridge", "dumbbell-rdl" -> "Glutes, Hamstrings & Hips"
     "seated-knee" -> "Quads & Knee Control"
-    "seated-heel", "ankle-mobility" -> "Calves & Ankles"
+    "seated-heel", "ankle-mobility", "standing-calf-raise", "standing-ankle-rock" -> "Calves & Ankles"
     "machine-press", "dumbbell-bench", "dumbbell-floor", "wall-press", "incline-push", "band-press" -> "Chest, Shoulders & Arms"
     "overhead-press" -> "Shoulders & Triceps"
     "machine-row", "band-pull", "band-row", "dumbbell-row", "one-arm-standing-row", "scapular-set" -> "Upper Back & Posture"
@@ -249,7 +264,7 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Wake up joints, posture & circulation",
         category = "5-Min Quick",
         minutes = 5,
-        exerciseIds = listOf("warmup-rolls", "chair-stand", "wall-press", "scapular-set", "breath"),
+        exerciseIds = listOf("arm-circles", "chair-stand", "wall-press", "prone-w"),
     ),
     GuidedQuickWorkout(
         id = "quick-10-bone",
@@ -265,7 +280,7 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Shoulder, chest & upper-back focus",
         category = "Strength",
         minutes = 12,
-        exerciseIds = listOf("warmup-rolls", "incline-push", "overhead-press", "band-pull", "scapular-set", "breath"),
+        exerciseIds = listOf("arm-circles", "incline-push", "overhead-press", "band-pull", "prone-w"),
     ),
     GuidedQuickWorkout(
         id = "quick-15-lower",
@@ -273,7 +288,7 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Steady leg strength & ankle support",
         category = "Strength",
         minutes = 15,
-        exerciseIds = listOf("warmup-march", "chair-stand", "glute-bridge", "reverse-lunge", "seated-heel", "cooldown-stretch"),
+        exerciseIds = listOf("warmup-march", "chair-stand", "glute-bridge", "reverse-lunge", "standing-calf-raise", "cooldown-stretch"),
     ),
     GuidedQuickWorkout(
         id = "quick-8-pelvic",
@@ -281,7 +296,7 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Gentle low-strain breath & stability",
         category = "Mobility & Calm",
         minutes = 8,
-        exerciseIds = listOf("warmup-rolls", "glute-bridge", "seated-balance", "ankle-mobility", "breath"),
+        exerciseIds = listOf("arm-circles", "glute-bridge", "tandem", "standing-ankle-rock", "cooldown-stretch"),
     ),
     GuidedQuickWorkout(
         id = "quick-15-walk",
@@ -289,7 +304,7 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Conversational cardio & joint ease",
         category = "Cardio",
         minutes = 15,
-        exerciseIds = listOf("warmup-march", "walk", "seated-march", "tandem", "cooldown-stretch", "breath"),
+        exerciseIds = listOf("warmup-march", "walk", "tandem", "standing-ankle-rock", "cooldown-stretch"),
     ),
 )
 

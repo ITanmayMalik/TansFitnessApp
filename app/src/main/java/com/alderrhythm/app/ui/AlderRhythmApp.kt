@@ -50,7 +50,13 @@ private val checkInSaver = listSaver<CheckIn, Int>(
 )
 
 @Composable
-fun AlderRhythmApp(repository: FitnessRepository, engine: PlanEngine, timer: RestTimer) {
+fun AlderRhythmApp(
+    repository: FitnessRepository,
+    engine: PlanEngine,
+    timer: RestTimer,
+    openGps: Boolean = false,
+    onGpsOpened: () -> Unit = {},
+) {
     val snapshot by repository.state.collectAsStateWithLifecycle(initialValue = null)
     AlderTheme(snapshot?.themeMode ?: "LIGHT") {
         val state = snapshot
@@ -60,14 +66,21 @@ fun AlderRhythmApp(repository: FitnessRepository, engine: PlanEngine, timer: Res
                 contentAlignment = Alignment.Center,
             ) { CircularProgressIndicator() }
         } else {
-            AlderNavigation(state, repository, engine, timer)
+            AlderNavigation(state, repository, engine, timer, openGps, onGpsOpened)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, engine: PlanEngine, timer: RestTimer) {
+private fun AlderNavigation(
+    state: FitnessState,
+    repository: FitnessRepository,
+    engine: PlanEngine,
+    timer: RestTimer,
+    openGps: Boolean,
+    onGpsOpened: () -> Unit,
+) {
     val controller = rememberNavController()
     val entry by controller.currentBackStackEntryAsState()
     val activeRoute = entry?.destination?.route
@@ -453,6 +466,12 @@ private fun AlderNavigation(state: FitnessState, repository: FitnessRepository, 
                     )
                 }
             }
+        }
+    }
+    LaunchedEffect(openGps, activeRoute) {
+        if (openGps && activeRoute != null) {
+            openTab(Routes.TRACK)
+            onGpsOpened()
         }
     }
     Scaffold(

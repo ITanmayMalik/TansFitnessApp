@@ -171,24 +171,24 @@ internal fun AnimatedCoachCard(
     exerciseName: String,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
-    primaryMuscles: List<String> = emptyList(),
-    equipment: String? = null,
-    category: String? = null,
 ) {
-    val routine = remember(exerciseId, exerciseName, primaryMuscles, equipment, category) {
-        CoachCatalog.resolveForAnyExercise(exerciseId, exerciseName, primaryMuscles, equipment, category)
-    }
+    val routine = remember(exerciseId, exerciseName) {
+        CoachCatalog.findExact(exerciseId, exerciseName)
+    } ?: return
     key(exerciseId, reducedMotion) {
         var playing by remember { mutableStateOf(!reducedMotion) }
         val (phase, visible) = rememberCoachClock(routine, playing, 1f, 0f)
         val palette = rememberCoachPalette()
-        val keyframes = routine.keyframes
-
-        fun jumpTo(step: Int) {
-            playing = false
-            phase.floatValue = keyframes[((step % keyframes.size) + keyframes.size) % keyframes.size].progress
+        val allFrames = routine.keyframes
+        val keyframes = if (allFrames.last().pose == allFrames.first().pose) allFrames.dropLast(1) else allFrames
+        val step by remember(routine) {
+            derivedStateOf { keyframes.indexOfLast { it.progress <= phase.floatValue }.coerceAtLeast(0) }
         }
-        val current = CoachCatalog.sample(routine, phase.floatValue)
+
+        fun jumpTo(direction: Int) {
+            playing = false
+            phase.floatValue = keyframes[(step + direction + keyframes.size) % keyframes.size].progress
+        }
 
         Surface(
             modifier = modifier
@@ -210,18 +210,19 @@ internal fun AnimatedCoachCard(
                     .semantics { contentDescription = routine.accessibilityDescription },
             ) {
                 Canvas(Modifier.fillMaxSize()) {
-                    drawCoachScene(routine, current.pose, palette, phase.floatValue, minimal = false)
+                    val progress = phase.floatValue
+                    drawCoachScene(routine, CoachCatalog.sample(routine, progress).pose, palette, progress, minimal = false)
                 }
                 Row(
                     Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CoachButton(RhythmSymbol.BACK, "Previous pose") { jumpTo(current.stepIndex - 1) }
+                    CoachButton(RhythmSymbol.BACK, "Previous pose") { jumpTo(-1) }
                     CoachButton(if (playing) RhythmSymbol.PAUSE else RhythmSymbol.PLAY, if (playing) "Pause" else "Play") {
                         playing = !playing
                     }
-                    CoachButton(RhythmSymbol.NEXT, "Next pose") { jumpTo(current.stepIndex + 1) }
+                    CoachButton(RhythmSymbol.NEXT, "Next pose") { jumpTo(1) }
                 }
             }
         }
@@ -232,7 +233,7 @@ internal fun AnimatedCoachCard(
 private fun CoachButton(symbol: RhythmSymbol, description: String, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
@@ -252,19 +253,14 @@ internal fun AnimatedCoachThumbnail(
     exerciseName: String,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
-    primaryMuscles: List<String> = emptyList(),
-    equipment: String? = null,
-    category: String? = null,
     animate: Boolean = true,
 ) {
-    val routine = remember(exerciseId, exerciseName, primaryMuscles, equipment, category) {
-        CoachCatalog.resolveForAnyExercise(exerciseId, exerciseName, primaryMuscles, equipment, category)
-    }
+    val routine = remember(exerciseId, exerciseName) {
+        CoachCatalog.findExact(exerciseId, exerciseName)
+    } ?: return
     val palette = rememberCoachPalette()
     val moving = animate && !reducedMotion
     val (phase, visible) = rememberCoachClock(routine, moving, 0.8f, 0.28f)
-    val shown = if (moving) phase.floatValue else 0.35f
-    val sample = CoachCatalog.sample(routine, shown)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -276,7 +272,8 @@ internal fun AnimatedCoachThumbnail(
             .semantics { contentDescription = "Animated preview of $exerciseName" },
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            drawCoachScene(routine, sample.pose, palette, shown, minimal = true)
+            val shown = if (moving) phase.floatValue else 0.35f
+            drawCoachScene(routine, CoachCatalog.sample(routine, shown).pose, palette, shown, minimal = true)
         }
     }
 }
@@ -295,7 +292,7 @@ private fun DrawScope.drawCoachScene(
 ) {
     val s = minOf(size.width, size.height)
     // Minimal thumbnails frame the figure tighter so it fills the tile.
-    val zoom = if (minimal) 1.22f else 1f
+    val zoom = if (minimal) 1.04f else 1f
     translate((size.width - s) / 2f, (size.height - s) / 2f) {
         val focus = Offset(s * 0.5f, s * (if (minimal) 0.5f else 0.46f))
         val zs = s * zoom
@@ -367,9 +364,26 @@ private fun DrawScope.drawCoachScene(
             }
             CoachEquipment.DUMBBELL_SINGLE -> drawDumbbell(pt(pose.handL), zs * 0.075f, pal.equip, pal.equipAccent)
             CoachEquipment.KETTLEBELL -> drawKettlebell(pt(pose.handL), zs * 0.10f, pal.equip, pal.equipAccent)
-            CoachEquipment.BARBELL -> drawBarbell(pt(pose.handL), zs * 0.30f, pal.equip, pal.equipAccent)
+            CoachEquipment.BARBELL -> {
+                val grip = pt(pose.handL)
+                if (front) {
+                    drawBarbell((grip + pt(pose.handR)) / 2f, zs * 0.38f, pal.equip, pal.equipAccent)
+                } else {
+                    val radius = zs * if (routine.exerciseId == "barbell-deadlift") 0.082f else 0.054f
+                    drawCircle(pal.equip, radius, grip)
+                    drawCircle(pal.equipAccent, radius * 0.80f, grip, style = Stroke(zs * 0.006f))
+                    drawCircle(pal.propStroke, radius * 0.20f, grip)
+                }
+            }
             CoachEquipment.RESISTANCE_BAND ->
-                if (routine.exerciseId != "band-row") drawLine(pal.band, pt(pose.handL), pt(pose.handR), zs * 0.010f, StrokeCap.Round)
+                when (routine.exerciseId) {
+                    "band-press" -> {
+                        val anchor = pt(pose.shoulderL.lerp(pose.pelvis, 0.25f))
+                        drawLine(pal.band, anchor, pt(pose.handL), zs * 0.010f, StrokeCap.Round)
+                    }
+                    "band-row" -> Unit
+                    else -> drawLine(pal.band, pt(pose.handL), pt(pose.handR), zs * 0.010f, StrokeCap.Round)
+                }
             CoachEquipment.NONE -> Unit
         }
     }

@@ -96,16 +96,10 @@ class AlderPlanEngine : PlanEngine {
         val coolDownStretch = candidates(profile, Focus.MOBILITY, constraints, history, MovementRole.COOL_DOWN)
             .firstOrNull()
             ?.let { prescribeTimedRole(it, if (lighter) 20 to 30 else 25 to 35) }
-        val breathCoolDown = if (mainExercises.isNotEmpty() && mainExercises.none { it.exercise.id == "breath" }) {
-            movementById("breath")?.let { breath ->
-                Prescription(breath.exercise, Load(), listOf(Load()), 1, if (lighter) 30 else 45, if (lighter) 45 else 60)
-            }
-        } else null
         val exercises = buildList {
             warmUp?.let(::add)
             addAll(mainExercises)
             coolDownStretch?.let(::add)
-            breathCoolDown?.let(::add)
         }
         if (exercises.isEmpty()) return null
         val minutes = profile.minutesPerSession.coerceIn(5, 120)
@@ -178,9 +172,11 @@ class AlderPlanEngine : PlanEngine {
         val constrained = trainingConstraints(profile, false)
         val built = quick.exerciseIds.mapNotNull { id ->
             val movement = movementById(id) ?: return@mapNotNull null
-            if (!HomeTraining.supports(id)) return@mapNotNull null
+            if (!HomeTraining.canPlan(id)) return@mapNotNull null
             if (movement.joints.any { it in profile.health.painfulJoints }) return@mapNotNull null
-            if (profile.health.boneDensityConcern && id in boneExcludedIds) return@mapNotNull null
+            if (profile.health.boneDensityConcern && (movement.spinalBending || id in boneExcludedIds)) return@mapNotNull null
+            if (movement.impact && (profile.health.pelvicFloorSymptoms ||
+                    (profile.health.boneDensityConcern && !profile.health.boneImpactCleared))) return@mapNotNull null
             val loads = availableLoads(movement, profile.equipment, constrained)
             val chosenMovement = if (loads.isNotEmpty() && (!movement.requiresBench || profile.equipment.bench)) {
                 movement
@@ -234,7 +230,7 @@ class AlderPlanEngine : PlanEngine {
         } else null
         return movements.asSequence()
             .filter { it.role == role }
-            .filter { HomeTraining.supports(it.exercise.id) }
+            .filter { HomeTraining.canPlan(it.exercise.id) }
             .filter { it.exercise.focus == focus }
             .filter { movement ->
                 val level = profile.level()

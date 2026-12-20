@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -203,12 +204,24 @@ internal fun TodayScreen(
                     }
                 }
                 if (heroExercise != null) {
-                    AnimatedCoachThumbnail(
-                        exerciseId = heroExercise.exercise.id,
-                        exerciseName = heroExercise.exercise.name,
-                        reducedMotion = reducedMotion,
-                        modifier = Modifier.size(104.dp),
-                    )
+                    Column(
+                        Modifier.width(104.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AnimatedCoachThumbnail(
+                            exerciseId = heroExercise.exercise.id,
+                            exerciseName = heroExercise.exercise.name,
+                            reducedMotion = reducedMotion,
+                            modifier = Modifier.size(104.dp),
+                        )
+                        Text(
+                            heroExercise.exercise.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }
@@ -291,7 +304,7 @@ internal fun TodayScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text("${index + 1}. ${rx.exercise.name}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${index + 1}. ${rx.exercise.name}", style = MaterialTheme.typography.titleMedium)
                                 val setsText = if (rx.sets == 1) "1 set" else "${rx.sets} sets"
                                 val unitText = if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
                                 Text(

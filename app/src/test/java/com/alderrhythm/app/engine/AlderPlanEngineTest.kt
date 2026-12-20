@@ -229,8 +229,7 @@ class AlderPlanEngineTest {
         val combined = cleared.copy(health = cleared.health.copy(
             boneDensityConcern = true, pelvicFloorSymptoms = true, painfulJoints = Joint.entries.toSet(),
         ))
-        val session = engine.weekly(combined, emptyList()).days.first()
-        assertEquals(listOf("breath"), session.exercises.map { it.exercise.id })
+        assertTrue(engine.weekly(combined, emptyList()).days.isEmpty())
     }
 
     @Test fun structuredSessionIncludesWarmUpMainPhasesCoolDownAndRoleFilteredSwaps() {
@@ -265,7 +264,20 @@ class AlderPlanEngineTest {
         val hipKneePain = Profile(health = HealthFlags(painfulJoints = setOf(Joint.HIP, Joint.KNEE)))
         val gentleSession = engine.session(hipKneePain, 0, CheckIn(), emptyList())!!
         assertTrue(gentleSession.exercises.none { it.exercise.id == "glute-bridge" || it.exercise.id == "warmup-march" })
-        assertTrue(gentleSession.exercises.any { it.exercise.id == "warmup-rolls" })
+        assertTrue(gentleSession.exercises.any { it.exercise.id == "arm-circles" })
+    }
+
+    @Test fun newPlansAndQuickWorkoutsSkipRetiredDrills() {
+        val retired = setOf("breath", "seated-balance", "scapular-set", "seated-march", "warmup-rolls",
+            "seated-knee", "seated-heel", "hand-mobility", "ankle-mobility")
+        for (level in 0..3) {
+            val profile = Profile(daysPerWeek = 7, difficulty = level)
+            val plans = engine.weekly(profile, emptyList()).days +
+                guidedQuickWorkouts.mapNotNull { engine.buildGuidedSession(it, profile, emptyList()) }
+            assertTrue(plans.isNotEmpty())
+            assertTrue(plans.flatMap { it.exercises }.none { it.exercise.id in retired })
+        }
+        assertTrue(retired.all { HomeTraining.supports(it) })
     }
 
     @Test fun expandedScheduleSupports1To7Days5To120MinPreviewAndTop5Alternatives() {

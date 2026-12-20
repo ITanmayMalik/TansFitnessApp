@@ -36,9 +36,6 @@ private data class LibrarySheetEntry(
     val name: String,
     val subtitle: String,
     val cues: List<String>,
-    val primaryMuscles: List<String> = emptyList(),
-    val equipment: String? = null,
-    val category: String? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -59,6 +56,7 @@ internal fun LibraryScreen(
     var includeExtended by rememberSaveable { mutableStateOf(false) }
     var inspected by remember { mutableStateOf<LibrarySheetEntry?>(null) }
 
+    val media by rememberMediaCatalog()
     val catalog by remember(context, includeExtended) {
         mutableStateOf(
             if (includeExtended) {
@@ -68,7 +66,7 @@ internal fun LibraryScreen(
     }
 
     val homeMovements = remember {
-        movements.filter { HomeTraining.supports(it.exercise.id) }
+        movements.filter { HomeTraining.canPlan(it.exercise.id) }
     }
 
     val filteredCurated = remember(searchQuery, selectedFocus, homeMovements) {
@@ -83,6 +81,9 @@ internal fun LibraryScreen(
     val filteredExtended: List<ReferenceExercise> = remember(includeExtended, catalog, searchQuery, selectedFocus) {
         if (!includeExtended || catalog == null) emptyList()
         else catalog!!.browse(query = searchQuery).flatMap { it.exercises }
+            .filter { ex ->
+                CoachCatalog.findExact(ex.id, ex.name)?.let { HomeTraining.canPlan(it.exerciseId) } ?: true
+            }
             .filter { ex ->
                 if (selectedFocus == null) true
                 else {
@@ -112,16 +113,17 @@ internal fun LibraryScreen(
             ) {
                 Text(item.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(item.name, style = MaterialTheme.typography.headlineMedium)
-                AnimatedCoachCard(
-                    exerciseId = item.id,
-                    exerciseName = item.name,
-                    reducedMotion = reducedMotion,
-                    primaryMuscles = item.primaryMuscles,
-                    equipment = item.equipment,
-                    category = item.category,
-                )
+                if (CoachCatalog.findExact(item.id, item.name) != null) {
+                    AnimatedCoachCard(
+                        exerciseId = item.id,
+                        exerciseName = item.name,
+                        reducedMotion = reducedMotion,
+                    )
+                } else if (media?.find(item.id) != null) {
+                    ExerciseVisual(exerciseId = item.id, exerciseName = item.name)
+                }
                 Text("Quick form cues", style = MaterialTheme.typography.titleMedium)
-                item.cues.take(3).forEach { cue ->
+                item.cues.forEach { cue ->
                     Text("• $cue", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Button(
@@ -140,11 +142,6 @@ internal fun LibraryScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Workouts", style = MaterialTheme.typography.headlineLarge)
-                Text(
-                    "Guided quick sessions & live animated demonstrations — no static photos.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 SegmentedPillBar(
                     options = listOf("Guided Workouts", "Exercises"),
                     selectedIndex = tab,
@@ -169,11 +166,10 @@ internal fun LibraryScreen(
             }
             val list = guidedQuickWorkouts.filter { selectedCategory == "All" || it.category == selectedCategory }
             items(list, key = GuidedQuickWorkout::id) { quick ->
-                val leadId = quick.exerciseIds.firstOrNull() ?: "chair-stand"
-                val leadName = movements.firstOrNull { it.exercise.id == leadId }?.exercise?.name ?: quick.title
                 val builtPlan = remember(quick, profile, history) {
                     engine.buildGuidedSession(quick, profile ?: Profile(), history)
                 }
+                val lead = builtPlan?.exercises?.firstOrNull()?.exercise
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -185,12 +181,14 @@ internal fun LibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AnimatedCoachThumbnail(
-                            exerciseId = leadId,
-                            exerciseName = leadName,
-                            reducedMotion = reducedMotion,
-                            modifier = Modifier.size(84.dp),
-                        )
+                        if (lead != null) {
+                            AnimatedCoachThumbnail(
+                                exerciseId = lead.id,
+                                exerciseName = lead.name,
+                                reducedMotion = reducedMotion,
+                                modifier = Modifier.size(84.dp),
+                            )
+                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(
                                 "${quick.category.uppercase()} · ${quick.minutes} MIN",
@@ -205,6 +203,9 @@ internal fun LibraryScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if (lead != null) {
+                                Text("Starts with ${lead.name}", style = MaterialTheme.typography.labelMedium)
+                            }
                             Button(
                                 onClick = { builtPlan?.let(onStartGuided) },
                                 enabled = builtPlan != null && !hasActiveDraft,
@@ -254,14 +255,14 @@ internal fun LibraryScreen(
                     FilterChip(
                         selected = includeExtended,
                         onClick = { includeExtended = !includeExtended },
-                        label = { Text(if (includeExtended) "Showing extended home catalog (animated)" else "Include extended catalog (586 home)") },
+                        label = { Text(if (includeExtended) "Showing extended exercise reference" else "Include extended exercise reference") },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
             }
 
             items(filteredCurated, key = { "curated-${it.exercise.id}" }) { m ->
-                val routine = remember(m.exercise.id) { CoachCatalog.resolveForAnyExercise(m.exercise.id, m.exercise.name) }
+                val routine = remember(m.exercise.id) { requireNotNull(CoachCatalog.find(m.exercise.id)) }
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -313,8 +314,8 @@ internal fun LibraryScreen(
             if (includeExtended) {
                 items(filteredExtended, key = { "ext-${it.id}" }) { ex ->
                     val shortMuscle = ex.primaryMuscles.firstOrNull()?.replaceFirstChar { c -> c.uppercase() } ?: ex.category.replaceFirstChar { c -> c.uppercase() }
-                    val bullets = ex.steps.take(3).map { line -> line.take(78) + if (line.length > 78) "…" else "" }
-                        .ifEmpty { listOf("Move smoothly with controlled breathing.", "Stay within a comfortable range.", "Stop if pain increases.") }
+                    val bullets = ex.steps
+                    val hasDemo = CoachCatalog.findExact(ex.id, ex.name)?.let { HomeTraining.canPlan(it.exerciseId) } == true
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -325,9 +326,6 @@ internal fun LibraryScreen(
                                     name = ex.name,
                                     subtitle = "$shortMuscle · ${ex.equipment.replaceFirstChar { c -> c.uppercase() }}",
                                     cues = bullets,
-                                    primaryMuscles = ex.primaryMuscles,
-                                    equipment = ex.equipment,
-                                    category = ex.category,
                                 )
                             },
                         shape = RoundedCornerShape(20.dp),
@@ -339,25 +337,24 @@ internal fun LibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AnimatedCoachThumbnail(
-                                exerciseId = ex.id,
-                                exerciseName = ex.name,
-                                reducedMotion = reducedMotion,
-                                primaryMuscles = ex.primaryMuscles,
-                                equipment = ex.equipment,
-                                category = ex.category,
-                                animate = false,
-                                modifier = Modifier.size(62.dp),
-                            )
+                            if (hasDemo) {
+                                AnimatedCoachThumbnail(
+                                    exerciseId = ex.id,
+                                    exerciseName = ex.name,
+                                    reducedMotion = reducedMotion,
+                                    animate = false,
+                                    modifier = Modifier.size(62.dp),
+                                )
+                            }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(ex.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(ex.name, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    "$shortMuscle · Animated coach",
+                                    shortMuscle,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
-                                Text(
-                                    "• ${bullets.first()}",
+                                if (bullets.isNotEmpty()) Text(
+                                    bullets.first(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

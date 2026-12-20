@@ -101,6 +101,7 @@ object GamificationEngine {
         if (points.size < 2) return 0.0
         var sum = 0.0
         for (i in 1 until points.size) {
+            if (points[i].startsSegment) continue
             sum += haversineMeters(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon)
         }
         return sum
