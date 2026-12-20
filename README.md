@@ -26,6 +26,12 @@ The app provides general fitness guidance. For individual restrictions, includin
 - [St George’s University Hospitals NHS guidance on pelvic organ prolapse](https://www.stgeorges.nhs.uk/service/living-with-and-beyond-cancer-2/supporting-pelvic-health-abdominal-related-concerns-sparc/pelvic-organ-prolapse-saprc/)
 - [American Heart Association guidance on activity and high blood pressure](https://www.heart.org/en/health-topics/high-blood-pressure/changes-you-can-make-to-manage-high-blood-pressure/getting-active-to-control-high-blood-pressure)
 
+## Exercise illustrations
+
+The offline visual pack covers 73 of the 897 reference exercises and 10 of the 23 curated workout movements. Library rows show availability, and the “With illustrations” filter limits browsing to covered exercises. Unmatched movements show a visible gap.
+
+The 156 bundled still images come from [Open Exercise Illustrations at revision 2786aefa](https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732) under CC0. They are AI-generated illustrations that have not been reviewed by a qualified coach. The pose player starts paused, allows manual stepping, and can crossfade between positions. Written exercise instructions remain alongside the images. Source details and the license are bundled under `app/src/main/assets/media`.
+
 ## Dashboard artwork
 
 [alder_training_hero.jpg](app/src/main/res/drawable-nodpi/alder_training_hero.jpg) was created with the built-in ImageGen tool.

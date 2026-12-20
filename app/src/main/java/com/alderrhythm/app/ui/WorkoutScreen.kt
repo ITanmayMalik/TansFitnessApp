@@ -113,6 +113,7 @@ internal fun WorkoutScreen(
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                 Text("MOVEMENT ${slot + 1} OF ${exercises.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 AnimatedContent(targetState = rx.exercise.name, label = "Movement") { name -> Text(name, style = MaterialTheme.typography.titleLarge) }
+                ExerciseVisual(rx.exercise.id, rx.exercise.name, modifier = Modifier.fillMaxWidth(), compact = shortViewport)
                 Text(rx.exercise.directions)
                 Text("${logs.size} of ${rx.sets} sets logged · ${rx.minimum}–${rx.maximum} ${label(rx.exercise.targetUnit).lowercase()}")
                 rx.tempo?.let { Text("Tempo: $it", style = MaterialTheme.typography.bodyMedium) }

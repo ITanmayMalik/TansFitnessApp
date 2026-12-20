@@ -37,6 +37,7 @@ import com.alderrhythm.app.catalog.CatalogOrder
 import com.alderrhythm.app.catalog.ReferenceCatalog
 import com.alderrhythm.app.catalog.ReferenceExercise
 import com.alderrhythm.app.catalog.catalogLabel
+import com.alderrhythm.app.catalog.CatalogGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -49,6 +50,7 @@ private const val clinicianNote =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LibraryScreen() {
+    val media by rememberMediaCatalog()
     val assets = LocalContext.current.applicationContext.assets
     var attempt by remember { mutableIntStateOf(0) }
     val result by produceState<Result<ReferenceCatalog>?>(null, assets, attempt) {
@@ -73,6 +75,7 @@ internal fun LibraryScreen() {
     var order by rememberSaveable { mutableStateOf(CatalogOrder.CATEGORY) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var dialog by rememberSaveable { mutableStateOf<LibraryDialog?>(null) }
+    var visualsOnly by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = detailId != null) { detailId = null }
 
     val catalog = result?.getOrNull()
@@ -102,16 +105,25 @@ internal fun LibraryScreen() {
         return
     }
 
-    val groups = remember(catalog, query, category, muscle, equipment, order) {
-        catalog.browse(query, category, muscle, equipment, order)
+    val groups = remember(catalog, query, category, muscle, equipment, order, media, visualsOnly) {
+        val all = catalog.browse(query, category, muscle, equipment, order)
+        if (!visualsOnly) all
+        else all.mapNotNull { group ->
+            val matches = group.exercises.filter { media?.find(it.id) != null }
+            if (matches.isEmpty()) null else CatalogGroup(group.category, matches)
+        }
     }
     val count = groups.sumOf { it.exercises.size }
-    val narrowed = query.isNotBlank() || category != null || muscle != null || equipment != null
+    val narrowed = query.isNotBlank() || category != null || muscle != null || equipment != null || visualsOnly
+    val visualCount = remember(catalog, media) {
+        catalog.browse().sumOf { group -> group.exercises.count { media?.find(it.id) != null } }
+    }
     val reset = {
         query = ""
         category = null
         muscle = null
         equipment = null
+        visualsOnly = false
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -151,7 +163,20 @@ internal fun LibraryScreen() {
                 LibraryFilter("Category", category) { dialog = LibraryDialog.CATEGORY }
                 LibraryFilter("Muscle", muscle) { dialog = LibraryDialog.MUSCLE }
                 LibraryFilter("Equipment", equipment) { dialog = LibraryDialog.EQUIPMENT }
+                FilterChip(
+                    selected = visualsOnly,
+                    onClick = { visualsOnly = !visualsOnly },
+                    label = { Text("With illustrations") },
+                    enabled = media != null,
+                )
             }
+        }
+        if (media != null) item("visual-coverage") {
+            Text(
+                "$visualCount of ${catalog.size} exercises have illustrations",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         item("library-count") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -180,7 +205,7 @@ internal fun LibraryScreen() {
                 item("category:$name") { CatalogSection(name, group.exercises.size) }
             }
             items(group.exercises, key = { "exercise:${it.id}" }, contentType = { "exercise" }) { exercise ->
-                ExerciseRow(exercise, showCategory = group.category == null) {
+                ExerciseRow(exercise, showCategory = group.category == null, hasVisual = media?.find(exercise.id) != null) {
                     focusManager.clearFocus()
                     detailId = exercise.id
                 }
@@ -268,7 +293,7 @@ private fun CatalogSection(name: String, count: Int) {
 }
 
 @Composable
-private fun ExerciseRow(exercise: ReferenceExercise, showCategory: Boolean, onClick: () -> Unit) {
+private fun ExerciseRow(exercise: ReferenceExercise, showCategory: Boolean, hasVisual: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -276,11 +301,7 @@ private fun ExerciseRow(exercise: ReferenceExercise, showCategory: Boolean, onCl
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
-                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                    LibraryIcon(LibraryGlyph.BOOK, size = 17)
-                }
-            }
+            ExerciseThumbnail(exercise.id, exercise.name, Modifier.size(56.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(exercise.name, style = MaterialTheme.typography.titleSmall)
@@ -293,6 +314,11 @@ private fun ExerciseRow(exercise: ReferenceExercise, showCategory: Boolean, onCl
                     attributes.joinToString(" · ", transform = ::catalogLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    if (hasVisual) "Illustration available" else "Visual pending",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (hasVisual) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.width(7.dp))
@@ -440,6 +466,9 @@ private fun LibraryDetail(exercise: ReferenceExercise, onBack: () -> Unit) {
                     ExerciseFact("Force", listOf(exercise.force))
                 }
             }
+        }
+        item("detail-visual") {
+            ExerciseVisual(exercise.id, exercise.name)
         }
         item("detail-steps-heading") {
             Text(

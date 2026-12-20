@@ -1,0 +1,11 @@
+Open Exercise Illustrations · hitmanrepo/open-exercise-illustrations
+https://github.com/hitmanrepo/open-exercise-illustrations/tree/2786aefa4b36a08faeca8114e0d1eb0af3ef6732
+Source revision 2786aefa4b36a08faeca8114e0d1eb0af3ef6732
+https://raw.githubusercontent.com/hitmanrepo/open-exercise-illustrations/2786aefa4b36a08faeca8114e0d1eb0af3ef6732/exercises.json
+Source metadata SHA-256 ee79dc951c2b523c04e141c59b257b893cd7df4d492543aa1a1e8c46360c7f75
+License CC0 1.0 Universal (see LICENSE)
+The source illustrations are AI-generated and were not reviewed by a qualified coach.
+The source WebP files were resized as needed and encoded as JPEG for this offline edition.
+Each numbered or named position is a still illustration.
+Matches use normalized names or manually reviewed equivalents. Equipment and movement variants were checked.
+Coverage: 73 of 897 library exercises and 10 of 23 curated plan movements.
