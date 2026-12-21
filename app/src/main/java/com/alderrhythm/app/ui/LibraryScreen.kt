@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.alderrhythm.app.catalog.CuratedExerciseLibrary
+import com.alderrhythm.app.catalog.LibrarySection
 import com.alderrhythm.app.catalog.ReferenceCatalog
 import com.alderrhythm.app.catalog.ReferenceExercise
 import com.alderrhythm.app.coach.CoachCatalog
@@ -62,7 +64,7 @@ internal fun LibraryScreen(
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFocus by rememberSaveable { mutableStateOf<String?>(null) }
-    var includeExtended by rememberSaveable { mutableStateOf(false) }
+    var librarySection by rememberSaveable { mutableStateOf(LibrarySection.EXERCISES) }
     var routinePreview by remember { mutableStateOf<GuidedQuickWorkout?>(null) }
     var inspected by remember { mutableStateOf<LibrarySheetEntry?>(null) }
 
@@ -75,51 +77,55 @@ internal fun LibraryScreen(
         val direct = profile?.preferenceFor(id) ?: ExercisePreference()
         onPreferenceChange(id, direct.copy(reaction = reaction, reactionOverride = true))
     }
-    val showExtended = includeExtended || tab == 2
     val media by rememberMediaCatalog()
-    val catalog by remember(context, showExtended) {
-        mutableStateOf(
-            if (showExtended) {
-                runCatching { context.assets.open(ReferenceCatalog.ASSET_PATH).use(ReferenceCatalog::read) }.getOrNull()
-            } else null,
-        )
+    val catalog = remember(context) {
+        context.assets.open(ReferenceCatalog.ASSET_PATH).use(ReferenceCatalog::read)
     }
+    fun matchesQuery(id: String, name: String, muscles: String): Boolean {
+        val variations = CuratedExerciseLibrary.variations[id].orEmpty().mapNotNull(catalog::find)
+        val text = (listOf(name, muscles) + variations.map { it.name }).joinToString(" ").lowercase()
+        return searchQuery.trim().lowercase().split(Regex("\\s+")).all { it in text }
+    }
+    fun matchesSection(id: String, category: String? = null): Boolean =
+        librarySection == LibrarySection.ALL || CuratedExerciseLibrary.section(id, category) == librarySection
 
     val homeMovements = remember {
-        movements.filter { HomeTraining.canPlan(it.exercise.id) }
+        movements.filter { it.exercise.id in CuratedExerciseLibrary.guidedIds }.sortedBy { it.exercise.name }
     }
 
-    val filteredCurated = remember(searchQuery, selectedFocus, homeMovements, profile, tab) {
-        val q = searchQuery.trim().lowercase()
+    val filteredCurated = remember(searchQuery, selectedFocus, homeMovements, profile, tab, librarySection) {
         homeMovements.filter { m ->
             val focusMatch = selectedFocus == null || m.exercise.focus.name == selectedFocus
-            val textMatch = q.isEmpty() || q in m.exercise.name.lowercase() || q in targetMusclesLabel(m.exercise).lowercase()
+            val textMatch = matchesQuery(m.exercise.id, m.exercise.name, targetMusclesLabel(m.exercise)) && matchesSection(m.exercise.id)
             focusMatch && textMatch && (tab != 2 || profile?.preferenceFor(m.exercise.id)?.starred == true)
         }
     }
 
-    val filteredExtended: List<ReferenceExercise> = remember(showExtended, catalog, searchQuery, selectedFocus, profile, tab) {
-        if (!showExtended || catalog == null) emptyList()
-        else catalog!!.browse(query = searchQuery).flatMap { it.exercises }
-            .filter { ex -> tab != 2 || (profile?.preferenceFor(ex.id)?.starred == true &&
-                homeMovements.none { it.exercise.id == exercisePreferenceId(ex.id) }) }
+    val filteredExtended: List<ReferenceExercise> = remember(catalog, searchQuery, selectedFocus, profile, tab, librarySection) {
+        catalog.browse().flatMap { it.exercises }
             .filter { ex ->
-                CoachCatalog.findExact(ex.id, ex.name)?.let { HomeTraining.canPlan(it.exerciseId) } ?: true
+                if (tab == 2) profile?.preferenceFor(ex.id)?.starred == true &&
+                    homeMovements.none { it.exercise.id == exercisePreferenceId(ex.id) }
+                else ex.id in CuratedExerciseLibrary.referenceIds
             }
+            .filter { ex -> matchesSection(ex.id, ex.category) &&
+                matchesQuery(ex.id, ex.name, (ex.primaryMuscles + ex.secondaryMuscles).joinToString(" ")) }
             .filter { ex ->
                 if (selectedFocus == null) true
                 else {
                     val m = ex.primaryMuscles.joinToString(" ").lowercase()
                     when (selectedFocus) {
-                        Focus.LOWER_BODY.name -> "quad" in m || "glute" in m || "hamstring" in m || "calv" in m
+                        Focus.LOWER_BODY.name -> listOf("quad", "glute", "hamstring", "calv", "adductor", "abductor").any { it in m }
                         Focus.PUSH.name -> "chest" in m || "shoulder" in m || "tricep" in m
-                        Focus.PULL.name -> "back" in m || "lat" in m || "bicep" in m || "trap" in m
-                        Focus.CARDIO.name -> ex.category == "cardio"
-                        Focus.MOBILITY.name -> ex.category == "stretching"
+                        Focus.PULL.name -> "back" in m || "lat" in m || "bicep" in m || "trap" in m || "forearm" in m
+                        Focus.CORE.name -> "abdominal" in m
+                        Focus.CARDIO.name -> ex.category == "cardio" || ex.id == "Mountain_Climbers"
+                        Focus.MOBILITY.name -> CuratedExerciseLibrary.section(ex.id, ex.category) != LibrarySection.EXERCISES
+                        Focus.BALANCE.name -> ex.id in setOf("Kettlebell_One-Legged_Deadlift", "Kettlebell_Turkish_Get-Up_Lunge_style")
                         else -> true
                     }
                 }
-            }
+            }.sortedWith(compareBy<ReferenceExercise> { it.id !in CuratedExerciseLibrary.referenceIds }.thenBy { it.name })
     }
 
     routinePreview?.let { quick ->
@@ -148,12 +154,13 @@ internal fun LibraryScreen(
 
     if (inspected != null) {
         val item = inspected!!
+        val detailScroll = key(item.id) { rememberScrollState() }
         ModalBottomSheet(
             onDismissRequest = { inspected = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                Modifier.fillMaxWidth().verticalScroll(detailScroll).padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(item.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -164,6 +171,10 @@ internal fun LibraryScreen(
                     onReaction = { changeReaction(item.id, it) },
                     enabled = !busy && profile != null,
                 )
+                if (item.reference && item.id !in CuratedExerciseLibrary.referenceIds) {
+                    Text("This variation stays available here and can be saved to Starred.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (item.reference && movementById(exercisePreferenceId(item.id)) == null) {
                     Text("Reference favorite. This exercise is available to browse; generated plans use the guided exercise collection.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -180,6 +191,18 @@ internal fun LibraryScreen(
                 } else if (item.reference && media != null) {
                     Text("Written guide", style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val variants = CuratedExerciseLibrary.variations[item.id].orEmpty().mapNotNull(catalog::find)
+                if (variants.isNotEmpty()) {
+                    Text("Variations", style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        variants.forEach { variant ->
+                            OutlinedButton(onClick = {
+                                inspected = LibrarySheetEntry(variant.id, variant.name,
+                                    variant.primaryMuscles.joinToString(" · "), variant.steps, reference = true)
+                            }) { Text(variant.name) }
+                        }
+                    }
                 }
                 Text("Quick form cues", style = MaterialTheme.typography.titleMedium)
                 item.cues.forEach { cue ->
@@ -204,7 +227,7 @@ internal fun LibraryScreen(
                 SegmentedPillBar(
                     options = listOf("Guided", "Exercises", "Starred"),
                     selectedIndex = tab,
-                    onSelect = { tab = it },
+                    onSelect = { tab = it; librarySection = if (it == 2) LibrarySection.ALL else LibrarySection.EXERCISES },
                 )
             }
         }
@@ -291,6 +314,14 @@ internal fun LibraryScreen(
         } else {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${CuratedExerciseLibrary.size} carefully selected exercises", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LibrarySection.entries.forEach { section ->
+                            SelectionChip(selected = librarySection == section, onClick = { librarySection = section },
+                                label = { Text(section.label) })
+                        }
+                    }
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -305,6 +336,7 @@ internal fun LibraryScreen(
                             Focus.PUSH.name to "Push",
                             Focus.PULL.name to "Pull",
                             Focus.BALANCE.name to "Balance",
+                            Focus.CORE.name to "Core",
                             Focus.MOBILITY.name to "Mobility",
                             Focus.CARDIO.name to "Cardio",
                         ).forEach { (key, title) ->
@@ -316,15 +348,14 @@ internal fun LibraryScreen(
                             )
                         }
                     }
-                    if (tab != 2) SelectionChip(
-                        selected = includeExtended,
-                        onClick = { includeExtended = !includeExtended },
-                        label = { Text(if (includeExtended) "Showing extended exercise reference" else "Include extended exercise reference") },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
+
                 }
             }
 
+            if (tab != 2 && filteredCurated.isEmpty() && filteredExtended.isEmpty()) item {
+                Text("No matches. Try another section, muscle group, or search.",
+                    Modifier.padding(vertical = 18.dp), style = MaterialTheme.typography.bodyMedium)
+            }
             if (tab == 2 && filteredCurated.isEmpty() && filteredExtended.isEmpty()) item {
                 Text("Star exercises to keep them here. Your weekly plan favors suitable favorites alongside other movements.",
                     Modifier.padding(vertical = 18.dp), style = MaterialTheme.typography.bodyMedium)
@@ -383,7 +414,7 @@ internal fun LibraryScreen(
                 }
             }
 
-            if (showExtended) {
+            run {
                 items(filteredExtended, key = { "ext-${it.id}" }) { ex ->
                     val shortMuscle = ex.primaryMuscles.firstOrNull()?.replaceFirstChar { c -> c.uppercase() } ?: ex.category.replaceFirstChar { c -> c.uppercase() }
                     val bullets = ex.steps
@@ -421,6 +452,8 @@ internal fun LibraryScreen(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(ex.name, style = MaterialTheme.typography.titleMedium)
+                                if (ex.id !in CuratedExerciseLibrary.referenceIds) Text("Saved variation",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     shortMuscle,
                                     style = MaterialTheme.typography.labelSmall,
