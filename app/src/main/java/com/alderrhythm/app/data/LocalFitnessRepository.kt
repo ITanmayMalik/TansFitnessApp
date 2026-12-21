@@ -1,6 +1,8 @@
 package com.alderrhythm.app.data
 
 import com.alderrhythm.app.engine.rememberLoad
+import com.alderrhythm.app.engine.averageDifficulty
+import com.alderrhythm.app.engine.sessionTarget
 import com.alderrhythm.app.engine.withPreferredLoad
 
 import android.content.Context
@@ -213,8 +215,9 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
                 .firstOrNull { it.exercise.id == exerciseId }
             requireNotNull(replacement) { "This substitution is no longer available." }
             val exercises = workout.plan.exercises.toMutableList().apply { set(slot, replacement) }
+            val plan = workout.plan.copy(exercises = exercises)
             putWorkout(workout.copy(
-                plan = workout.plan.copy(exercises = exercises),
+                plan = plan.copy(plannedDifficulty = plan.averageDifficulty(profile)),
                 skippedSlots = workout.skippedSlots - slot,
             ))
         }
@@ -282,7 +285,10 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
                 }
             }
             records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile)))
-            putWorkout(workout.copy(plan = workout.plan.copy(exercises = revised)))
+            val plan = workout.plan.copy(exercises = revised)
+            putWorkout(workout.copy(plan = plan.copy(
+                plannedDifficulty = plan.averageDifficulty(profile), difficultyTarget = profile.sessionTarget(),
+            )))
         }
     }
 

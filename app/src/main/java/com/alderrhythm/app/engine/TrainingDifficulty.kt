@@ -12,6 +12,25 @@ internal fun Profile.trainingTarget(): Double =
     (trainingScore?.takeIf(Double::isFinite) ?: (difficultyPreset(level()) + tweak.coerceIn(-1, 1) * 0.5))
         .coerceIn(0.0, 10.0)
 
+private fun Profile.planningAge(): Int? = personal.ageYears ?: when (age) {
+    AgeRange.AGE_70_PLUS -> 70
+    else -> null
+}
+
+/** Age informs the starting ramp. Experience and feedback still determine the ongoing target. */
+internal fun Profile.startingAgeAdjustment(): Double {
+    val years = planningAge() ?: return 0.0
+    if (years < 65 || experience == Experience.REGULAR || strength.reported.isNotEmpty()) return 0.0
+    val adjustment = if (years >= 75) 0.75 else 0.5
+    return if (experience == Experience.RETURNING) adjustment / 2 else adjustment
+}
+
+internal fun Profile.sessionTarget(): Double =
+    (trainingTarget() - startingAgeAdjustment()).coerceIn(0.0, 10.0)
+
+internal fun Profile.maxUnconfirmedLoadIncrease(): Double =
+    if ((planningAge() ?: 0) >= 65 || experience != Experience.REGULAR) 0.05 else 0.10
+
 internal fun Profile.afterTrainingFeedback(feedback: Int): Profile {
     val change = when (feedback) {
         -1 -> 0.75
@@ -27,6 +46,7 @@ internal enum class ExerciseForm(val modifier: Double) {
 
 internal fun ExerciseRating.effectiveDifficulty(
     relativeLoad: Double? = null,
+    bandResistance: BandStrength? = null,
     perceivedEffort: Double? = null,
     target: Int = 0,
     unit: TargetUnit = TargetUnit.REPS,
@@ -44,6 +64,12 @@ internal fun ExerciseRating.effectiveDifficulty(
                 relativeLoad < 0.83 -> 1.0
                 relativeLoad < 0.90 -> 1.5
                 else -> 2.0
+            }
+            bandResistance != null -> when (bandResistance.ordinal) {
+                0 -> -1.0
+                1 -> -0.5
+                2 -> 0.0
+                else -> 0.5
             }
             perceivedEffort != null -> when {
                 perceivedEffort < 5 -> -1.5
@@ -83,6 +109,7 @@ internal fun Profile.exerciseDifficulty(
     }
     return rating.effectiveDifficulty(
         relativeLoad = relativeLoad(exerciseId, load),
+        bandResistance = load.band,
         perceivedEffort = effort?.toDouble(),
         target = target,
         unit = unit,
@@ -94,9 +121,9 @@ internal fun Profile.exerciseDifficulty(
 
 // Without a max or measured effort, score the intended effort of a planned set.
 private fun Profile.intendedEffort(): Int = when {
-    trainingTarget() < 3.5 -> 4
-    trainingTarget() < 5.5 -> 5
-    trainingTarget() < 8.0 -> 6
+    sessionTarget() < 3.5 -> 4
+    sessionTarget() < 5.5 -> 5
+    sessionTarget() < 8.0 -> 6
     else -> 7
 }
 

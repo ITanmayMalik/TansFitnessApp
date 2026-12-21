@@ -1,6 +1,7 @@
 package com.alderrhythm.app.media
 
 import com.alderrhythm.app.catalog.ReferenceCatalog
+import com.alderrhythm.app.coach.CoachCatalog
 import com.alderrhythm.app.engine.movements
 import java.io.File
 import javax.imageio.ImageIO
@@ -37,6 +38,19 @@ class MediaCatalogTest {
         for (id in coveredPlan) {
             assertEquals(id, plan.getValue(id).exercise.name, catalog.find(id)?.title)
         }
+    }
+
+    @Test
+    fun referenceCoachCoverageAccountsForAllCatalogEntries() {
+        val reference = ReferenceCatalog.read(File(assets, ReferenceCatalog.ASSET_PATH).inputStream())
+        val entries = reference.browse().flatMap { it.exercises }
+        val (coach, other) = entries.partition { CoachCatalog.findExact(it.id, it.name) != null }
+        val withImages = other.count { catalog.find(it.id) != null }
+        val withSequences = other.count { (catalog.find(it.id)?.frames?.size ?: 0) > 1 }
+        assertTrue(coach.map { it.id }.containsAll(listOf("Air_Bike", "Shoulder_Raise", "Ankle_Circles")))
+        assertEquals(reference.size, coach.size + withImages + other.count { catalog.find(it.id) == null })
+        println("Reference demo coverage: ${coach.size} coach, $withSequences pose sequences, " +
+            "${withImages - withSequences} single illustrations, ${other.size - withImages} written only")
     }
 
     @Test

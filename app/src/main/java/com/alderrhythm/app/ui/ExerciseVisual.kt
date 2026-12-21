@@ -81,9 +81,10 @@ internal fun ExerciseVisual(
     exerciseName: String,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    autoPlay: Boolean = false,
 ) {
     key(exerciseId) {
-        ExerciseVisualContent(exerciseId, exerciseName, modifier, compact)
+        ExerciseVisualContent(exerciseId, exerciseName, modifier, compact, autoPlay)
     }
 }
 
@@ -94,12 +95,13 @@ private fun ExerciseVisualContent(
     exerciseName: String,
     modifier: Modifier,
     compact: Boolean,
+    autoPlay: Boolean,
 ) {
     val load by rememberMediaLoad()
     val media = load.catalog?.find(exerciseId)
     val assets = LocalContext.current.applicationContext.assets
     var frame by remember(exerciseId) { mutableIntStateOf(0) }
-    var playing by remember(exerciseId) { mutableStateOf(false) }
+    var playing by remember(exerciseId, autoPlay) { mutableStateOf(autoPlay) }
     var visible by remember(exerciseId) { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     var resumed by remember(owner) { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -153,7 +155,7 @@ private fun ExerciseVisualContent(
                 }
                 else -> {
                     Text(
-                        if (media.frames.size > 1) "Movement illustrations" else "Position illustration",
+                        if (media.frames.size > 1) "Pose sequence" else "Position illustration",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Box(

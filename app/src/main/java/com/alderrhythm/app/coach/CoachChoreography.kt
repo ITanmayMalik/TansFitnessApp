@@ -1590,8 +1590,9 @@ internal object CoachCatalog {
 
     private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines() + activeDrillRoutines() + targetedRoutines()
 
-    private val byId = routines.associateBy { it.exerciseId }
-    private val bends = routines.associate { routine ->
+    private val referenceRoutines = referenceCoachRoutines()
+    private val byId = (routines + referenceRoutines).associateBy { it.exerciseId }
+    private val bends = byId.values.associate { routine ->
         routine.exerciseId to BodyModel.bends(routine.keyframes.map { it.pose }, routine.view)
     }
 
@@ -1621,7 +1622,12 @@ internal object CoachCatalog {
 
     /** Reference entries get a demo only when the exercise is an exact name match. */
     fun findExact(exerciseId: String, name: String): CoachRoutine? =
-        find(exerciseId) ?: routines.firstOrNull { it.title.equals(name, ignoreCase = true) }
+        find(exerciseId) ?: when (exerciseId) {
+            "Bicycling_Stationary" -> find("bike")
+            "Butt_Lift_Bridge" -> find("glute-bridge")
+            "Arm_Circles" -> find("arm-circles")
+            else -> routines.firstOrNull { it.title.equals(name, ignoreCase = true) }
+        }
 
     /** The pose at [rawPhase], rebuilt on the fixed-length [BodyModel] so limbs never change size. */
     fun sample(routine: CoachRoutine, rawPhase: Float): CoachSample {
@@ -2243,4 +2249,58 @@ private fun targetedRoutines(): List<CoachRoutine> {
             "Hold a long line without rolling your hips. Switch sides halfway.", prop = CoachProp.MAT),
         deadBug,
     )
+}
+
+/** Reference-only motions keep their own IDs and never enter the workout planner. */
+private fun referenceCoachRoutines(): List<CoachRoutine> {
+    val standing = standingPose(p(0.398f, 0.574f), p(0.40f, 0.432f), p(0.602f, 0.574f), p(0.60f, 0.432f))
+    fun lift(point: Vec2) = point.copy(y = point.y - 0.045f)
+    val shoulderRaise = rep(
+        "Shoulder_Raise", "Shoulder Raise", standing,
+        standing.copy(
+            shoulderL = lift(standing.shoulderL), shoulderR = lift(standing.shoulderR),
+            elbowL = lift(standing.elbowL), elbowR = lift(standing.elbowR),
+            handL = lift(standing.handL), handR = lift(standing.handR),
+        ),
+        "Stand tall with your arms relaxed.", "Lift your shoulders", "Raise toward your ears, then lower slowly.",
+        view = CoachView.FRONT,
+    )
+    val supported = sidePose(pelvis = p(0.43f, 0.50f), shoulder = p(0.46f, 0.28f),
+        hand = p(0.68f, 0.49f), elbow = p(0.55f, 0.43f), knee = p(0.44f, 0.67f), ankle = p(0.43f, 0.83f))
+    val ankle = p(0.52f, 0.80f)
+    val ankleCue = "Keep your knee still and trace a small circle with your toes."
+    val ankleCircles = CoachRoutine(
+        "Ankle_Circles", "Ankle Circles", CoachView.SIDE, CoachProp.COUNTER, CoachEquipment.NONE, 4f,
+        listOf(p(0.588f, 0.82f), p(0.562f, 0.77f), p(0.575f, 0.795f), p(0.549f, 0.86f), p(0.588f, 0.82f))
+            .mapIndexed { index, toe ->
+                CoachKeyframe(index / 4f, "Circle the toes", ankleCue, BreathPhase.STEADY,
+                    supported.copy(kneeL = p(0.48f, 0.65f), ankleL = ankle, footL = toe))
+            },
+        listOf("Use a steady support and lift one foot just off the floor.", "Reverse the circle and switch feet."),
+        "Supported ankle circles with one foot raised.", cyclic = true,
+    )
+    fun bicyclePose(leftExtended: Boolean): CoachPose {
+        val extendedKnee = p(0.42f, 0.72f)
+        val bentKnee = p(0.59f, 0.63f)
+        val extendedFoot = p(0.27f, 0.73f)
+        val bentFoot = p(0.43f, 0.63f)
+        return CoachPose(
+            head = p(0.79f, if (leftExtended) 0.68f else 0.71f), neck = p(0.74f, 0.73f),
+            shoulderL = p(0.70f, 0.755f), shoulderR = p(0.69f, 0.725f),
+            elbowL = p(if (leftExtended) 0.73f else 0.66f, 0.64f),
+            elbowR = p(if (leftExtended) 0.65f else 0.73f, 0.63f),
+            handL = p(0.80f, 0.69f), handR = p(0.79f, 0.68f), pelvis = p(0.55f, 0.815f),
+            kneeL = if (leftExtended) extendedKnee else bentKnee,
+            kneeR = if (leftExtended) bentKnee else extendedKnee,
+            ankleL = if (leftExtended) extendedFoot else bentFoot,
+            ankleR = if (leftExtended) bentFoot else extendedFoot,
+            footL = (if (leftExtended) extendedFoot else bentFoot).let { p(it.x - 0.045f, it.y - 0.03f) },
+            footR = (if (leftExtended) bentFoot else extendedFoot).let { p(it.x - 0.045f, it.y - 0.03f) },
+        )
+    }
+    val bicycle = rep("Air_Bike", "Air Bike", bicyclePose(false), bicyclePose(true),
+        "Lie on your back, with your hands beside your head.", "Switch sides",
+        "Extend one leg and turn the opposite shoulder toward the bent knee.",
+        prop = CoachProp.MAT, view = CoachView.THREE_QUARTER, cycle = 4.5f)
+    return listOf(shoulderRaise, ankleCircles, bicycle)
 }

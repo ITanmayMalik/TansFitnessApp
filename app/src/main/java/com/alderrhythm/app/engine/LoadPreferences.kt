@@ -7,6 +7,9 @@ internal fun Load.preferenceKey() = "gear:$kind:$pieces:${machine ?: ""}"
 internal fun loadChangeDifficulty(before: Load, after: Load): Double {
     if (before.kind == LoadKind.BODYWEIGHT && after.kind != LoadKind.BODYWEIGHT) return 0.75
     if (before.kind != LoadKind.BODYWEIGHT && after.kind == LoadKind.BODYWEIGHT) return -0.75
+    val oldBand = before.band
+    val newBand = after.band
+    if (oldBand != null && newBand != null) return ((newBand.ordinal - oldBand.ordinal) * 0.5).coerceIn(-1.5, 1.5)
     val old = before.grams ?: return 0.0
     val new = after.grams ?: return 0.0
     if (old <= 0 || new <= 0 || before.kind != after.kind) return 0.0

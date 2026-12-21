@@ -41,6 +41,18 @@ class CoachChoreographyTest {
     }
 
     @Test
+    fun referenceOnlyRoutinesHaveDistinctMotion() {
+        val ids = listOf("Air_Bike", "Shoulder_Raise", "Ankle_Circles")
+        val samples = ids.map { id ->
+            val routine = requireNotNull(CoachCatalog.findExact(id, id))
+            (0..20).map { CoachCatalog.sample(routine, it / 20f).pose.allLandmarks() }
+        }
+        assertEquals(ids.size, samples.distinct().size)
+        assertTrue(samples.all { frames -> frames.distinct().size >= 4 })
+        assertTrue(samples.flatten().flatten().all { it.x in 0f..1f && it.y in 0f..1f })
+    }
+
+    @Test
     fun progressiveRoutinesKeepTheRightPointsOfContact() {
         fun sample(id: String, phase: Float) = CoachCatalog.sample(requireNotNull(CoachCatalog.find(id)), phase).pose
         val splitStart = sample("split-squat", 0f)

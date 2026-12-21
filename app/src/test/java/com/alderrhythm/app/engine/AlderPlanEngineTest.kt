@@ -378,6 +378,38 @@ class AlderPlanEngineTest {
         assertTrue(workout.copy(sets = listOf(warmupSet, workSet)).hasTrainingSets())
     }
 
+    @Test fun olderBeginnerStartsWithAnAdjustedRealPlanAndCanProgress() {
+        val beginner = Profile(experience = Experience.NEW, difficulty = 2)
+        val older = beginner.copy(personal = PersonalDetails(ageYears = 76))
+        val youngerPlan = engine.weekly(beginner, emptyList()).days.first()
+        val olderPlan = engine.weekly(older, emptyList()).days.first()
+        assertTrue(olderPlan.difficultyTarget!! < youngerPlan.difficultyTarget!!)
+        assertTrue(olderPlan.at(Focus.LOWER_BODY).sets < youngerPlan.at(Focus.LOWER_BODY).sets)
+        assertEquals(olderPlan.averageDifficulty(older), requireNotNull(olderPlan.plannedDifficulty), 0.0001)
+        assertTrue(older.afterTrainingFeedback(-1).sessionTarget() > older.sessionTarget())
+        val experienced = older.copy(experience = Experience.REGULAR)
+        assertEquals(experienced.trainingTarget(), experienced.sessionTarget(), 0.0)
+    }
+
+    @Test fun tooHardFeedbackAndLowerProfileTargetAreNotOverriddenByTrainingHistory() {
+        val profile = Profile(experience = Experience.REGULAR, difficulty = 2)
+        val push = guidedQuickWorkouts.first { it.id == "chest" }
+        val prior = requireNotNull(engine.buildGuidedSession(push, profile, emptyList()))
+        val movement = prior.at(Focus.PUSH)
+        val slot = prior.exercises.indexOf(movement)
+        val done = List(movement.sets) { SetLog(slot, movement.exercise, movement.load, movement.maximum, 5, 1L) }
+        val workout = Workout("prior", 1L, prior, CheckIn(), done, 2L)
+        val right = requireNotNull(engine.buildGuidedSession(push, profile, listOf(workout.copy(feedback = 0))))
+        assertEquals(movement.target(), right.at(Focus.PUSH).target())
+        val easierProfile = profile.afterTrainingFeedback(1)
+        val easier = requireNotNull(engine.buildGuidedSession(push, easierProfile, listOf(workout.copy(feedback = 1))))
+        assertTrue(easier.at(Focus.PUSH).sets < movement.sets || easier.at(Focus.PUSH).target() < movement.target())
+        val changedProfile = profile.copy(difficulty = 0)
+        val afterProfileEdit = requireNotNull(engine.buildGuidedSession(push, changedProfile, listOf(workout)))
+        assertTrue(afterProfileEdit.at(Focus.PUSH).sets < movement.sets ||
+            afterProfileEdit.at(Focus.PUSH).target() < movement.target())
+    }
+
     private fun buildHistory(profile: Profile, sessions: Int): List<Workout> {
         val history = mutableListOf<Workout>()
         repeat(sessions) { i ->

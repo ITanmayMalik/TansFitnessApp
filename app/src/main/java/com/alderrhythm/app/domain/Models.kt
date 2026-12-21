@@ -166,6 +166,8 @@ data class SessionPlan(
     val exercises: List<Prescription>,
     val lighter: Boolean = false,
     val guidedId: String? = null,
+    val plannedDifficulty: Double? = null,
+    val difficultyTarget: Double? = null,
 )
 
 data class WeeklyPlan(

@@ -36,6 +36,7 @@ private data class LibrarySheetEntry(
     val name: String,
     val subtitle: String,
     val cues: List<String>,
+    val reference: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -99,7 +100,6 @@ internal fun LibraryScreen(
                     }
                 }
             }
-            .take(60)
     }
 
     routinePreview?.let { quick ->
@@ -145,7 +145,11 @@ internal fun LibraryScreen(
                         reducedMotion = reducedMotion,
                     )
                 } else if (media?.find(item.id) != null) {
-                    ExerciseVisual(exerciseId = item.id, exerciseName = item.name)
+                    ExerciseVisual(exerciseId = item.id, exerciseName = item.name,
+                        autoPlay = !reducedMotion)
+                } else if (item.reference && media != null) {
+                    Text("Written guide", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("Quick form cues", style = MaterialTheme.typography.titleMedium)
                 item.cues.forEach { cue ->
@@ -356,6 +360,7 @@ internal fun LibraryScreen(
                                     name = ex.name,
                                     subtitle = "$shortMuscle · ${ex.equipment.replaceFirstChar { c -> c.uppercase() }}",
                                     cues = bullets,
+                                    reference = true,
                                 )
                             },
                         shape = RoundedCornerShape(20.dp),

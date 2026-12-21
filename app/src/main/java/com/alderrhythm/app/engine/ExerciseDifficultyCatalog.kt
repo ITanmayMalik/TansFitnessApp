@@ -79,7 +79,7 @@ superman|2|1.0|3.5|BW
 plank|4|2.5|6.5|BW
 bird-dog|2|1.0|3.5|BW
 arm-circles|1|0.5|2.0|M
-standing-calf-raise|5|3.5|7.0|W
+standing-calf-raise|2.5|1.5|4.0|BW
 prone-w|2|1.0|3.5|BW
 standing-ankle-rock|1|0.5|2.0|M
 bulgarian-split-squat|7|5.5|9.5|W
@@ -171,7 +171,7 @@ Body-Up|6|4.5|8.0|BW
 Bodyweight_Squat|4|2.5|6.0|BW
 Bodyweight_Walking_Lunge|5|3.5|7.0|BW
 Bottoms-Up_Clean_From_The_Hang_Position|8|6.5|9.5|W
-Bottoms_Up|6|4.5|8.0|W
+Bottoms_Up|6|4.5|8.0|BW
 Brachialis-SMR|1|0.5|2.0|M
 Bradford_Rocky_Presses|6|4.5|8.5|W
 Burpees|7|5.5|9.5|BW
@@ -215,7 +215,7 @@ Concentration_Curls|4|2.5|5.5|W
 Cross-Body_Crunch|3|2.0|4.5|BW
 Cross_Body_Hammer_Curl|4|2.5|6.0|W
 Cross_Over_-_With_Bands|3|1.5|4.5|W
-Crossover_Reverse_Lunge|5|3.5|7.5|W
+Crossover_Reverse_Lunge|5|3.5|7.5|BW
 Crunch_-_Hands_Overhead|3|2.0|4.5|BW
 Crunch_-_Legs_On_Exercise_Ball|3|2.0|4.5|BW
 Crunches|3|2.0|4.5|BW
@@ -467,7 +467,7 @@ Overhead_Lat|1|0.5|2.0|M
 Overhead_Slam|6|4.5|8.0|W
 Overhead_Squat|9|7.5|10.0|W
 Overhead_Stretch|1|0.5|2.0|M
-Overhead_Triceps|4|2.5|6.0|W
+Overhead_Triceps|1.5|0.5|3.0|M
 Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench|3|1.5|4.5|W
 Palms-Down_Wrist_Curl_Over_A_Bench|3|1.5|4.5|W
 Palms-Up_Barbell_Wrist_Curl_Over_A_Bench|3|1.5|4.5|W
@@ -555,7 +555,7 @@ See-Saw_Press_Alternating_Side_Press|5|3.5|7.5|W
 Shadow_Boxing|4|2.5|6.0|BW
 Shoulder_Circles|1|0.5|2.0|M
 Shoulder_Press_-_With_Bands|3|1.5|5.0|W
-Shoulder_Raise|4|2.5|5.5|W
+Shoulder_Raise|1|0.5|2.0|M
 Shoulder_Stretch|1|0.5|2.0|M
 Side-Lying_Floor_Stretch|1|0.5|2.0|M
 Side_Bridge|4|2.5|6.0|BW
@@ -628,7 +628,7 @@ Standing_Soleus_And_Achilles_Stretch|1|0.5|2.0|M
 Standing_Toe_Touches|1|0.5|2.0|M
 Standing_Towel_Triceps_Extension|4|2.5|5.5|BW
 Star_Jump|7|5.5|9.0|BW
-Step-up_with_Knee_Raise|5|3.5|7.5|W
+Step-up_with_Knee_Raise|5|3.5|7.5|BW
 Stiff-Legged_Barbell_Deadlift|7|5.5|9.5|W
 Stiff-Legged_Dumbbell_Deadlift|6|4.5|8.5|W
 Stiff_Leg_Barbell_Good_Morning|6|4.5|9.0|W
@@ -672,7 +672,7 @@ Wide-Grip_Standing_Barbell_Curl|4|2.5|6.5|W
 Wide_Stance_Barbell_Squat|7|5.5|10.0|W
 Wide_Stance_Stiff_Legs|7|5.5|9.5|W
 Wind_Sprints|5|3.5|7.0|BW
-Windmills|5|3.5|7.5|W
+Windmills|3|2.0|5.0|BW
 Worlds_Greatest_Stretch|2|1.0|3.5|M
 Wrist_Circles|0|0.0|0.5|M
 Wrist_Rotations_with_Straight_Bar|3|1.5|4.5|W
