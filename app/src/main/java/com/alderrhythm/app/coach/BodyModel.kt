@@ -54,7 +54,7 @@ internal object BodyModel {
         return Bends(
             bend(-1f) { pose, root -> jointSide(root.shoulderL, pose.handL, pose.elbowL) },
             bend(if (view == CoachView.FRONT) 1f else -1f) { pose, root -> jointSide(root.shoulderR, pose.handR, pose.elbowR) },
-            bend(1f) { pose, root -> jointSide(root.hipL, pose.ankleL, pose.kneeL) },
+            bend(if (view == CoachView.FRONT) -1f else 1f) { pose, root -> jointSide(root.hipL, pose.ankleL, pose.kneeL) },
             bend(1f) { pose, root -> jointSide(root.hipR, pose.ankleR, pose.kneeR) },
         )
     }

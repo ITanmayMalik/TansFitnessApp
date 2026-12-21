@@ -21,8 +21,10 @@ internal fun equipmentPose(
     hip: Vec2 = ep(.50f, .51f), spine: Float = 180f, front: Boolean = false,
     upperL: Float = 0f, foreL: Float = 0f,
     upperR: Float = upperL, foreR: Float = foreL,
-    kneeL: Vec2 = ep(.45f, .677f), ankleL: Vec2 = ep(.45f, .843f),
-    kneeR: Vec2 = ep(.55f, .677f), ankleR: Vec2 = ep(.55f, .843f),
+    kneeL: Vec2 = if (front) ep(.45f, .677f) else ep(.506f, .677f),
+    ankleL: Vec2 = if (front) ep(.45f, .843f) else ep(.50f, .843f),
+    kneeR: Vec2 = if (front) ep(.55f, .677f) else ep(.494f, .677f),
+    ankleR: Vec2 = if (front) ep(.55f, .843f) else ep(.488f, .843f),
     gripL: Float = 0f, gripR: Float = gripL,
 ): CoachPose {
     val shoulder = polar(hip, BodyModel.TORSO, spine)
@@ -194,7 +196,7 @@ private fun referenceOverheadPressRoutines(): List<CoachRoutine> {
     )
     return specs.map { spec ->
         val front = !spec.sideView
-        val hipY = if (spec.floor) .79f else if (spec.seated) .64f else .55f
+        val hipY = if (spec.floor) .79f else if (spec.seated) .64f else .51f
         val hip = ep(.5f, hipY)
         fun pose(left: Float, right: Float, behind: Boolean = false): CoachPose {
             val arnold = spec.style == PressStyle.ARNOLD
@@ -207,10 +209,10 @@ private fun referenceOverheadPressRoutines(): List<CoachRoutine> {
                 PressStyle.SEESAW, PressStyle.SIDE, PressStyle.PARA -> (left - right) * 11f
                 else -> 0f
             }
-            val kneeL = when { spec.floor -> ep(.32f,.79f); spec.seated -> ep(.36f,.67f); else -> ep(.445f,.69f) }
-            val kneeR = when { spec.floor -> ep(.68f,.79f); spec.seated -> ep(.64f,.67f); else -> ep(.555f,.69f) }
-            val ankleL = when { spec.floor -> ep(.16f,.82f); spec.seated && !front -> ep(.65f,.83f); else -> ep(kneeL.x,.843f) }
-            val ankleR = when { spec.floor -> ep(.84f,.82f); spec.seated && !front -> ep(.64f,.83f); else -> ep(kneeR.x,.843f) }
+            val kneeL = when { spec.floor -> ep(.32f,.79f); spec.seated -> ep(.36f,.67f); front -> ep(.445f,.677f); else -> ep(.506f,.677f) }
+            val kneeR = when { spec.floor -> ep(.68f,.79f); spec.seated -> ep(.64f,.67f); front -> ep(.555f,.677f); else -> ep(.494f,.677f) }
+            val ankleL = when { spec.floor -> ep(.16f,.82f); spec.seated && !front -> ep(.65f,.83f); front -> ep(kneeL.x,.843f); else -> ep(.50f,.843f) }
+            val ankleR = when { spec.floor -> ep(.84f,.82f); spec.seated && !front -> ep(.64f,.83f); front -> ep(kneeR.x,.843f); else -> ep(.488f,.843f) }
             var result = equipmentPose(hip,180f + lean,front,
                 upperL,foreL + (if (spec.sideView) 3f else 0f),
                 if (front) upperR else -upperL, if (front) foreR else -foreL,
@@ -343,17 +345,17 @@ private fun referenceTricepsRoutines():List<CoachRoutine> {
         val seated=spec.setup in listOf(TricepsSetup.SEATED_OVERHEAD,TricepsSetup.SEATED_KICKBACK)
         val spine=when(spec.setup){TricepsSetup.DECLINE->288f;TricepsSetup.INCLINE->235f;TricepsSetup.LYING->270f;
             TricepsSetup.KICKBACK,TricepsSetup.SEATED_KICKBACK->110f;else->180f}
-        val hip=ep(if(kick).39f else if(lying).56f else .5f,if(lying||seated).64f else .55f)
+        val hip=ep(if(kick).39f else if(lying).56f else .5f,if(lying||seated).64f else .51f)
         val shoulder=polar(hip,.22f,spine)
         fun pose(t:Float):CoachPose {
             val upper=if(kick)-80f else if(lying)175f else 178f
             val fore=if(kick) -87f*t else if(lying) -90f-90f*t else -90f-90f*t
             var result=equipmentPose(hip,spine,false,upperL=upper,foreL=fore,
                 upperR=upper,foreR=fore,
-                kneeL=if(lying||seated)hip.offset(.155f,.025f)else ep(.47f,.69f),
-                ankleL=if(lying||seated)ep(hip.x+.17f,.835f)else ep(.47f,.835f),
-                kneeR=if(lying||seated)hip.offset(.145f,.033f)else ep(.45f,.69f),
-                ankleR=if(lying||seated)ep(hip.x+.155f,.835f)else ep(.45f,.835f),
+                kneeL=if(lying||seated)hip.offset(.155f,.025f)else ep(.506f,.677f),
+                ankleL=if(lying||seated)ep(hip.x+.17f,.835f)else ep(.50f,.843f),
+                kneeR=if(lying||seated)hip.offset(.145f,.033f)else ep(.496f,.677f),
+                ankleR=if(lying||seated)ep(hip.x+.155f,.835f)else ep(.49f,.843f),
                 gripL=if(spec.pronated)180f else 90f,gripR=if(spec.pronated)180f else 90f)
             if(lying) {
                 val elbow=shoulder.offset(if(spec.behind)-.025f else if(spec.chin).075f else .005f,-.12f)
@@ -432,13 +434,13 @@ private fun referenceLowerBodyRoutines():List<CoachRoutine> {
                 spine=180f-(if(front)0f else if(spec.id=="Clean_Deadlift")68f*t else 76f*t)
                 kneeL=ep(if(front).5f-spec.stance else .56f,.68f+.035f*t)
                 kneeR=ep(if(front).5f+spec.stance else .54f,.685f+.035f*t)
-                if(spec.action==LegAction.SINGLE_HINGE){ankleR=ep(.50f-.29f*t,.838f-.28f*t);kneeR=hip.offset(-.16f,-.025f)}
+                if(spec.action==LegAction.SINGLE_HINGE){ankleR=ep(.50f-.31f*t,.838f-.28f*t);kneeR=hip.lerp(ankleR,.5f).offset(0f,.012f)}
             }else if(lunge){
                 val spread=if(spec.action==LegAction.SPLIT)1f else t
                 hip=ep(.48f,.51f+.15f*t)
                 val reverse=spec.action==LegAction.REVERSE_LUNGE
                 ankleL=ep(.52f+if(reverse)0f else .19f*spread,.838f)
-                ankleR=ep(.49f-if(reverse||spec.action==LegAction.SPLIT).19f*spread else 0f,if(spec.bench).715f else .838f)
+                ankleR=ep(.49f-if(reverse||spec.action==LegAction.SPLIT||spec.action==LegAction.WALKING_LUNGE).19f*spread else 0f,if(spec.bench).715f else .838f)
                 if(reverse)hip=hip.offset(-.08f*t)
                 kneeL=ep(.68f,.68f)
                 kneeR=ep(.41f,.785f)
@@ -602,7 +604,7 @@ private fun referenceRaiseRoutines():List<CoachRoutine> {
     )
     return specs.map { spec ->
         val front=spec.action==RaiseAction.LATERAL||spec.action==RaiseAction.SCAPTION||spec.action==RaiseAction.SHRUG
-        val hip=ep(.50f,if(spec.seated).64f else .55f)
+        val hip=ep(.50f,if(spec.seated).64f else .51f)
         val spine=if(spec.incline&&spec.seated)205f else if(spec.incline)170f else 180f
         fun pose(t:Float,lateral:Boolean=front,right:Float=t):CoachPose {
             val angle=if(spec.action==RaiseAction.ABOVE_HEAD)172f else if(spec.action==RaiseAction.SCAPTION)75f else 90f
@@ -614,10 +616,10 @@ private fun referenceRaiseRoutines():List<CoachRoutine> {
                 foreL=if(lateral)base-move+8f else base+move-8f,
                 upperR=if(front)-base+if(shrug)0f else angle*right else base+if(shrug)0f else angle*right,
                 foreR=if(front)-base+if(shrug)-8f else angle*right-8f else base+if(shrug)-8f else angle*right-8f,
-                kneeL=if(spec.seated)hip.offset(if(front)-.14f else .16f,.03f)else ep(if(spec.wide).33f else .44f,.69f),
-                ankleL=if(spec.seated)ep(if(front).36f else .67f,.838f)else ep(if(spec.wide).33f else .44f,.838f),
-                kneeR=if(spec.seated)hip.offset(if(front).14f else .15f,.03f)else ep(if(spec.wide).67f else .56f,.69f),
-                ankleR=if(spec.seated)ep(if(front).64f else .65f,.838f)else ep(if(spec.wide).67f else .56f,.838f),
+                kneeL=if(spec.seated)hip.offset(if(front)-.14f else .16f,.03f)else if(front)ep(if(spec.wide).33f else .44f,.677f)else ep(.508f,.677f),
+                ankleL=if(spec.seated)ep(if(front).36f else .67f,.838f)else if(front)ep(if(spec.wide).33f else .44f,.843f)else ep(.50f,.843f),
+                kneeR=if(spec.seated)hip.offset(if(front).14f else .15f,.03f)else if(front)ep(if(spec.wide).67f else .56f,.677f)else ep(.496f,.677f),
+                ankleR=if(spec.seated)ep(if(spec.wide).64f else .65f,.838f)else if(front)ep(if(spec.wide).67f else .56f,.843f)else ep(.49f,.843f),
                 gripL=if(spec.action==RaiseAction.LATERAL)12f*t else 0f,
                 gripR=if(spec.action==RaiseAction.LATERAL)-12f*right else 0f)
             if(shrug){

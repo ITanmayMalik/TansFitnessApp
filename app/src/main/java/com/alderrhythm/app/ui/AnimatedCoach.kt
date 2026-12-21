@@ -51,32 +51,33 @@ private data class CoachPalette(
     val plankLine: Color,
     val shadow: Color,
     val shadowStrong: Color,
-    // Studio 3-stop volumetric skin tones (near + recessed far side)
-    val skinLight: Color,
-    val skinMid: Color,
-    val skinShadow: Color,
-    val skinBackLight: Color,
-    val skinBackMid: Color,
-    val skinBackShadow: Color,
-    // Fitted heather-gray athletic shirt
+    // Clean studio 3-stop sculpted tones (near + recessed far side)
+    val limbLight: Color,
+    val limbMid: Color,
+    val limbShadow: Color,
+    val limbBackLight: Color,
+    val limbBackMid: Color,
+    val limbBackShadow: Color,
+    // Smooth torso athletic shell (heather-gray upper, matte charcoal lower)
     val shirtLight: Color,
     val shirtMid: Color,
     val shirtShadow: Color,
-    val shirtBack: Color,
-    // Fitted matte charcoal/black athletic shorts
     val shortsLight: Color,
     val shortsMid: Color,
     val shortsShadow: Color,
-    val shortsBackLight: Color,
-    val shortsBackMid: Color,
-    val shortsBackShadow: Color,
-    // Short dark hair + features
+    // Visible spherical articulated ball joints
+    val jointLight: Color,
+    val jointMid: Color,
+    val jointDark: Color,
+    val jointRing: Color,
+    val jointBackLight: Color,
+    val jointBackMid: Color,
+    val jointBackDark: Color,
+    // Hair + subtle head accents
     val hairBase: Color,
     val hairHighlight: Color,
     val hairShadow: Color,
-    // Socks + cushioned athletic trainers
-    val sockLight: Color,
-    val sockShadow: Color,
+    // Trainers
     val shoeUpperLight: Color,
     val shoeUpperDark: Color,
     val shoeSole: Color,
@@ -115,30 +116,31 @@ private fun rememberCoachPalette(): CoachPalette {
                 floorBottom = Color(0xFF1B1917),
                 plankLine = Color(0x22FFFFFF),
                 shadow = Color(0x48000000),
-                shadowStrong = Color(0x72000000),
-                skinLight = Color(0xFFF0C6A8),
-                skinMid = Color(0xFFD9A27F),
-                skinShadow = Color(0xFFA77151),
-                skinBackLight = Color(0xFFD4A486),
-                skinBackMid = Color(0xFFBA8464),
-                skinBackShadow = Color(0xFF8A593E),
-                shirtLight = Color(0xFFB4B9C3),
-                shirtMid = Color(0xFF888F9B),
-                shirtShadow = Color(0xFF5D636F),
-                shirtBack = Color(0xFF535864),
-                shortsLight = Color(0xFF3E424E),
-                shortsMid = Color(0xFF242730),
-                shortsShadow = Color(0xFF111319),
-                shortsBackLight = Color(0xFF2E323C),
-                shortsBackMid = Color(0xFF1B1D24),
-                shortsBackShadow = Color(0xFF0C0D11),
-                hairBase = Color(0xFF221D1C),
-                hairHighlight = Color(0xFF4F4644),
-                hairShadow = Color(0xFF120F0E),
-                sockLight = Color(0xFFECEEF1),
-                sockShadow = Color(0xFFB8BEC7),
-                shoeUpperLight = Color(0xFFCFD4DC),
-                shoeUpperDark = Color(0xFF8D95A2),
+                shadowStrong = Color(0x70000000),
+                limbLight = Color(0xFFE7C7AE),
+                limbMid = Color(0xFFCF9E7E),
+                limbShadow = Color(0xFF9E6E52),
+                limbBackLight = Color(0xFFCBA68B),
+                limbBackMid = Color(0xFFAF8062),
+                limbBackShadow = Color(0xFF81563C),
+                shirtLight = Color(0xFFBCC2CC),
+                shirtMid = Color(0xFF8E95A3),
+                shirtShadow = Color(0xFF5F6674),
+                shortsLight = Color(0xFF424756),
+                shortsMid = Color(0xFF262A34),
+                shortsShadow = Color(0xFF13161D),
+                jointLight = Color(0xFF8EE2EE),
+                jointMid = Color(0xFF2F9FB3),
+                jointDark = Color(0xFF185663),
+                jointRing = Color(0xFFE6FAFD),
+                jointBackLight = Color(0xFF6AB2BE),
+                jointBackMid = Color(0xFF257786),
+                jointBackDark = Color(0xFF123E47),
+                hairBase = Color(0xFF241F1E),
+                hairHighlight = Color(0xFF544B48),
+                hairShadow = Color(0xFF13100F),
+                shoeUpperLight = Color(0xFFD5DAE2),
+                shoeUpperDark = Color(0xFF8E96A4),
                 shoeSole = Color(0xFFF4F6F9),
                 shoeTread = Color(0xFF333844),
                 propPadLight = Color(0xFF454A56),
@@ -151,52 +153,53 @@ private fun rememberCoachPalette(): CoachPalette {
                 matEdge = Color(0xFF232833),
                 metalLight = Color(0xFFEDF0F5),
                 metalDark = Color(0xFF6B7280),
-                equipLight = Color(0xFF505664),
+                equipLight = Color(0xFF545B6A),
                 equipDark = Color(0xFF1B1E25),
                 equipAccent = Color(0xFF8B94A6),
                 woodLight = Color(0xFFD5A979),
                 woodDark = Color(0xFF8F6239),
-                band = Color(0xFF2D8C9E),
-                bandHighlight = Color(0xFF69BFD0),
+                band = Color(0xFF2F9FB3),
+                bandHighlight = Color(0xFF8EE2EE),
             )
         } else {
             CoachPalette(
                 wallCenter = Color(0xFFF8F6F2),
-                wallEdge = Color(0xFFE7E3DC),
+                wallEdge = Color(0xFFE8E4DD),
                 baseboard = Color(0xFFF2EFEA),
                 baseboardShade = Color(0xFFCFCAC1),
-                floorTop = Color(0xFFDFC7A9),
-                floorBottom = Color(0xFFCBA982),
-                plankLine = Color(0x2A7E5B37),
-                shadow = Color(0x26261A0E),
-                shadowStrong = Color(0x4620150B),
-                skinLight = Color(0xFFF4CEB3),
-                skinMid = Color(0xFFE0A986),
-                skinShadow = Color(0xFFB37A58),
-                skinBackLight = Color(0xFFD8AC8E),
-                skinBackMid = Color(0xFFC08A68),
-                skinBackShadow = Color(0xFF925E40),
-                shirtLight = Color(0xFFB5BAC3),
-                shirtMid = Color(0xFF878E99),
-                shirtShadow = Color(0xFF59606B),
-                shirtBack = Color(0xFF4F5560),
-                shortsLight = Color(0xFF3E424E),
-                shortsMid = Color(0xFF22252E),
-                shortsShadow = Color(0xFF101218),
-                shortsBackLight = Color(0xFF2F333E),
-                shortsBackMid = Color(0xFF191B22),
-                shortsBackShadow = Color(0xFF0C0E13),
-                hairBase = Color(0xFF241E1C),
-                hairHighlight = Color(0xFF5A4E49),
+                floorTop = Color(0xFFE1CCB0),
+                floorBottom = Color(0xFFCDAE89),
+                plankLine = Color(0x287E5B37),
+                shadow = Color(0x24261A0E),
+                shadowStrong = Color(0x4220150B),
+                limbLight = Color(0xFFF0D2BA),
+                limbMid = Color(0xFFDAA987),
+                limbShadow = Color(0xFFAD7A59),
+                limbBackLight = Color(0xFFD2AE93),
+                limbBackMid = Color(0xFFB98969),
+                limbBackShadow = Color(0xFF8C5D41),
+                shirtLight = Color(0xFFBEC3CD),
+                shirtMid = Color(0xFF9097A5),
+                shirtShadow = Color(0xFF616876),
+                shortsLight = Color(0xFF424756),
+                shortsMid = Color(0xFF252933),
+                shortsShadow = Color(0xFF12141B),
+                jointLight = Color(0xFF7FD6E3),
+                jointMid = Color(0xFF21889B),
+                jointDark = Color(0xFF124D59),
+                jointRing = Color(0xFFFFFFFF),
+                jointBackLight = Color(0xFF64ABB6),
+                jointBackMid = Color(0xFF1E6B79),
+                jointBackDark = Color(0xFF103B43),
+                hairBase = Color(0xFF26201E),
+                hairHighlight = Color(0xFF5D514B),
                 hairShadow = Color(0xFF14100F),
-                sockLight = Color(0xFFF9FAFB),
-                sockShadow = Color(0xFFC7CDD6),
-                shoeUpperLight = Color(0xFFD4D8DF),
-                shoeUpperDark = Color(0xFF939BA7),
+                shoeUpperLight = Color(0xFFD9DDE4),
+                shoeUpperDark = Color(0xFF959DA9),
                 shoeSole = Color(0xFFFFFFFF),
-                shoeTread = Color(0xFF4A505C),
-                propPadLight = Color(0xFF404552),
-                propPadDark = Color(0xFF1A1C23),
+                shoeTread = Color(0xFF4B515E),
+                propPadLight = Color(0xFF424754),
+                propPadDark = Color(0xFF1B1D24),
                 propFrameLight = Color(0xFF9DA5B2),
                 propFrameDark = Color(0xFF494F5D),
                 wallProp = Color(0xFFEBE7E0),
@@ -205,13 +208,13 @@ private fun rememberCoachPalette(): CoachPalette {
                 matEdge = Color(0xFF2C323D),
                 metalLight = Color(0xFFF3F5F8),
                 metalDark = Color(0xFF6B7280),
-                equipLight = Color(0xFF4B515F),
+                equipLight = Color(0xFF505664),
                 equipDark = Color(0xFF181B22),
                 equipAccent = Color(0xFF7D8698),
                 woodLight = Color(0xFFD7AA78),
                 woodDark = Color(0xFF946438),
-                band = Color(0xFF267B8C),
-                bandHighlight = Color(0xFF64B8C9),
+                band = Color(0xFF21889B),
+                bandHighlight = Color(0xFF7FD6E3),
             )
         }
     }
@@ -255,7 +258,7 @@ private fun rememberCoachClock(
     return phase to visible
 }
 
-/** The live 60 FPS studio-lit pure-code coach. Tap to pause, use arrows to step through poses. */
+/** The live 60 FPS articulated studio coach. Tap to pause, use arrows to step through poses. */
 @Composable
 internal fun AnimatedCoachCard(
     exerciseId: String,
@@ -301,7 +304,7 @@ internal fun AnimatedCoachCard(
                         }.semantics { contentDescription = routine.accessibilityDescription },
                 ) {
                     val progress = phase.floatValue
-                    drawCoachScene(routine, CoachCatalog.sample(routine, progress).pose, palette, progress, minimal = false)
+                    drawCoachScene(routine, CoachCatalog.sample(routine, progress).pose, palette, minimal = false)
                 }
                 Row(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp),
@@ -363,20 +366,18 @@ internal fun AnimatedCoachThumbnail(
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val shown = if (moving) phase.floatValue else 0.35f
-            drawCoachScene(routine, CoachCatalog.sample(routine, shown).pose, palette, shown, minimal = true)
+            drawCoachScene(routine, CoachCatalog.sample(routine, shown).pose, palette, minimal = true)
         }
     }
 }
 
-// Fixed top-front-left studio key light direction for consistent 3D shading with zero flicker
-private val KEY_LIGHT_X = -0.45f
-private val KEY_LIGHT_Y = -0.89f
+private const val KEY_LIGHT_X = -0.45f
+private const val KEY_LIGHT_Y = -0.89f
 
 private fun DrawScope.drawCoachScene(
     routine: CoachRoutine,
     pose: CoachPose,
     pal: CoachPalette,
-    phase: Float,
     minimal: Boolean,
 ) {
     val s = minOf(size.width, size.height)
@@ -388,24 +389,24 @@ private fun DrawScope.drawCoachScene(
         val u = zs / 400f
         val floorY = pt(Vec2(0f, STUDIO_FLOOR_Y)).y
 
-        // 1. Locked-off minimalist fitness studio backdrop (wall + baseboard + oak floor planks)
+        // 1. Locked-off studio backdrop (zero camera shake)
         drawStudioBackdrop(s, floorY, u, pal, minimal)
 
-        // 2. Multi-point grounded contact shadows beneath feet and pelvis/mat
+        // 2. Grounded soft contact shadows
         drawContactShadows(routine, pose, pal, zs, ::pt, floorY)
 
-        // 3. Props behind the athlete (bench, chair, wall, mat, machines, etc.)
+        // 3. Props behind athlete
         drawProp(routine, pose, pal, zs, ::pt, floorY, u)
 
         val front = routine.view == CoachView.FRONT
-        val breathe = pose.chestExpansion * zs * 0.45f
+        val breathe = pose.chestExpansion * zs * 0.35f
         val facing = sideFacing(pose)
 
         if (routine.equipment == CoachEquipment.RESISTANCE_BAND && routine.exerciseId == "band-row") {
             drawBandLine(pt(pose.footL), pt(pose.handL), zs * 0.011f, pal)
         }
 
-        // 4. Far side limbs (recessed slightly darker for strong 3D depth separation)
+        // 4. Far side limbs + joints (recessed slightly darker for crisp depth separation)
         if (!front) {
             drawLeg(
                 hip = pt(pose.pelvis),
@@ -414,127 +415,82 @@ private fun DrawScope.drawCoachScene(
                 toe = pt(pose.footR),
                 zs = zs,
                 facing = facing,
-                skinH = pal.skinBackLight,
-                skinM = pal.skinBackMid,
-                skinS = pal.skinBackShadow,
-                shortH = pal.shortsBackLight,
-                shortM = pal.shortsBackMid,
-                shortS = pal.shortsBackShadow,
-                sockH = pal.sockShadow,
-                sockS = pal.sockShadow.copy(alpha = 0.85f),
-                shoeLight = pal.shoeUpperDark,
-                shoeDark = pal.shoeTread,
-                sole = pal.shoeSole.copy(alpha = 0.86f),
-                tread = pal.shoeTread,
-                scale = 0.96f,
+                skinH = pal.limbBackLight, skinM = pal.limbBackMid, skinS = pal.limbBackShadow,
+                shortH = pal.shortsMid, shortM = pal.shortsShadow, shortS = pal.shortsShadow,
+                jH = pal.jointBackLight, jM = pal.jointBackMid, jD = pal.jointBackDark, jRing = pal.jointRing,
+                shoeLight = pal.shoeUpperDark, shoeDark = pal.shoeTread,
+                sole = pal.shoeSole.copy(alpha = 0.88f), tread = pal.shoeTread,
+                scale = 0.95f, minimal = minimal,
             )
             drawArm(
                 shoulder = pt(pose.shoulderR),
                 elbow = pt(pose.elbowR),
                 hand = pt(pose.handR),
                 zs = zs,
-                gripAngle = pose.gripAngleR,
-                skinH = pal.skinBackLight,
-                skinM = pal.skinBackMid,
-                skinS = pal.skinBackShadow,
-                sleeveH = pal.shirtBack,
-                sleeveM = pal.shirtShadow,
-                sleeveS = pal.shirtBack.copy(alpha = 0.95f),
-                scale = 0.95f,
+                skinH = pal.limbBackLight, skinM = pal.limbBackMid, skinS = pal.limbBackShadow,
+                sleeveH = pal.shirtMid, sleeveM = pal.shirtShadow, sleeveS = pal.shirtShadow,
+                jH = pal.jointBackLight, jM = pal.jointBackMid, jD = pal.jointBackDark, jRing = pal.jointRing,
+                scale = 0.94f, minimal = minimal,
             )
             if (routine.equipment == CoachEquipment.DUMBBELL_PAIR) {
-                rotate(pose.gripAngleR, pt(pose.handR)) { drawDumbbell(pt(pose.handR), zs * 0.080f, pal) }
+                rotate(pose.gripAngleR, pt(pose.handR)) { drawDumbbell(pt(pose.handR), zs * 0.078f, pal) }
             }
         }
 
-        // 5. Volumetric torso (fitted heather-gray athletic tee + matte charcoal training shorts)
+        // 5. Smooth rounded organic torso (no sharp chest or shoulder corners)
         drawTorso(pose, front, facing, pal, zs, breathe, ::pt)
 
-        // 6. Near leg (and both legs in front view)
+        // 6. Neck + centered sculpted 3D head + visible neck ball joint
+        drawHead(pose, front, facing, pal, zs, minimal, ::pt)
+
+        // 7. Near leg (and both legs in front view) with visible hip, knee, ankle ball joints
         val hipHalf = if (front) BodyModel.HIP_HALF * zs else 0f
         val hipL = pt(pose.pelvis).let { Offset(it.x - hipHalf, it.y) }
         val hipR = pt(pose.pelvis).let { Offset(it.x + hipHalf, it.y) }
         drawLeg(
-            hip = hipL,
-            knee = pt(pose.kneeL),
-            ankle = pt(pose.ankleL),
-            toe = pt(pose.footL),
-            zs = zs,
-            facing = if (front) 0f else facing,
-            skinH = pal.skinLight,
-            skinM = pal.skinMid,
-            skinS = pal.skinShadow,
-            shortH = pal.shortsLight,
-            shortM = pal.shortsMid,
-            shortS = pal.shortsShadow,
-            sockH = pal.sockLight,
-            sockS = pal.sockShadow,
-            shoeLight = pal.shoeUpperLight,
-            shoeDark = pal.shoeUpperDark,
-            sole = pal.shoeSole,
-            tread = pal.shoeTread,
-            scale = 1f,
+            hip = hipL, knee = pt(pose.kneeL), ankle = pt(pose.ankleL), toe = pt(pose.footL),
+            zs = zs, facing = if (front) 0f else facing,
+            skinH = pal.limbLight, skinM = pal.limbMid, skinS = pal.limbShadow,
+            shortH = pal.shortsLight, shortM = pal.shortsMid, shortS = pal.shortsShadow,
+            jH = pal.jointLight, jM = pal.jointMid, jD = pal.jointDark, jRing = pal.jointRing,
+            shoeLight = pal.shoeUpperLight, shoeDark = pal.shoeUpperDark,
+            sole = pal.shoeSole, tread = pal.shoeTread,
+            scale = 1f, minimal = minimal,
         )
         if (front) {
             drawLeg(
-                hip = hipR,
-                knee = pt(pose.kneeR),
-                ankle = pt(pose.ankleR),
-                toe = pt(pose.footR),
-                zs = zs,
-                facing = 0f,
-                skinH = pal.skinLight,
-                skinM = pal.skinMid,
-                skinS = pal.skinShadow,
-                shortH = pal.shortsLight,
-                shortM = pal.shortsMid,
-                shortS = pal.shortsShadow,
-                sockH = pal.sockLight,
-                sockS = pal.sockShadow,
-                shoeLight = pal.shoeUpperLight,
-                shoeDark = pal.shoeUpperDark,
-                sole = pal.shoeSole,
-                tread = pal.shoeTread,
-                scale = 1f,
+                hip = hipR, knee = pt(pose.kneeR), ankle = pt(pose.ankleR), toe = pt(pose.footR),
+                zs = zs, facing = 0f,
+                skinH = pal.limbLight, skinM = pal.limbMid, skinS = pal.limbShadow,
+                shortH = pal.shortsLight, shortM = pal.shortsMid, shortS = pal.shortsShadow,
+                jH = pal.jointLight, jM = pal.jointMid, jD = pal.jointDark, jRing = pal.jointRing,
+                shoeLight = pal.shoeUpperLight, shoeDark = pal.shoeUpperDark,
+                sole = pal.shoeSole, tread = pal.shoeTread,
+                scale = 1f, minimal = minimal,
             )
         }
 
-        // 7. Sculpted 3D head, neck, and short neat dark hair
-        drawHead(pose, front, facing, pal, zs, ::pt)
-
-        // 8. Near arm (and both arms in front view)
+        // 8. Near arm (and both arms in front view) with visible shoulder, elbow, wrist ball joints
         drawArm(
-            shoulder = pt(pose.shoulderL),
-            elbow = pt(pose.elbowL),
-            hand = pt(pose.handL),
+            shoulder = pt(pose.shoulderL), elbow = pt(pose.elbowL), hand = pt(pose.handL),
             zs = zs,
-            gripAngle = pose.gripAngleL,
-            skinH = pal.skinLight,
-            skinM = pal.skinMid,
-            skinS = pal.skinShadow,
-            sleeveH = pal.shirtLight,
-            sleeveM = pal.shirtMid,
-            sleeveS = pal.shirtShadow,
-            scale = 1f,
+            skinH = pal.limbLight, skinM = pal.limbMid, skinS = pal.limbShadow,
+            sleeveH = pal.shirtLight, sleeveM = pal.shirtMid, sleeveS = pal.shirtShadow,
+            jH = pal.jointLight, jM = pal.jointMid, jD = pal.jointDark, jRing = pal.jointRing,
+            scale = 1f, minimal = minimal,
         )
         if (front) {
             drawArm(
-                shoulder = pt(pose.shoulderR),
-                elbow = pt(pose.elbowR),
-                hand = pt(pose.handR),
+                shoulder = pt(pose.shoulderR), elbow = pt(pose.elbowR), hand = pt(pose.handR),
                 zs = zs,
-                gripAngle = pose.gripAngleR,
-                skinH = pal.skinLight,
-                skinM = pal.skinMid,
-                skinS = pal.skinShadow,
-                sleeveH = pal.shirtLight,
-                sleeveM = pal.shirtMid,
-                sleeveS = pal.shirtShadow,
-                scale = 1f,
+                skinH = pal.limbLight, skinM = pal.limbMid, skinS = pal.limbShadow,
+                sleeveH = pal.shirtLight, sleeveM = pal.shirtMid, sleeveS = pal.shirtShadow,
+                jH = pal.jointLight, jM = pal.jointMid, jD = pal.jointDark, jRing = pal.jointRing,
+                scale = 1f, minimal = minimal,
             )
         }
 
-        // 9. 3D-shaded studio equipment in hands
+        // 9. 3D-shaded equipment in hands
         drawEquipment(routine, pose, front, pal, zs, ::pt)
     }
 }
@@ -548,43 +504,31 @@ private fun sideFacing(pose: CoachPose): Float {
 }
 
 private fun DrawScope.drawStudioBackdrop(s: Float, floorY: Float, u: Float, pal: CoachPalette, minimal: Boolean) {
-    val fullW = size.width
-    val fullH = size.height
-    val overscan = maxOf(s, fullW, fullH) * 0.5f
-    // Warm softbox wall gradient
-    val lightCenter = Offset(s * 0.48f, floorY * 0.44f)
+    val overscan = maxOf(s, size.width, size.height) * 0.5f
     drawRect(
-        Brush.radialGradient(listOf(pal.wallCenter, pal.wallEdge), lightCenter, s * 0.95f),
+        Brush.radialGradient(listOf(pal.wallCenter, pal.wallEdge), Offset(s * 0.48f, floorY * 0.44f), s * 0.95f),
         topLeft = Offset(-overscan, -overscan),
         size = Size(s + overscan * 2f, floorY + overscan),
     )
-    // Studio baseboard molding at exact horizon line (100% static!)
-    val baseH = (if (minimal) 6f else 10f) * u
+    val baseH = (if (minimal) 6f else 9f) * u
     drawRect(pal.baseboard, Offset(-overscan, floorY - baseH), Size(s + overscan * 2f, baseH))
-    drawLine(pal.baseboardShade, Offset(-overscan, floorY - baseH), Offset(s + overscan, floorY - baseH), 1.4f * u)
-    drawLine(pal.baseboardShade, Offset(-overscan, floorY), Offset(s + overscan, floorY), 2f * u)
-
-    // Oak / slate studio floor plane below floorY
+    drawLine(pal.baseboardShade, Offset(-overscan, floorY - baseH), Offset(s + overscan, floorY - baseH), 1.3f * u)
+    drawLine(pal.baseboardShade, Offset(-overscan, floorY), Offset(s + overscan, floorY), 1.8f * u)
     drawRect(
         Brush.verticalGradient(listOf(pal.floorTop, pal.floorBottom), startY = floorY, endY = s + overscan),
         topLeft = Offset(-overscan, floorY),
         size = Size(s + overscan * 2f, s - floorY + overscan * 2f),
     )
     if (!minimal) {
-        // Subtle locked-off floor plank lines for realistic spatial depth
         var row = 1
         while (row <= 4) {
             val fy = floorY + (row * row) * s * 0.011f
-            if (fy < s + overscan) {
-                drawLine(pal.plankLine, Offset(-overscan, fy), Offset(s + overscan, fy), 1.2f * u)
-            }
+            if (fy < s + overscan) drawLine(pal.plankLine, Offset(-overscan, fy), Offset(s + overscan, fy), 1.1f * u)
             row++
         }
-        val vanishX = s * 0.5f
+        val vx = s * 0.5f
         for (k in -3..3) {
-            val bottomX = vanishX + k * s * 0.24f
-            val topX = vanishX + k * s * 0.085f
-            drawLine(pal.plankLine.copy(alpha = pal.plankLine.alpha * 0.65f), Offset(topX, floorY), Offset(bottomX, s + overscan), 1.1f * u)
+            drawLine(pal.plankLine.copy(alpha = pal.plankLine.alpha * 0.65f), Offset(vx + k * s * 0.085f, floorY), Offset(vx + k * s * 0.24f, s + overscan), 1.0f * u)
         }
     }
 }
@@ -598,17 +542,13 @@ private fun DrawScope.drawContactShadows(
     floorY: Float,
 ) {
     val lowest = maxOf(pose.footL.y, pose.footR.y)
-    val pelLift = ((STUDIO_FLOOR_Y - lowest) * 5f).coerceIn(0f, 1f)
-    val mainW = (if (routine.prop == CoachProp.MAT) 0.62f else 0.34f) * zs * (1f - 0.20f * pelLift)
+    val lift = ((STUDIO_FLOOR_Y - lowest) * 5f).coerceIn(0f, 1f)
+    val mainW = (if (routine.prop == CoachProp.MAT) 0.62f else 0.34f) * zs * (1f - 0.20f * lift)
     val pelX = pt(pose.pelvis).x
     drawOval(
-        Brush.radialGradient(
-            listOf(pal.shadow, Color.Transparent),
-            center = Offset(pelX, floorY + zs * 0.008f),
-            radius = mainW * 0.52f,
-        ),
-        topLeft = Offset(pelX - mainW / 2f, floorY - zs * 0.014f),
-        size = Size(mainW, zs * 0.044f),
+        Brush.radialGradient(listOf(pal.shadow, Color.Transparent), Offset(pelX, floorY + zs * 0.008f), mainW * 0.52f),
+        Offset(pelX - mainW / 2f, floorY - zs * 0.014f),
+        Size(mainW, zs * 0.044f),
     )
     listOf(pose.footL to pose.ankleL, pose.footR to pose.ankleR).forEach { (foot, ankle) ->
         val dist = (STUDIO_FLOOR_Y - maxOf(foot.y, ankle.y)).coerceAtLeast(0f)
@@ -617,86 +557,72 @@ private fun DrawScope.drawContactShadows(
             val fx = (pt(foot).x + pt(ankle).x) * 0.5f
             val fw = zs * (0.095f + 0.03f * (1f - strength))
             val fh = zs * 0.022f
-            drawOval(
-                pal.shadowStrong.copy(alpha = pal.shadowStrong.alpha * strength),
-                Offset(fx - fw / 2f, floorY - fh * 0.35f),
-                Size(fw, fh),
-            )
+            drawOval(pal.shadowStrong.copy(alpha = pal.shadowStrong.alpha * strength), Offset(fx - fw / 2f, floorY - fh * 0.35f), Size(fw, fh))
         }
     }
 }
 
-/**
- * Draws an anatomically tapered limb with a perpendicular 3-stop cylindrical gradient
- * lit from the studio top-front-left softbox key light.
- */
-private fun DrawScope.shadedLimb(
+/** Smooth 3D-shaded spherical articulated ball joint with crisp collar ring and soft specular highlight. */
+private fun DrawScope.drawBallJoint(
+    center: Offset,
+    radius: Float,
+    cLight: Color,
+    cMid: Color,
+    cDark: Color,
+    cRing: Color,
+    minimal: Boolean,
+) {
+    drawCircle(
+        Brush.radialGradient(
+            colorStops = arrayOf(0f to cLight, 0.55f to cMid, 1f to cDark),
+            center = center - Offset(radius * 0.32f, radius * 0.34f),
+            radius = radius * 1.38f,
+        ),
+        radius = radius,
+        center = center,
+    )
+    if (!minimal) {
+        drawCircle(cRing.copy(alpha = 0.72f), radius = radius, center = center, style = Stroke((radius * 0.13f).coerceAtLeast(1f)))
+    }
+    drawCircle(Color.White.copy(alpha = 0.55f), radius = (radius * 0.25f).coerceAtLeast(1f), center = center - Offset(radius * 0.32f, radius * 0.34f))
+}
+
+/** Smooth rounded pill/capsule segment with perpendicular 3-stop cylindrical studio lighting. */
+private fun DrawScope.capsuleLimb(
     a: Offset,
     b: Offset,
     rStart: Float,
-    rMid: Float,
     rEnd: Float,
-    midPos: Float,
-    bulgeSideA: Float,
-    bulgeSideB: Float,
     cHighlight: Color,
     cMid: Color,
     cShadow: Color,
-    capStart: Boolean = true,
-    capEnd: Boolean = true,
 ) {
     val dx = b.x - a.x
     val dy = b.y - a.y
     val len = hypot(dx, dy).coerceAtLeast(1f)
-    val ux = dx / len
-    val uy = dy / len
-    val nx = -uy
-    val ny = ux
-    val mx = a.x + dx * midPos
-    val my = a.y + dy * midPos
-
-    val dotLight = nx * KEY_LIGHT_X + ny * KEY_LIGHT_Y
-    val gStart = if (dotLight >= 0f) Offset(mx + nx * rMid, my + ny * rMid) else Offset(mx - nx * rMid, my - ny * rMid)
-    val gEnd = if (dotLight >= 0f) Offset(mx - nx * rMid, my - ny * rMid) else Offset(mx + nx * rMid, my + ny * rMid)
-
+    val nx = -dy / len
+    val ny = dx / len
+    val rAvg = (rStart + rEnd) * 0.5f
+    val mx = (a.x + b.x) * 0.5f
+    val my = (a.y + b.y) * 0.5f
+    val dot = nx * KEY_LIGHT_X + ny * KEY_LIGHT_Y
+    val gStart = if (dot >= 0f) Offset(mx + nx * rAvg, my + ny * rAvg) else Offset(mx - nx * rAvg, my - ny * rAvg)
+    val gEnd = if (dot >= 0f) Offset(mx - nx * rAvg, my - ny * rAvg) else Offset(mx + nx * rAvg, my + ny * rAvg)
     val brush = Brush.linearGradient(
         colorStops = arrayOf(0f to cHighlight, 0.52f to cMid, 1f to cShadow),
         start = gStart,
         end = gEnd,
     )
-    val sideA = rMid * bulgeSideA
-    val sideB = rMid * bulgeSideB
     val path = Path().apply {
         moveTo(a.x + nx * rStart, a.y + ny * rStart)
-        quadraticTo(mx + nx * sideA, my + ny * sideA, b.x + nx * rEnd, b.y + ny * rEnd)
+        quadraticTo(mx + nx * (rAvg * 1.08f), my + ny * (rAvg * 1.08f), b.x + nx * rEnd, b.y + ny * rEnd)
         lineTo(b.x - nx * rEnd, b.y - ny * rEnd)
-        quadraticTo(mx - nx * sideB, my - ny * sideB, a.x - nx * rStart, a.y - ny * rStart)
+        quadraticTo(mx - nx * (rAvg * 1.08f), my - ny * (rAvg * 1.08f), a.x - nx * rStart, a.y - ny * rStart)
         close()
     }
     drawPath(path, brush)
-    if (capStart) {
-        drawCircle(
-            Brush.radialGradient(listOf(cHighlight, cMid, cShadow), a - Offset(rStart * 0.25f, rStart * 0.3f), rStart * 1.35f),
-            rStart,
-            a,
-        )
-    }
-    if (capEnd) {
-        drawCircle(
-            Brush.radialGradient(listOf(cHighlight, cMid, cShadow), b - Offset(rEnd * 0.25f, rEnd * 0.3f), rEnd * 1.35f),
-            rEnd,
-            b,
-        )
-    }
-    // Subtle bone-direction ridge sheen
-    val ridgeOff = if (dotLight >= 0f) rMid * 0.30f else -rMid * 0.30f
-    drawLine(
-        Color.White.copy(alpha = 0.08f),
-        Offset(a.x + nx * (ridgeOff * 0.7f) + ux * rStart * 0.3f, a.y + ny * (ridgeOff * 0.7f) + uy * rStart * 0.3f),
-        Offset(b.x + nx * (ridgeOff * 0.5f) - ux * rEnd * 0.3f, b.y + ny * (ridgeOff * 0.5f) - uy * rEnd * 0.3f),
-        (rMid * 0.28f).coerceAtLeast(1f),
-        StrokeCap.Round,
-    )
+    drawCircle(brush, rStart, a)
+    drawCircle(brush, rEnd, b)
 }
 
 private fun DrawScope.drawArm(
@@ -704,41 +630,30 @@ private fun DrawScope.drawArm(
     elbow: Offset,
     hand: Offset,
     zs: Float,
-    gripAngle: Float,
     skinH: Color,
     skinM: Color,
     skinS: Color,
     sleeveH: Color,
     sleeveM: Color,
     sleeveS: Color,
+    jH: Color,
+    jM: Color,
+    jD: Color,
+    jRing: Color,
     scale: Float,
+    minimal: Boolean,
 ) {
     val s = zs * scale
-    // Bare sculpted upper arm + forearm
-    shadedLimb(shoulder, elbow, s * 0.022f, s * 0.021f, s * 0.017f, 0.45f, 1.18f, 1.08f, skinH, skinM, skinS)
-    shadedLimb(elbow, hand, s * 0.017f, s * 0.016f, s * 0.0115f, 0.34f, 1.20f, 1.10f, skinH, skinM, skinS)
-    // Fitted heather-gray t-shirt short sleeve covering proximal ~38% of upper arm
-    val sleeveEnd = shoulder.lerp(elbow, 0.39f)
-    shadedLimb(shoulder, sleeveEnd, s * 0.028f, s * 0.026f, s * 0.0235f, 0.48f, 1.08f, 1.08f, sleeveH, sleeveM, sleeveS, capStart = true, capEnd = false)
-    // Soft cuff hem crease shadow
-    val dx = elbow.x - shoulder.x
-    val dy = elbow.y - shoulder.y
-    val len = hypot(dx, dy).coerceAtLeast(1f)
-    val nx = -dy / len
-    val ny = dx / len
-    drawLine(sleeveS.copy(alpha = 0.65f), sleeveEnd + Offset(nx, ny) * (s * 0.023f), sleeveEnd - Offset(nx, ny) * (s * 0.023f), s * 0.0045f, StrokeCap.Round)
-    // Shaded sculpted hand + thumb
-    drawCircle(
-        Brush.radialGradient(listOf(skinH, skinM, skinS), hand - Offset(s * 0.005f, s * 0.006f), s * 0.021f),
-        s * 0.0145f,
-        hand,
-    )
-    val fl = hypot(hand.x - elbow.x, hand.y - elbow.y).coerceAtLeast(1f)
-    val fnx = -(hand.y - elbow.y) / fl
-    val fny = (hand.x - elbow.x) / fl
-    val rad = gripAngle * PI / 180.0
-    val thumb = Offset((fnx * cos(rad) - fny * sin(rad)).toFloat(), (fnx * sin(rad) + fny * cos(rad)).toFloat())
-    drawCircle(skinM, s * 0.006f, hand + thumb * (s * 0.0125f))
+    // Smooth tapered upper arm + forearm capsules leaving clean space for ball joints
+    capsuleLimb(shoulder, elbow, s * 0.0195f, s * 0.016f, skinH, skinM, skinS)
+    capsuleLimb(elbow, hand, s * 0.0155f, s * 0.011f, skinH, skinM, skinS)
+    // Short smooth rounded sleeve cap covering upper deltoid smoothly
+    val sleeveEnd = shoulder.lerp(elbow, 0.30f)
+    capsuleLimb(shoulder, sleeveEnd, s * 0.0235f, s * 0.0215f, sleeveH, sleeveM, sleeveS)
+    // Visible spherical ball joints: shoulder, elbow, wrist/hand
+    drawBallJoint(shoulder, s * 0.0245f, jH, jM, jD, jRing, minimal)
+    drawBallJoint(elbow, s * 0.0168f, jH, jM, jD, jRing, minimal)
+    drawBallJoint(hand, s * 0.0138f, jH, jM, jD, jRing, minimal)
 }
 
 private fun DrawScope.drawLeg(
@@ -754,35 +669,30 @@ private fun DrawScope.drawLeg(
     shortH: Color,
     shortM: Color,
     shortS: Color,
-    sockH: Color,
-    sockS: Color,
+    jH: Color,
+    jM: Color,
+    jD: Color,
+    jRing: Color,
     shoeLight: Color,
     shoeDark: Color,
     sole: Color,
     tread: Color,
     scale: Float,
+    minimal: Boolean,
 ) {
     val s = zs * scale
-    // Sculpted bare lower thigh (quad + hamstring) and sculpted calf (gastrocnemius taper)
-    shadedLimb(hip, knee, s * 0.036f, s * 0.033f, s * 0.022f, 0.44f, if (facing >= 0f) 1.18f else 1.05f, if (facing >= 0f) 1.05f else 1.18f, skinH, skinM, skinS)
-    // Lower leg calf muscle taper
-    shadedLimb(knee, ankle, s * 0.022f, s * 0.0255f, s * 0.014f, 0.34f, if (facing >= 0f) 1.05f else 1.26f, if (facing >= 0f) 1.26f else 1.05f, skinH, skinM, skinS)
-    // Fitted matte-black athletic training shorts covering proximal ~50% of thigh
-    val shortsHem = hip.lerp(knee, 0.50f)
-    shadedLimb(hip, shortsHem, s * 0.043f, s * 0.040f, s * 0.0355f, 0.5f, 1.08f, 1.08f, shortH, shortM, shortS, capStart = true, capEnd = false)
-    val tdx = knee.x - hip.x
-    val tdy = knee.y - hip.y
-    val tlen = hypot(tdx, tdy).coerceAtLeast(1f)
-    val tnx = -tdy / tlen
-    val tny = tdx / tlen
-    drawLine(shortS.copy(alpha = 0.72f), shortsHem + Offset(tnx, tny) * (s * 0.035f), shortsHem - Offset(tnx, tny) * (s * 0.035f), s * 0.005f, StrokeCap.Round)
-    // Low white crew sock cuff above ankle
-    val sockTop = ankle.lerp(knee, 0.22f)
-    shadedLimb(sockTop, ankle, s * 0.0165f, s * 0.0155f, s * 0.015f, 0.5f, 1.0f, 1.0f, sockH, sockH, sockS, capStart = false, capEnd = true)
-    // Subtle kneecap studio highlight
-    drawCircle(Color.White.copy(alpha = 0.14f), s * 0.0085f, knee + Offset(facing * s * 0.006f, -s * 0.005f))
+    // Smooth sculpted thigh + calf capsules
+    capsuleLimb(hip, knee, s * 0.031f, s * 0.0215f, skinH, skinM, skinS)
+    capsuleLimb(knee, ankle, s * 0.022f, s * 0.0135f, skinH, skinM, skinS)
+    // Smooth rounded athletic shorts segment on upper thigh
+    val shortsHem = hip.lerp(knee, 0.42f)
+    capsuleLimb(hip, shortsHem, s * 0.037f, s * 0.032f, shortH, shortM, shortS)
     // Cushioned layered athletic trainer
     drawTrainer(ankle, toe, s, facing, shoeLight, shoeDark, sole, tread)
+    // Visible spherical ball joints: hip, knee, ankle
+    drawBallJoint(hip, s * 0.024f, jH, jM, jD, jRing, minimal)
+    drawBallJoint(knee, s * 0.0215f, jH, jM, jD, jRing, minimal)
+    drawBallJoint(ankle, s * 0.015f, jH, jM, jD, jRing, minimal)
 }
 
 private fun DrawScope.drawTrainer(
@@ -795,24 +705,17 @@ private fun DrawScope.drawTrainer(
     sole: Color,
     tread: Color,
 ) {
-    val heelOff = Offset(if (facing == 0f) 0f else -facing * zs * 0.012f, zs * 0.012f)
-    val heel = ankle + heelOff
-    val tip = toe + Offset(0f, zs * 0.010f)
-    // Dark rubber outsole tread
-    drawLine(tread, heel + Offset(0f, zs * 0.009f), tip + Offset(0f, zs * 0.008f), zs * 0.012f, StrokeCap.Round)
-    // Crisp white cushioned midsole
-    drawLine(sole, heel + Offset(0f, zs * 0.004f), tip + Offset(0f, zs * 0.003f), zs * 0.016f, StrokeCap.Round)
-    // Contoured light-gray knit mesh upper
+    val heel = ankle + Offset(if (facing == 0f) 0f else -facing * zs * 0.012f, zs * 0.011f)
+    val tip = toe + Offset(0f, zs * 0.009f)
+    drawLine(tread, heel + Offset(0f, zs * 0.008f), tip + Offset(0f, zs * 0.007f), zs * 0.011f, StrokeCap.Round)
+    drawLine(sole, heel + Offset(0f, zs * 0.003f), tip + Offset(0f, zs * 0.002f), zs * 0.015f, StrokeCap.Round)
     drawLine(
-        Brush.linearGradient(listOf(upperLight, upperDark), ankle - Offset(0f, zs * 0.02f), tip + Offset(0f, zs * 0.01f)),
+        Brush.linearGradient(listOf(upperLight, upperDark), ankle - Offset(0f, zs * 0.018f), tip + Offset(0f, zs * 0.01f)),
         ankle,
         toe,
-        zs * 0.027f,
+        zs * 0.025f,
         StrokeCap.Round,
     )
-    // Subtle lace/collar highlight
-    val mid = ankle.lerp(toe, 0.45f)
-    drawLine(Color.White.copy(alpha = 0.35f), mid + Offset(0f, -zs * 0.007f), ankle.lerp(toe, 0.72f) + Offset(0f, -zs * 0.004f), zs * 0.004f, StrokeCap.Round)
 }
 
 private fun DrawScope.drawTorso(
@@ -827,123 +730,41 @@ private fun DrawScope.drawTorso(
     val shL = pt(pose.shoulderL)
     val shR = pt(pose.shoulderR)
     val pel = pt(pose.pelvis)
+    val shMid = Offset((shL.x + shR.x) * 0.5f, (shL.y + shR.y) * 0.5f)
+    val dx = pel.x - shMid.x
+    val dy = pel.y - shMid.y
+    val len = hypot(dx, dy).coerceAtLeast(1f)
+    val nx = -dy / len
+    val ny = dx / len
+    val waist = Offset(shMid.x + dx * 0.72f, shMid.y + dy * 0.72f)
+
     if (front) {
-        val mid = Offset((shL.x + shR.x) / 2f, (shL.y + shR.y) / 2f)
-        val waist = Offset(mid.x + (pel.x - mid.x) * 0.72f, mid.y + (pel.y - mid.y) * 0.72f)
-        val halfSh = abs(shR.x - shL.x) / 2f
-        val waistHalf = zs * 0.056f + breathe * 0.45f
-        val hipHalf = zs * 0.068f
-        val shirt = Path().apply {
-            moveTo(shL.x - zs * 0.006f, shL.y - zs * 0.016f)
-            lineTo(shR.x + zs * 0.006f, shR.y - zs * 0.016f)
-            cubicTo(
-                mid.x + halfSh * 0.96f + breathe, mid.y + zs * 0.08f,
-                waist.x + waistHalf, waist.y - zs * 0.02f,
-                waist.x + waistHalf, waist.y + zs * 0.012f,
-            )
-            lineTo(waist.x - waistHalf, waist.y + zs * 0.012f)
-            cubicTo(
-                waist.x - waistHalf, waist.y - zs * 0.02f,
-                mid.x - halfSh * 0.96f - breathe, mid.y + zs * 0.08f,
-                shL.x - zs * 0.006f, shL.y - zs * 0.016f,
-            )
-            close()
-        }
-        drawPath(
-            shirt,
-            Brush.linearGradient(
-                colorStops = arrayOf(0f to pal.shirtLight, 0.50f to pal.shirtMid, 1f to pal.shirtShadow),
-                start = Offset(shL.x, shL.y),
-                end = Offset(shR.x, waist.y),
-            ),
-        )
-        // Subtle shirt collar neckline shadow + hem crease
-        drawArc(
-            pal.shirtShadow.copy(alpha = 0.6f),
-            0f,
-            180f,
-            false,
-            Offset(mid.x - zs * 0.029f, mid.y - zs * 0.026f),
-            Size(zs * 0.058f, zs * 0.024f),
-            style = Stroke(zs * 0.005f, cap = StrokeCap.Round),
-        )
-        // Subtle pec/torso specular center fade
-        drawOval(
-            Color.White.copy(alpha = 0.09f),
-            Offset(mid.x - zs * 0.048f, mid.y + zs * 0.012f),
-            Size(zs * 0.096f, zs * 0.068f),
-        )
-        // Matte black athletic shorts pelvis block
-        val shorts = Path().apply {
-            moveTo(waist.x - waistHalf * 0.98f, waist.y + zs * 0.010f)
-            lineTo(waist.x + waistHalf * 0.98f, waist.y + zs * 0.010f)
-            lineTo(pel.x + hipHalf * 1.04f, pel.y + zs * 0.048f)
-            lineTo(pel.x + zs * 0.008f, pel.y + zs * 0.048f)
-            lineTo(pel.x, pel.y + zs * 0.022f)
-            lineTo(pel.x - zs * 0.008f, pel.y + zs * 0.048f)
-            lineTo(pel.x - hipHalf * 1.04f, pel.y + zs * 0.048f)
-            close()
-        }
-        drawPath(
-            shorts,
-            Brush.linearGradient(
-                colorStops = arrayOf(0f to pal.shortsLight, 0.55f to pal.shortsMid, 1f to pal.shortsShadow),
-                start = Offset(pel.x - hipHalf, waist.y),
-                end = Offset(pel.x + hipHalf, pel.y + zs * 0.04f),
-            ),
-        )
-        // Subtle waistband stitch highlight
-        drawLine(
-            pal.shortsLight.copy(alpha = 0.65f),
-            Offset(waist.x - waistHalf * 0.92f, waist.y + zs * 0.016f),
-            Offset(waist.x + waistHalf * 0.92f, waist.y + zs * 0.016f),
-            zs * 0.004f,
-            StrokeCap.Round,
-        )
+        // Smooth rounded chest-to-waist capsule (zero sharp top or side corners!)
+        val chestR = (abs(shR.x - shL.x) * 0.5f + zs * 0.010f).coerceAtLeast(zs * 0.068f) + breathe
+        val waistR = zs * 0.056f + breathe * 0.4f
+        val chestTop = shMid.lerp(pel, 0.14f)
+        val waistPt = shMid.lerp(pel, 0.68f)
+        // Soft rounded shoulder bridge capsule seamlessly linking left & right shoulders
+        capsuleLimb(shL, shR, zs * 0.028f, zs * 0.028f, pal.shirtLight, pal.shirtMid, pal.shirtShadow)
+        // Smooth organic torso core capsule
+        capsuleLimb(chestTop, waistPt, chestR * 0.86f, waistR, pal.shirtLight, pal.shirtMid, pal.shirtShadow)
+        // Smooth rounded shorts pelvis capsule seamlessly uniting both hip ball joints
+        val hipL = Offset(pel.x - BodyModel.HIP_HALF * zs, pel.y)
+        val hipR = Offset(pel.x + BodyModel.HIP_HALF * zs, pel.y)
+        capsuleLimb(waistPt.lerp(pel, 0.25f), pel, waistR * 0.96f, zs * 0.052f, pal.shortsLight, pal.shortsMid, pal.shortsShadow)
+        capsuleLimb(hipL, hipR, zs * 0.032f, zs * 0.032f, pal.shortsLight, pal.shortsMid, pal.shortsShadow)
+        // Soft centered subtle collarbone / chest sheen
+        drawOval(Color.White.copy(alpha = 0.09f), Offset(shMid.x - zs * 0.044f, chestTop.y - zs * 0.008f), Size(zs * 0.088f, zs * 0.052f))
     } else {
-        val sh = Offset((shL.x + shR.x) / 2f, (shL.y + shR.y) / 2f)
-        val dx = pel.x - sh.x
-        val dy = pel.y - sh.y
-        val len = hypot(dx, dy).coerceAtLeast(1f)
-        val nx = -dy / len
-        val ny = dx / len
-        val waist = Offset(sh.x + dx * 0.72f, sh.y + dy * 0.72f)
-        val chest = (zs * 0.052f + breathe)
-        val back = zs * 0.047f
-        val shirt = Path().apply {
-            moveTo(sh.x - nx * chest * facing, sh.y - ny * chest * facing)
-            quadraticTo(
-                sh.x + dx * 0.28f - nx * (chest + zs * 0.007f) * facing,
-                sh.y + dy * 0.28f - ny * (chest + zs * 0.007f) * facing,
-                waist.x - nx * zs * 0.041f * facing,
-                waist.y - ny * zs * 0.041f * facing,
-            )
-            lineTo(waist.x + nx * zs * 0.043f * facing, waist.y + ny * zs * 0.043f * facing)
-            quadraticTo(
-                sh.x + dx * 0.28f + nx * (back + zs * 0.004f) * facing,
-                sh.y + dy * 0.28f + ny * (back + zs * 0.004f) * facing,
-                sh.x + nx * back * facing,
-                sh.y + ny * back * facing,
-            )
-            close()
-        }
-        drawPath(
-            shirt,
-            Brush.linearGradient(
-                colorStops = arrayOf(0f to pal.shirtLight, 0.52f to pal.shirtMid, 1f to pal.shirtShadow),
-                start = Offset(sh.x - nx * chest * facing, sh.y - ny * chest * facing),
-                end = Offset(waist.x + nx * back * facing, waist.y + ny * back * facing),
-            ),
-        )
-        // Fitted shorts hip block in side view
-        shadedLimb(waist, pel, zs * 0.042f, zs * 0.046f, zs * 0.045f, 0.5f, 1.08f, 1.08f, pal.shortsLight, pal.shortsMid, pal.shortsShadow)
-        // Subtle waistband edge
-        drawLine(
-            pal.shortsLight.copy(alpha = 0.65f),
-            waist - Offset(nx, ny) * (zs * 0.039f),
-            waist + Offset(nx, ny) * (zs * 0.040f),
-            zs * 0.004f,
-            StrokeCap.Round,
+        // Smooth rounded side-view torso capsule (invariant to facing flips, zero sharp corners!)
+        capsuleLimb(shMid, waist, zs * 0.046f + breathe * 0.6f, zs * 0.039f, pal.shirtLight, pal.shirtMid, pal.shirtShadow)
+        capsuleLimb(waist, pel, zs * 0.040f, zs * 0.042f, pal.shortsLight, pal.shortsMid, pal.shortsShadow)
+        // Soft rounded chest contour bump strictly on the forward side
+        val chestCenter = shMid.lerp(waist, 0.28f) + Offset(-nx * facing * zs * 0.010f, -ny * facing * zs * 0.010f)
+        drawCircle(
+            Brush.radialGradient(listOf(pal.shirtLight, pal.shirtMid), chestCenter - Offset(zs * 0.01f, zs * 0.01f), zs * 0.055f),
+            zs * 0.036f + breathe * 0.35f,
+            chestCenter,
         )
     }
 }
@@ -954,110 +775,60 @@ private fun DrawScope.drawHead(
     facing: Float,
     pal: CoachPalette,
     zs: Float,
+    minimal: Boolean,
     pt: (Vec2) -> Offset,
 ) {
-    val head = pt(pose.head)
-    val r = BodyModel.HEAD_RADIUS * zs
-    val shMid = Offset((pt(pose.shoulderL).x + pt(pose.shoulderR).x) / 2f, (pt(pose.shoulderL).y + pt(pose.shoulderR).y) / 2f)
+    val shL = pt(pose.shoulderL)
+    val shR = pt(pose.shoulderR)
+    val shMid = Offset((shL.x + shR.x) * 0.5f, (shL.y + shR.y) * 0.5f)
+    val neck = pt(pose.neck)
+    val rawHead = pt(pose.head)
+    // Align head cleanly along the true cervical spine axis (shMid -> neck -> head) at refined natural spacing
+    val spDx = rawHead.x - shMid.x
+    val spDy = rawHead.y - shMid.y
+    val spLen = hypot(spDx, spDy).coerceAtLeast(1f)
+    val ux = spDx / spLen
+    val uy = spDy / spLen
+    val head = shMid + Offset(ux * (zs * 0.092f), uy * (zs * 0.092f))
+    val r = zs * 0.043f
 
-    // Volumetric shaded neck cylinder connecting shoulder line cleanly to cranium
-    shadedLimb(shMid, head, zs * 0.025f, zs * 0.020f, zs * 0.0195f, 0.5f, 1.0f, 1.0f, pal.skinLight, pal.skinMid, pal.skinShadow)
-    // Soft jaw/chin cast shadow onto neck
-    drawCircle(pal.skinShadow.copy(alpha = 0.42f), r * 0.72f, head + Offset(0f, r * 0.58f))
+    // Smooth cylindrical neck from shoulder midpoint to base of skull
+    capsuleLimb(shMid, head - Offset(ux * (r * 0.45f), uy * (r * 0.45f)), zs * 0.019f, zs * 0.0165f, pal.limbLight, pal.limbMid, pal.limbShadow)
+    // Visible rounded neck pivot ball joint
+    drawBallJoint(neck.lerp(shMid, 0.25f), zs * 0.0155f, pal.jointLight, pal.jointMid, pal.jointDark, pal.jointRing, minimal)
 
+    // Smooth 3D spherical cranium
+    drawCircle(
+        Brush.radialGradient(
+            colorStops = arrayOf(0f to pal.limbLight, 0.58f to pal.limbMid, 1f to pal.limbShadow),
+            center = head + Offset((if (front) -0.22f else facing * 0.18f) * r, -0.28f * r),
+            radius = r * 1.42f,
+        ),
+        r,
+        head,
+    )
     if (front) {
-        // 3D spherical face skin shading
-        drawOval(
-            Brush.radialGradient(
-                colorStops = arrayOf(0f to pal.skinLight, 0.60f to pal.skinMid, 1f to pal.skinShadow),
-                center = Offset(head.x - r * 0.25f, head.y - r * 0.30f),
-                radius = r * 1.45f,
-            ),
-            Offset(head.x - r * 0.88f, head.y - r * 1.00f),
-            Size(r * 1.76f, r * 2.02f),
-        )
-        // Ears
-        drawCircle(pal.skinMid, r * 0.16f, Offset(head.x - r * 0.90f, head.y + r * 0.08f))
-        drawCircle(pal.skinShadow, r * 0.16f, Offset(head.x + r * 0.90f, head.y + r * 0.08f))
-        // Clean short neat dark hair matching studio athlete silhouette
         val hair = Path().apply {
-            moveTo(head.x - r * 0.94f, head.y - r * 0.08f)
-            cubicTo(head.x - r * 1.05f, head.y - r * 0.95f, head.x - r * 0.45f, head.y - r * 1.24f, head.x + r * 0.06f, head.y - r * 1.22f)
-            cubicTo(head.x + r * 0.65f, head.y - r * 1.20f, head.x + r * 1.04f, head.y - r * 0.86f, head.x + r * 0.94f, head.y - r * 0.08f)
-            cubicTo(head.x + r * 0.72f, head.y - r * 0.56f, head.x + r * 0.15f, head.y - r * 0.72f, head.x - r * 0.55f, head.y - r * 0.56f)
-            cubicTo(head.x - r * 0.78f, head.y - r * 0.48f, head.x - r * 0.88f, head.y - r * 0.25f, head.x - r * 0.94f, head.y - r * 0.08f)
+            moveTo(head.x - r * 0.96f, head.y - r * 0.05f)
+            cubicTo(head.x - r * 1.06f, head.y - r * 0.95f, head.x - r * 0.45f, head.y - r * 1.22f, head.x, head.y - r * 1.20f)
+            cubicTo(head.x + r * 0.45f, head.y - r * 1.22f, head.x + r * 1.06f, head.y - r * 0.95f, head.x + r * 0.96f, head.y - r * 0.05f)
+            cubicTo(head.x + r * 0.72f, head.y - r * 0.52f, head.x + r * 0.20f, head.y - r * 0.68f, head.x - r * 0.45f, head.y - r * 0.58f)
+            cubicTo(head.x - r * 0.76f, head.y - r * 0.50f, head.x - r * 0.88f, head.y - r * 0.26f, head.x - r * 0.96f, head.y - r * 0.05f)
             close()
         }
-        drawPath(
-            hair,
-            Brush.linearGradient(listOf(pal.hairHighlight, pal.hairBase, pal.hairShadow), head - Offset(r * 0.5f, r * 1.15f), head + Offset(r * 0.8f, 0f)),
-        )
-        // Subtle editorial facial features (brows, eyes, nose shadow, calm mouth)
-        drawLine(pal.hairBase, Offset(head.x - r * 0.50f, head.y - r * 0.16f), Offset(head.x - r * 0.18f, head.y - r * 0.19f), r * 0.065f, StrokeCap.Round)
-        drawLine(pal.hairBase, Offset(head.x + r * 0.18f, head.y - r * 0.19f), Offset(head.x + r * 0.50f, head.y - r * 0.16f), r * 0.065f, StrokeCap.Round)
-        drawCircle(pal.hairShadow, r * 0.068f, Offset(head.x - r * 0.34f, head.y + r * 0.02f))
-        drawCircle(pal.hairShadow, r * 0.068f, Offset(head.x + r * 0.34f, head.y + r * 0.02f))
-        drawLine(pal.skinShadow.copy(alpha = 0.55f), Offset(head.x, head.y - r * 0.04f), Offset(head.x + r * 0.02f, head.y + r * 0.26f), r * 0.055f, StrokeCap.Round)
-        drawLine(pal.skinShadow.copy(alpha = 0.65f), Offset(head.x - r * 0.22f, head.y + r * 0.48f), Offset(head.x + r * 0.22f, head.y + r * 0.48f), r * 0.05f, StrokeCap.Round)
+        drawPath(hair, Brush.linearGradient(listOf(pal.hairHighlight, pal.hairBase, pal.hairShadow), head - Offset(r * 0.4f, r * 1.15f), head + Offset(r * 0.7f, 0f)))
+        drawCircle(pal.hairShadow, r * 0.068f, Offset(head.x - r * 0.34f, head.y + r * 0.04f))
+        drawCircle(pal.hairShadow, r * 0.068f, Offset(head.x + r * 0.34f, head.y + r * 0.04f))
     } else {
-        // Side profile facing `facing` (+1 right, -1 left)
-        drawOval(
-            Brush.radialGradient(
-                colorStops = arrayOf(0f to pal.skinLight, 0.58f to pal.skinMid, 1f to pal.skinShadow),
-                center = Offset(head.x + facing * r * 0.16f, head.y - r * 0.26f),
-                radius = r * 1.45f,
-            ),
-            Offset(head.x - r * 0.94f, head.y - r * 1.00f),
-            Size(r * 1.88f, r * 2.02f),
-        )
-        // Subtle nose profile bridge
-        drawCircle(pal.skinMid, r * 0.14f, Offset(head.x + facing * r * 0.94f, head.y + r * 0.16f))
-        // Clean short neat dark hair hugging cranium
         val hair = Path().apply {
-            moveTo(head.x + facing * r * 0.68f, head.y - r * 0.68f)
-            cubicTo(
-                head.x + facing * r * 0.40f, head.y - r * 1.24f,
-                head.x - facing * r * 0.88f, head.y - r * 1.18f,
-                head.x - facing * r * 1.04f, head.y - r * 0.10f,
-            )
-            cubicTo(
-                head.x - facing * r * 1.04f, head.y + r * 0.46f,
-                head.x - facing * r * 0.72f, head.y + r * 0.74f,
-                head.x - facing * r * 0.40f, head.y + r * 0.66f,
-            )
-            cubicTo(
-                head.x - facing * r * 0.20f, head.y + r * 0.12f,
-                head.x + facing * r * 0.14f, head.y - r * 0.36f,
-                head.x + facing * r * 0.68f, head.y - r * 0.68f,
-            )
+            moveTo(head.x + facing * r * 0.62f, head.y - r * 0.68f)
+            cubicTo(head.x + facing * r * 0.32f, head.y - r * 1.22f, head.x - facing * r * 0.90f, head.y - r * 1.15f, head.x - facing * r * 1.03f, head.y - r * 0.06f)
+            cubicTo(head.x - facing * r * 1.02f, head.y + r * 0.46f, head.x - facing * r * 0.68f, head.y + r * 0.72f, head.x - facing * r * 0.36f, head.y + r * 0.62f)
+            cubicTo(head.x - facing * r * 0.16f, head.y + r * 0.10f, head.x + facing * r * 0.16f, head.y - r * 0.36f, head.x + facing * r * 0.62f, head.y - r * 0.68f)
             close()
         }
-        drawPath(
-            hair,
-            Brush.linearGradient(
-                listOf(pal.hairHighlight, pal.hairBase, pal.hairShadow),
-                head + Offset(-facing * r * 0.2f, -r * 1.15f),
-                head + Offset(-facing * r * 0.8f, r * 0.5f),
-            ),
-        )
-        // Ear + brow + eye + cheek tone
-        drawCircle(pal.skinMid, r * 0.15f, Offset(head.x - facing * r * 0.22f, head.y + r * 0.14f))
-        drawCircle(pal.skinShadow.copy(alpha = 0.5f), r * 0.08f, Offset(head.x - facing * r * 0.22f, head.y + r * 0.14f))
-        drawLine(
-            pal.hairBase,
-            Offset(head.x + facing * r * 0.30f, head.y - r * 0.20f),
-            Offset(head.x + facing * r * 0.66f, head.y - r * 0.18f),
-            r * 0.065f,
-            StrokeCap.Round,
-        )
-        drawCircle(pal.hairShadow, r * 0.072f, Offset(head.x + facing * r * 0.48f, head.y + r * 0.02f))
-        drawLine(
-            pal.skinShadow.copy(alpha = 0.58f),
-            Offset(head.x + facing * r * 0.56f, head.y + r * 0.46f),
-            Offset(head.x + facing * r * 0.78f, head.y + r * 0.44f),
-            r * 0.045f,
-            StrokeCap.Round,
-        )
+        drawPath(hair, Brush.linearGradient(listOf(pal.hairHighlight, pal.hairBase, pal.hairShadow), head + Offset(-facing * r * 0.2f, -r * 1.15f), head + Offset(-facing * r * 0.8f, r * 0.5f)))
+        drawCircle(pal.hairShadow, r * 0.072f, Offset(head.x + facing * r * 0.48f, head.y + r * 0.04f))
     }
 }
 
@@ -1076,15 +847,15 @@ private fun DrawScope.drawEquipment(
 ) {
     when (routine.equipment) {
         CoachEquipment.DUMBBELL_PAIR -> {
-            rotate(pose.gripAngleL, pt(pose.handL)) { drawDumbbell(pt(pose.handL), zs * 0.080f, pal) }
-            if (front) rotate(pose.gripAngleR, pt(pose.handR)) { drawDumbbell(pt(pose.handR), zs * 0.080f, pal) }
+            rotate(pose.gripAngleL, pt(pose.handL)) { drawDumbbell(pt(pose.handL), zs * 0.078f, pal) }
+            if (front) rotate(pose.gripAngleR, pt(pose.handR)) { drawDumbbell(pt(pose.handR), zs * 0.078f, pal) }
         }
-        CoachEquipment.DUMBBELL_SINGLE -> rotate(pose.gripAngleL, pt(pose.handL)) { drawDumbbell(pt(pose.handL), zs * 0.080f, pal) }
+        CoachEquipment.DUMBBELL_SINGLE -> rotate(pose.gripAngleL, pt(pose.handL)) { drawDumbbell(pt(pose.handL), zs * 0.078f, pal) }
         CoachEquipment.KETTLEBELL_PAIR -> {
-            drawKettlebell(pt(pose.handL), zs * 0.105f, pal)
-            drawKettlebell(pt(pose.handR), zs * 0.105f, pal)
+            drawKettlebell(pt(pose.handL), zs * 0.102f, pal)
+            drawKettlebell(pt(pose.handR), zs * 0.102f, pal)
         }
-        CoachEquipment.KETTLEBELL -> drawKettlebell(pt(pose.handL), zs * 0.105f, pal)
+        CoachEquipment.KETTLEBELL -> drawKettlebell(pt(pose.handL), zs * 0.102f, pal)
         CoachEquipment.JUMP_ROPE -> {
             val angle = (pose.pedalAngleDeg ?: 0f) * PI / 180.0
             val a = pt(pose.handL)
@@ -1122,12 +893,8 @@ private fun DrawScope.drawEquipment(
         }
         CoachEquipment.BARBELL -> {
             val grip = pt(pose.handL)
-            if (front) {
-                drawBarbell((grip + pt(pose.handR)) / 2f, zs * 0.40f, pal)
-            } else {
-                val radius = zs * if (routine.exerciseId == "barbell-deadlift") 0.085f else 0.058f
-                drawPlate3D(grip, radius, pal)
-            }
+            if (front) drawBarbell((grip + pt(pose.handR)) / 2f, zs * 0.40f, pal)
+            else drawPlate3D(grip, zs * if (routine.exerciseId == "barbell-deadlift") 0.085f else 0.058f, pal)
         }
         CoachEquipment.RESISTANCE_BAND -> if (routine.bandAnchor != CoachBandAnchor.HANDS) {
             fun band(a: Vec2, b: Vec2) = drawBandLine(pt(a), pt(b), zs * 0.011f, pal)
@@ -1150,14 +917,9 @@ private fun DrawScope.drawEquipment(
         CoachEquipment.MEDICINE_BALL -> {
             val center = pt(pose.propPoint ?: pose.handL.lerp(pose.handR, 0.5f))
             val radius = zs * 0.056f
-            drawCircle(
-                Brush.radialGradient(listOf(pal.equipLight, pal.equipDark), center - Offset(radius * 0.35f, radius * 0.35f), radius * 1.45f),
-                radius,
-                center,
-            )
+            drawCircle(Brush.radialGradient(listOf(pal.equipLight, pal.equipDark), center - Offset(radius * 0.35f, radius * 0.35f), radius * 1.45f), radius, center)
             drawCircle(pal.equipAccent.copy(alpha = 0.55f), radius, center, style = Stroke(zs * 0.004f))
             drawLine(pal.equipDark.copy(alpha = 0.7f), center - Offset(radius * 0.92f, 0f), center + Offset(radius * 0.92f, 0f), zs * 0.004f)
-            drawArc(pal.equipAccent.copy(alpha = 0.45f), -65f, 130f, false, center - Offset(radius * 0.4f, radius * 0.9f), Size(radius * 0.8f, radius * 1.8f), style = Stroke(zs * 0.003f))
         }
         CoachEquipment.POLE -> {
             val a = pt(pose.handL)
@@ -1183,11 +945,7 @@ private fun DrawScope.drawEquipment(
 }
 
 private fun DrawScope.drawPlate3D(center: Offset, radius: Float, pal: CoachPalette) {
-    drawCircle(
-        Brush.radialGradient(listOf(pal.equipLight, pal.equipDark), center - Offset(radius * 0.30f, radius * 0.32f), radius * 1.35f),
-        radius,
-        center,
-    )
+    drawCircle(Brush.radialGradient(listOf(pal.equipLight, pal.equipDark), center - Offset(radius * 0.30f, radius * 0.32f), radius * 1.35f), radius, center)
     drawCircle(pal.equipAccent.copy(alpha = 0.55f), radius * 0.80f, center, style = Stroke(radius * 0.08f))
     drawCircle(pal.metalLight, radius * 0.19f, center)
     drawCircle(pal.metalDark, radius * 0.09f, center)
@@ -1204,55 +962,22 @@ private fun DrawScope.drawSidePlate(center: Offset, w: Float, h: Float, pal: Coa
 
 private fun DrawScope.drawDumbbell(hand: Offset, length: Float, pal: CoachPalette) {
     val half = length * 0.42f
-    drawLine(
-        Brush.linearGradient(listOf(pal.metalLight, pal.metalDark), hand - Offset(0f, length * 0.1f), hand + Offset(0f, length * 0.1f)),
-        Offset(hand.x - half, hand.y),
-        Offset(hand.x + half, hand.y),
-        length * 0.14f,
-        StrokeCap.Round,
-    )
+    drawLine(Brush.linearGradient(listOf(pal.metalLight, pal.metalDark), hand - Offset(0f, length * 0.1f), hand + Offset(0f, length * 0.1f)), Offset(hand.x - half, hand.y), Offset(hand.x + half, hand.y), length * 0.14f, StrokeCap.Round)
     drawSidePlate(Offset(hand.x - half, hand.y), length * 0.24f, length * 0.52f, pal)
     drawSidePlate(Offset(hand.x + half, hand.y), length * 0.24f, length * 0.52f, pal)
 }
 
 private fun DrawScope.drawKettlebell(hand: Offset, size: Float, pal: CoachPalette) {
     val bell = Offset(hand.x, hand.y + size * 0.34f)
-    drawArc(
-        pal.equipDark,
-        180f,
-        180f,
-        false,
-        Offset(hand.x - size * 0.22f, hand.y - size * 0.07f),
-        Size(size * 0.44f, size * 0.44f),
-        style = Stroke(size * 0.088f, cap = StrokeCap.Round),
-    )
-    drawArc(
-        pal.equipLight.copy(alpha = 0.65f),
-        200f,
-        85f,
-        false,
-        Offset(hand.x - size * 0.22f, hand.y - size * 0.07f),
-        Size(size * 0.44f, size * 0.44f),
-        style = Stroke(size * 0.032f, cap = StrokeCap.Round),
-    )
+    drawArc(pal.equipDark, 180f, 180f, false, Offset(hand.x - size * 0.22f, hand.y - size * 0.07f), Size(size * 0.44f, size * 0.44f), style = Stroke(size * 0.088f, cap = StrokeCap.Round))
     val r = size * 0.29f
-    drawCircle(
-        Brush.radialGradient(listOf(pal.equipLight, pal.equipDark), bell - Offset(r * 0.32f, r * 0.36f), r * 1.45f),
-        r,
-        bell,
-    )
+    drawCircle(Brush.radialGradient(listOf(pal.equipLight, pal.equipDark), bell - Offset(r * 0.32f, r * 0.36f), r * 1.45f), r, bell)
     drawCircle(pal.equipAccent.copy(alpha = 0.45f), r * 0.28f, bell + Offset(-r * 0.22f, -r * 0.26f))
 }
 
 private fun DrawScope.drawBarbell(center: Offset, width: Float, pal: CoachPalette) {
     val half = width * 0.5f
-    drawLine(
-        Brush.linearGradient(listOf(pal.metalLight, pal.metalDark), center - Offset(0f, width * 0.02f), center + Offset(0f, width * 0.02f)),
-        Offset(center.x - half, center.y),
-        Offset(center.x + half, center.y),
-        width * 0.024f,
-        StrokeCap.Round,
-    )
+    drawLine(Brush.linearGradient(listOf(pal.metalLight, pal.metalDark), center - Offset(0f, width * 0.02f), center + Offset(0f, width * 0.02f)), Offset(center.x - half, center.y), Offset(center.x + half, center.y), width * 0.024f, StrokeCap.Round)
     drawSidePlate(Offset(center.x - half + width * 0.01f, center.y), width * 0.048f, width * 0.21f, pal)
     drawSidePlate(Offset(center.x + half - width * 0.01f, center.y), width * 0.048f, width * 0.21f, pal)
 }
@@ -1292,11 +1017,7 @@ private fun DrawScope.drawProp(
             val center = pt(pose.propPoint ?: Vec2(0.73f, 0.80f))
             val radius = zs * 0.098f
             drawOval(pal.shadow, Offset(center.x - radius * 0.7f, floorY - zs * 0.01f), Size(radius * 1.4f, zs * 0.022f))
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0xFFBCC4D0), Color(0xFF7D8798), Color(0xFF454C59)), center - Offset(radius * 0.34f, radius * 0.34f), radius * 1.45f),
-                radius,
-                center,
-            )
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFBCC4D0), Color(0xFF7D8798), Color(0xFF454C59)), center - Offset(radius * 0.34f, radius * 0.34f), radius * 1.45f), radius, center)
             drawOval(Color.White.copy(alpha = 0.14f), center - Offset(radius * 0.36f, radius * 0.94f), Size(radius * 0.72f, radius * 1.88f), style = Stroke(zs * 0.003f))
             drawLine(Color.Black.copy(alpha = 0.12f), center - Offset(radius * 0.96f, 0f), center + Offset(radius * 0.96f, 0f), zs * 0.003f)
         }
@@ -1305,22 +1026,13 @@ private fun DrawScope.drawProp(
             val radius = zs * 0.044f
             val center = Offset(gripMid.x, floorY - radius)
             drawMat(x(0.10f), floorY, zs * 0.36f, u, pal)
-            drawCircle(
-                Brush.radialGradient(listOf(pal.equipLight, pal.equipDark), center - Offset(radius * 0.3f, radius * 0.3f), radius * 1.4f),
-                radius,
-                center,
-            )
+            drawCircle(Brush.radialGradient(listOf(pal.equipLight, pal.equipDark), center - Offset(radius * 0.3f, radius * 0.3f), radius * 1.4f), radius, center)
             drawCircle(pal.equipAccent, zs * 0.028f, center, style = Stroke(zs * 0.005f))
             drawLine(pal.metalLight, Offset(gripMid.x - zs * 0.056f, gripMid.y), Offset(gripMid.x + zs * 0.056f, gripMid.y), zs * 0.012f, StrokeCap.Round)
         }
         CoachProp.STEP -> {
             val topLeft = pt(Vec2(0.51f, 0.735f))
-            drawRoundRect(
-                Brush.verticalGradient(listOf(pal.propPadLight, pal.propPadDark), startY = topLeft.y, endY = floorY),
-                topLeft,
-                Size(zs * 0.24f, floorY - topLeft.y),
-                CornerRadius(zs * 0.012f),
-            )
+            drawRoundRect(Brush.verticalGradient(listOf(pal.propPadLight, pal.propPadDark), topLeft.y, floorY), topLeft, Size(zs * 0.24f, floorY - topLeft.y), CornerRadius(zs * 0.012f))
             drawLine(pal.propFrameLight, topLeft + Offset(zs * 0.01f, zs * 0.004f), topLeft + Offset(zs * 0.23f, zs * 0.004f), zs * 0.008f, StrokeCap.Round)
         }
         CoachProp.NONE -> Unit
@@ -1338,7 +1050,7 @@ private fun DrawScope.drawProp(
                 val right = x(0.51f)
                 drawLine(pal.propFrameDark, Offset(left + 3f * u, seatY + 5f * u), Offset(left + 3f * u, floorY), 6.5f * u, StrokeCap.Round)
                 drawLine(pal.propFrameDark, Offset(right, seatY + 5f * u), Offset(right, floorY), 6.5f * u, StrokeCap.Round)
-                drawLine(Brush.linearGradient(listOf(pal.woodLight, pal.woodDark), Offset(left, y(0.31f)), Offset(left, seatY)), Offset(left, y(0.31f)), Offset(left, seatY), 8.5f * u, StrokeCap.Round)
+                drawLine(pal.woodDark, Offset(left, y(0.31f)), Offset(left, seatY), 8.5f * u, StrokeCap.Round)
                 drawRoundRect(Brush.verticalGradient(listOf(pal.woodLight, pal.woodDark), seatY - 5f * u, seatY + 10f * u), Offset(left - 5f * u, seatY - 5f * u), Size(right - left + 13f * u, 14f * u), CornerRadius(7f * u))
             }
         }
@@ -1354,16 +1066,28 @@ private fun DrawScope.drawProp(
             drawRoundRect(Brush.verticalGradient(listOf(pal.woodLight, pal.woodDark), cy - 8f * u, cy + 7f * u), Offset(cx - 12f * u, cy - 8f * u), Size(zs * 0.27f, 14f * u), CornerRadius(6f * u))
         }
         CoachProp.BENCH -> {
-            val rearFoot = routine.exerciseId == "bulgarian-split-squat"
-            val left = x(if (rearFoot) 0.12f else 0.24f)
-            val right = x(if (rearFoot) 0.34f else 0.64f)
-            val top = y(if (rearFoot) 0.719f else 0.65f)
-            drawLine(pal.propFrameDark, Offset(left + 16f * u, top + 15f * u), Offset(left + 16f * u, floorY), 8f * u, StrokeCap.Round)
-            drawLine(pal.propFrameDark, Offset(right - 16f * u, top + 15f * u), Offset(right - 16f * u, floorY), 8f * u, StrokeCap.Round)
-            drawLine(pal.propFrameLight, Offset(left + 4f * u, floorY), Offset(left + 28f * u, floorY), 6f * u, StrokeCap.Round)
-            drawLine(pal.propFrameLight, Offset(right - 28f * u, floorY), Offset(right - 4f * u, floorY), 6f * u, StrokeCap.Round)
-            drawRoundRect(Brush.verticalGradient(listOf(pal.propPadLight, pal.propPadDark), top, top + 18f * u), Offset(left, top), Size(right - left, 18f * u), CornerRadius(8f * u))
-            drawLine(Color.White.copy(alpha = 0.14f), Offset(left + 8f * u, top + 3f * u), Offset(right - 8f * u, top + 3f * u), 2f * u, StrokeCap.Round)
+            if (routine.view == CoachView.FRONT) {
+                // Centered front/head-on bench backrest pad (great for Dumbbell Flyes & Incline Flyes!)
+                val padW = zs * 0.22f
+                val padLeft = x(0.50f) - padW * 0.5f
+                val padTop = y(if (routine.exerciseId == "Incline_Dumbbell_Flyes") 0.27f else 0.31f)
+                val seatY = y(0.64f)
+                drawLine(pal.propFrameDark, Offset(x(0.41f), seatY), Offset(x(0.41f), floorY), 7f * u, StrokeCap.Round)
+                drawLine(pal.propFrameDark, Offset(x(0.59f), seatY), Offset(x(0.59f), floorY), 7f * u, StrokeCap.Round)
+                drawLine(pal.propFrameLight, Offset(x(0.37f), floorY), Offset(x(0.63f), floorY), 6f * u, StrokeCap.Round)
+                drawRoundRect(Brush.horizontalGradient(listOf(pal.propPadLight, pal.propPadDark), padLeft, padLeft + padW), Offset(padLeft, padTop), Size(padW, seatY - padTop + 8f * u), CornerRadius(14f * u))
+            } else {
+                val rearFoot = routine.exerciseId == "bulgarian-split-squat"
+                val left = x(if (rearFoot) 0.12f else 0.24f)
+                val right = x(if (rearFoot) 0.34f else 0.64f)
+                val top = y(if (rearFoot) 0.719f else 0.65f)
+                drawLine(pal.propFrameDark, Offset(left + 16f * u, top + 15f * u), Offset(left + 16f * u, floorY), 8f * u, StrokeCap.Round)
+                drawLine(pal.propFrameDark, Offset(right - 16f * u, top + 15f * u), Offset(right - 16f * u, floorY), 8f * u, StrokeCap.Round)
+                drawLine(pal.propFrameLight, Offset(left + 4f * u, floorY), Offset(left + 28f * u, floorY), 6f * u, StrokeCap.Round)
+                drawLine(pal.propFrameLight, Offset(right - 28f * u, floorY), Offset(right - 4f * u, floorY), 6f * u, StrokeCap.Round)
+                drawRoundRect(Brush.verticalGradient(listOf(pal.propPadLight, pal.propPadDark), top, top + 18f * u), Offset(left, top), Size(right - left, 18f * u), CornerRadius(8f * u))
+                drawLine(Color.White.copy(alpha = 0.14f), Offset(left + 8f * u, top + 3f * u), Offset(right - 8f * u, top + 3f * u), 2f * u, StrokeCap.Round)
+            }
         }
         CoachProp.MAT -> drawMat(x(0.10f), floorY, zs * 0.80f, u, pal)
         CoachProp.TREADMILL -> {
@@ -1436,9 +1160,7 @@ private fun DrawScope.drawProp(
             drawRoundRect(pal.propPadDark, Offset(seat.x - 18f * u, seat.y - 2f * u), Size(36f * u, 12f * u), CornerRadius(6f * u))
             val deg = (pose.pedalAngleDeg ?: 0f) * (PI / 180.0)
             val r = BIKE_CRANK_RADIUS * zs
-            val p1 = Offset(crank.x + (r * cos(deg)).toFloat(), crank.y + (r * sin(deg)).toFloat())
-            val p2 = Offset(crank.x - (r * cos(deg)).toFloat(), crank.y - (r * sin(deg)).toFloat())
-            drawLine(pal.metalLight, p1, p2, 5f * u, StrokeCap.Round)
+            drawLine(pal.metalLight, Offset(crank.x + (r * cos(deg)).toFloat(), crank.y + (r * sin(deg)).toFloat()), Offset(crank.x - (r * cos(deg)).toFloat(), crank.y - (r * sin(deg)).toFloat()), 5f * u, StrokeCap.Round)
             drawCircle(pal.equipAccent, 7f * u, crank)
             if (routine.prop == CoachProp.FAN_BIKE) {
                 listOf(pose.handL, pose.handR).forEach { hand ->
@@ -1451,12 +1173,7 @@ private fun DrawScope.drawProp(
 }
 
 private fun DrawScope.drawMat(left: Float, floorY: Float, width: Float, u: Float, pal: CoachPalette) {
-    drawRoundRect(
-        Brush.verticalGradient(listOf(pal.matTop, pal.matEdge), floorY - 8f * u, floorY + 4f * u),
-        Offset(left, floorY - 7f * u),
-        Size(width, 11f * u),
-        CornerRadius(5f * u),
-    )
+    drawRoundRect(Brush.verticalGradient(listOf(pal.matTop, pal.matEdge), floorY - 8f * u, floorY + 4f * u), Offset(left, floorY - 7f * u), Size(width, 11f * u), CornerRadius(5f * u))
     drawLine(Color.White.copy(alpha = 0.14f), Offset(left + 6f * u, floorY - 5f * u), Offset(left + width - 6f * u, floorY - 5f * u), 1.5f * u, StrokeCap.Round)
 }
 

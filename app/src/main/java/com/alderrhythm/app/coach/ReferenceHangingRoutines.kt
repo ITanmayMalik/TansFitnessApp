@@ -28,9 +28,12 @@ internal fun referenceHangingRoutines():List<CoachRoutine> {
                 "Wide-Grip_Rear_Pull-Up"->result=result.copy(head=result.head.offset(.025f*t),neck=result.neck.offset(.012f*t))
                 "Hanging_Leg_Raise"->{
                     val angle=90f*t
-                    result=result.copy(kneeL=polar(hip,.168f,angle),ankleL=polar(hip,.334f,angle),
-                        kneeR=polar(hip.offset(-.012f),.168f,angle),ankleR=polar(hip.offset(-.012f),.334f,angle),
-                        footL=polar(hip,.334f,angle).offset(.075f,.015f),footR=polar(hip.offset(-.012f),.334f,angle).offset(.075f,.015f))
+                    val kL=polar(hip,.168f,angle).offset(.006f,0f)
+                    val aL=polar(hip,.334f,angle)
+                    val kR=polar(hip.offset(-.010f),.168f,angle).offset(.006f,0f)
+                    val aR=polar(hip.offset(-.010f),.334f,angle)
+                    result=result.copy(kneeL=kL,ankleL=aL,kneeR=kR,ankleR=aR,
+                        footL=aL.offset(.075f,.015f),footR=aR.offset(.075f,.015f))
                 }
                 "Hanging_Pike"->{
                     val pikeHip=ep(.5f+.04f*t,.515f-.10f*t)

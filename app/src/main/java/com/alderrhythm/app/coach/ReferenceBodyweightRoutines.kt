@@ -200,17 +200,23 @@ private fun upright(
     x: Float = .50f,
     hipY: Float = .51f,
     shoulderX: Float = x,
-    ankleL: Vec2 = v(.444f, .833f),
-    ankleR: Vec2 = v(.556f, .833f),
-    kneeL: Vec2 = ankleL.moved(y = -.166f),
-    kneeR: Vec2 = ankleR.moved(y = -.166f),
+    ankleL: Vec2? = null,
+    ankleR: Vec2? = null,
+    kneeL: Vec2? = null,
+    kneeR: Vec2? = null,
     handL: Vec2 = v(x - .106f, hipY + .034f),
     handR: Vec2 = v(x + .106f, hipY + .034f),
     elbowL: Vec2 = v(x - .100f, hipY - .103f),
     elbowR: Vec2 = v(x + .100f, hipY - .103f),
     front: Boolean = true,
-) = posture(v(x, hipY), v(shoulderX, hipY - .22f), elbowL, handL, kneeL, ankleL,
-    elbowR, handR, kneeR, ankleR, front)
+): CoachPose {
+    val aL = ankleL ?: if (front) v(.444f, .833f) else v(.50f, .833f)
+    val aR = ankleR ?: if (front) v(.556f, .833f) else v(.49f, .833f)
+    val kL = kneeL ?: aL.moved(x = if (front) 0f else .008f, y = -.166f)
+    val kR = kneeR ?: aR.moved(x = if (front) 0f else .008f, y = -.166f)
+    return posture(v(x, hipY), v(shoulderX, hipY - .22f), elbowL, handL, kL, aL,
+        elbowR, handR, kR, aR, front)
+}
 
 private fun CoachPose.swapLimbs(): CoachPose = copy(
     elbowL = elbowR, elbowR = elbowL, handL = handR, handR = handL,
