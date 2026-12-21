@@ -16,35 +16,19 @@ class MediaCatalogTest {
         .first(File::isDirectory)
     private val catalog by lazy { MediaCatalog.read(File(assets, MediaCatalog.ASSET_PATH).inputStream()) }
 
-    private val studioIds = setOf(
-        "Kettlebell_Halo",
-        "band-pull",
-        "bodyweight-squat",
-        "chair-stand",
-        "dumbbell-bench",
-        "glute-bridge",
-        "goblet-stand",
-        "hip-thrust",
-        "incline-push",
-        "pushup",
-        "warmup-march",
-    )
-
     @Test
     fun manifestCoversTheReviewedSubsetOfBothCatalogs() {
         val reference = ReferenceCatalog.read(File(assets, ReferenceCatalog.ASSET_PATH).inputStream())
         val plan = movements.associateBy { it.exercise.id }
         val coveredPlan = setOf(
-            "band-pull", "barbell-curl", "bike", "bodyweight-squat", "chair-stand",
-            "dumbbell-bench", "dumbbell-row", "glute-bridge", "goblet-stand",
-            "hip-thrust", "incline-push", "pushup", "wall-press", "warmup-march",
+            "band-pull", "barbell-curl", "bike", "dumbbell-bench", "dumbbell-row", "wall-press",
         )
         assertEquals(152, reference.size)
         assertEquals(48, plan.size)
-        assertEquals(80, catalog.exerciseCount)
+        assertEquals(71, catalog.exerciseCount)
         assertEquals(coveredPlan, catalog.exerciseIds.intersect(plan.keys))
         val referenceIds = catalog.exerciseIds - plan.keys
-        assertEquals(66, referenceIds.size)
+        assertEquals(65, referenceIds.size)
         for (id in referenceIds) {
             val exercise = reference.find(id)
             assertNotNull(id, exercise)
@@ -79,6 +63,7 @@ class MediaCatalogTest {
         assertNull(catalog.find("Box_Squat"))
         assertNull(catalog.find("Goblet_Squat"))
         assertNull(catalog.find("Muscle_Up"))
+        assertNull(catalog.find("chair-stand"))
         assertNull(catalog.find("dumbbell-floor"))
         assertNull(catalog.find("Seated_Calf_Raise"))
         // Visually rejected variant mismatches stay unmapped
@@ -100,43 +85,22 @@ class MediaCatalogTest {
     @Test
     fun bundledFramesDecodeAndHavePositionLabels() {
         val distinctFrames = mutableSetOf<String>()
-        var studioCount = 0
         for (id in catalog.exerciseIds) {
             val media = requireNotNull(catalog.find(id))
             assertTrue(media.generated)
-            val isStudio = id in studioIds
-            if (isStudio) {
-                studioCount++
-                assertEquals(id, "Studio Motion Frames", media.source)
-                assertTrue(id, media.isMotionLoop)
-                assertEquals(id, 4, media.frames.size)
-                assertTrue(id, media.loopMode in setOf("pingpong", "cycle"))
-                assertTrue(id, media.frameDurationMs in 150..2000)
-            } else {
-                assertEquals(id, "Open Exercise Illustrations", media.source)
-            }
+            assertEquals("Open Exercise Illustrations", media.source)
             val dimensions = media.frames.zip(media.frameLabels).mapIndexed { index, (path, label) ->
                 val file = File(assets, path)
                 assertTrue(path, file.isFile)
-                if (isStudio) {
-                    assertTrue(path, label.isNotBlank())
-                } else {
-                    assertEquals(path, if (media.frames.size == 1) "Position example" else "Pose ${index + 1}", label)
-                }
+                assertEquals(path, if (media.frames.size == 1) "Position example" else "Pose ${index + 1}", label)
                 distinctFrames += path
                 val bitmap = requireNotNull(ImageIO.read(file)) { "Unable to decode $path" }
-                if (isStudio) {
-                    assertEquals(path, 480, bitmap.width)
-                    assertEquals(path, 480, bitmap.height)
-                } else {
-                    assertTrue(path, bitmap.width > 0 && bitmap.height > 0)
-                }
+                assertTrue(path, bitmap.width > 0 && bitmap.height > 0)
                 bitmap.width to bitmap.height
             }
             assertEquals(id, 1, dimensions.distinct().size)
         }
-        assertEquals(studioIds.size, studioCount)
-        assertEquals(176, catalog.imageCount)
+        assertEquals(136, catalog.imageCount)
         assertEquals(catalog.imageCount, distinctFrames.size)
         val packagedFrames = File(assets, "media/images").walkTopDown()
             .filter { it.isFile }
@@ -144,7 +108,6 @@ class MediaCatalogTest {
             .toSet()
         assertEquals(distinctFrames, packagedFrames)
         assertTrue(File(assets, "media/SOURCE.txt").readText().contains("2786aefa4b36a08faeca8114e0d1eb0af3ef6732"))
-        assertTrue(File(assets, "media/SOURCE.txt").readText().contains("Studio Motion Frames"))
         assertTrue(File(assets, "media/LICENSE").isFile)
     }
 }

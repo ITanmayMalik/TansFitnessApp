@@ -418,7 +418,7 @@ internal fun LibraryScreen(
                 items(filteredExtended, key = { "ext-${it.id}" }) { ex ->
                     val shortMuscle = ex.primaryMuscles.firstOrNull()?.replaceFirstChar { c -> c.uppercase() } ?: ex.category.replaceFirstChar { c -> c.uppercase() }
                     val bullets = ex.steps
-                    val hasDemo = (media?.find(ex.id)?.isMotionLoop == true) || CoachCatalog.findExact(ex.id, ex.name) != null
+                    val hasDemo = CoachCatalog.findExact(ex.id, ex.name) != null
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()

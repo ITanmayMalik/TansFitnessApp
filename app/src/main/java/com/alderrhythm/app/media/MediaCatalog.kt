@@ -12,11 +12,7 @@ internal data class ExerciseMedia(
     val frameLabels: List<String>,
     val source: String,
     val generated: Boolean = true,
-    val loopMode: String = "pingpong",
-    val frameDurationMs: Int = 340,
-) {
-    val isMotionLoop: Boolean get() = source == "Studio Motion Frames" && frames.size >= 4
-}
+)
 
 internal class MediaCatalog private constructor(private val entries: Map<String, ExerciseMedia>) {
     val exerciseIds: Set<String> get() = entries.keys
@@ -27,8 +23,7 @@ internal class MediaCatalog private constructor(private val entries: Map<String,
 
     companion object {
         const val ASSET_PATH = "media/index.json"
-        private val framePath = Regex("""media/images/[a-z0-9-]+/(start|mid|end|hold|frame-[0-9]+)\.jpg""")
-        private val validLoopModes = setOf("pingpong", "cycle")
+        private val framePath = Regex("""media/images/[a-z0-9-]+/(start|mid|end|hold)\.jpg""")
 
         fun read(input: InputStream): MediaCatalog {
             val data = input.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -44,12 +39,6 @@ internal class MediaCatalog private constructor(private val entries: Map<String,
                     media.frames.all(framePath::matches) && media.frameLabels.none(String::isBlank)
                 ) {
                     "An illustration path or position label is invalid for $id."
-                }
-                require(media.loopMode in validLoopModes) {
-                    "Invalid loop mode for $id: ${media.loopMode}"
-                }
-                require(media.frameDurationMs in 150..2000) {
-                    "Invalid frame duration for $id: ${media.frameDurationMs}"
                 }
             }
             return MediaCatalog(entries)
