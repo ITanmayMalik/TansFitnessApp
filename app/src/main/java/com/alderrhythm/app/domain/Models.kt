@@ -200,6 +200,7 @@ data class Workout(
     /** How it felt: -1 too easy, 0 just right, 1 too hard. */
     val feedback: Int? = null,
     val recordedDifficulty: Double? = null,
+    val beganAt: Long? = null,
 )
 
 /** The single number shown to the user: the middle of the range (seconds are rounded to 5). */

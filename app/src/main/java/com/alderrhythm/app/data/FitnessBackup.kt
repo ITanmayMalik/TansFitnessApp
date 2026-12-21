@@ -162,6 +162,9 @@ internal fun validAmount(amount: Int, unit: TargetUnit): Boolean = when (unit) {
 private fun validateWorkout(workout: Workout) {
     require(workout.id.matches(Regex("[A-Za-z0-9_-]{1,128}")) && workout.startedAt > 0) { "The backup has an invalid workout identifier or date." }
     require(workout.finishedAt == null || workout.finishedAt >= workout.startedAt) { "The backup has an invalid workout end date." }
+    require(workout.beganAt == null || workout.beganAt >= workout.startedAt) {
+        "The backup has an invalid workout start time."
+    }
     require(workout.recordedDifficulty == null || workout.recordedDifficulty in 0.0..10.0) {
         "The backup has an invalid workout difficulty."
     }

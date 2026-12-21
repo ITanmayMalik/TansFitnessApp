@@ -263,6 +263,15 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         database.withTransaction { putWorkout(workout) }
     }
 
+    override suspend fun beginWorkout(workoutId: String) {
+        database.withTransaction {
+            val workout = records.snapshot().toFitnessState().activeWorkout(workoutId)
+            if (workout.beganAt == null) {
+                putWorkout(workout.copy(beganAt = maxOf(workout.startedAt, System.currentTimeMillis())))
+            }
+        }
+    }
+
     override suspend fun updateWorkoutLoad(workoutId: String, slot: Int, expectedExerciseId: String, load: Load) {
         database.withTransaction {
             val current = records.snapshot().toFitnessState()

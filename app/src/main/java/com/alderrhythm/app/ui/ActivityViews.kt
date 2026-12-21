@@ -17,6 +17,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alderrhythm.app.domain.*
@@ -37,6 +40,9 @@ internal fun TrainingCalendar(state: FitnessState) {
     val completed = (state.history.mapNotNull { it.finishedAt } + state.gpsSessions.map { it.startedAt })
         .map { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }.toSet()
     val training = state.profile?.let(WeekSchedule::effectiveDays).orEmpty()
+    val workoutColor = MaterialTheme.colorScheme.primaryContainer
+    val completedColor = MaterialTheme.colorScheme.primary
+    fun isPlanned(date: LocalDate) = date.dayOfWeek.value in training && date.toString() != state.restDayDate
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -49,7 +55,7 @@ internal fun TrainingCalendar(state: FitnessState) {
                 }
                 IconButton(onClick = { offset++ }) { RhythmIcon(RhythmSymbol.NEXT) }
             }
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("M","T","W","T","F","S","S").forEach {
                     Text(it, Modifier.weight(1f), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -60,24 +66,44 @@ internal fun TrainingCalendar(state: FitnessState) {
             cells.chunked(7).forEach { week ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     week.forEach { number ->
-                        if (number == 0) Spacer(Modifier.weight(1f).aspectRatio(1f)) else {
+                        if (number == 0) Spacer(Modifier.weight(1f).aspectRatio(0.84f)) else {
                             val date = month.atDay(number)
                             val done = date in completed
                             val chosen = date == selectedDay
-                            val planned = date.dayOfWeek.value in training
+                            val planned = isPlanned(date)
+                            val dayStatus = when {
+                                done -> "Completed"
+                                planned -> "Workout scheduled"
+                                else -> "Rest"
+                            }
                             Surface(onClick = { selected = date.toString() },
-                                modifier = Modifier.weight(1f).aspectRatio(1f), shape = CircleShape,
+                                modifier = Modifier.weight(1f).heightIn(min = 44.dp).aspectRatio(0.84f)
+                                    .semantics { contentDescription = "$date, $dayStatus" },
+                                shape = RoundedCornerShape(10.dp),
                                 color = when {
-                                    chosen -> MaterialTheme.colorScheme.primary
-                                    done -> MaterialTheme.colorScheme.primaryContainer
-                                    else -> Color.Transparent
+                                    done -> completedColor
+                                    planned -> workoutColor
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLow
                                 },
-                                contentColor = if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                border = if (date == today) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
+                                contentColor = when {
+                                    done -> MaterialTheme.colorScheme.onPrimary
+                                    planned -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                border = when {
+                                    chosen -> BorderStroke(2.dp, if (done) MaterialTheme.colorScheme.onPrimary else completedColor)
+                                    date == today -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    else -> null
+                                },
+                            ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                    Text(number.toString(), fontSize = 13.sp)
-                                    if (done || planned) Box(Modifier.size(4.dp).background(
-                                        if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary, CircleShape))
+                                    Text(number.toString(), fontSize = 13.sp,
+                                        fontWeight = if (planned || done) FontWeight.Bold else FontWeight.Normal)
+                                    when {
+                                        done -> RhythmIcon(RhythmSymbol.CHECK, Modifier.size(11.dp))
+                                        planned -> RhythmIcon(RhythmSymbol.BOLT, Modifier.size(11.dp))
+                                        else -> Spacer(Modifier.height(11.dp))
+                                    }
                                 }
                             }
                         }
@@ -91,12 +117,12 @@ internal fun TrainingCalendar(state: FitnessState) {
             if (workouts.isNotEmpty() || routes.isNotEmpty()) {
                 workouts.forEach { Text(it.plan.title, style = MaterialTheme.typography.bodyMedium) }
                 routes.forEach { Text(it.title, style = MaterialTheme.typography.bodyMedium) }
-            } else Text(if (selectedDay.dayOfWeek.value in training) "Scheduled workout" else "Rest & recovery",
+            } else Text(if (isPlanned(selectedDay)) "Scheduled workout" else "Rest & recovery",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CalendarKey("Completed", MaterialTheme.colorScheme.primaryContainer)
-                CalendarKey("Workout", MaterialTheme.colorScheme.primary)
-                CalendarKey("Rest", MaterialTheme.colorScheme.outlineVariant)
+                CalendarKey("Completed", completedColor)
+                CalendarKey("Workout day", workoutColor)
+                CalendarKey("Rest", MaterialTheme.colorScheme.surfaceContainerLow)
             }
         }
     }

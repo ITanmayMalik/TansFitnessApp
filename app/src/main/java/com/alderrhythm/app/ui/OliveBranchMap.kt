@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.alderrhythm.app.domain.GpsPoint
@@ -62,15 +64,10 @@ internal fun OliveBranchMap(
         if (!ready) failed = true
     }
     // Status and retry controls occupy their own space, never cover attribution.
-    Column(modifier) {
-        if (failed) {
-            Text("Map unavailable. Check your connection and retry.", Modifier.padding(horizontal = 12.dp),
-                style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { failed = false; ready = false; attempt++ }) { Text("Retry map") }
-        }
-        key(attempt) {
+    Box(modifier.clipToBounds()) {
+        if (!failed) key(attempt) {
             AndroidView(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.matchParentSize(),
                 factory = { context ->
                     object : WebView(context) {
                         private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -111,7 +108,7 @@ internal fun OliveBranchMap(
                         webChromeClient = object : WebChromeClient() {
                             override fun onReceivedTitle(view: WebView, title: String?) {
                                 when (title) {
-                                    "olive-map-error" -> failed = true
+                                    "olive-map-error" -> { ready = false; failed = true }
                                     "olive-map-ready" -> {
                                         ready = true; failed = false
                                         resize()
@@ -158,6 +155,34 @@ internal fun OliveBranchMap(
                     it.destroy()
                 },
             )
+        }
+        if (!ready || failed) {
+            // Keep a usable view of the recording while the basemap loads or the network is unavailable.
+            OfflineFadedRouteMap(
+                points.ifEmpty { listOfNotNull(livePosition) },
+                Modifier.matchParentSize(), interactive = failed, follow = !failed,
+            )
+            Surface(
+                Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 2.dp,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (failed) {
+                        Text("Map unavailable", style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f, fill = false))
+                        TextButton(onClick = { ready = false; failed = false; attempt++ }) { Text("Retry") }
+                    } else {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text("Loading map…", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
 }

@@ -302,29 +302,18 @@ private fun AlderNavigation(
                 }
             }
             composable(Routes.TRACK) {
-                val current = latestState.value
                 GpsTrackScreen(
-                    state = current,
                     onSaveSession = { session, onSaved ->
                         submit {
                             val claimed = GamificationEngine.activityAwards(latestState.value).containsKey(LocalDate.now())
                             repository.saveGpsSession(session)
                             onSaved()
-                            if (claimed) "Route saved. You already earned today's workout points."
-                            else "Route saved. +50 workout points."
+                            if (claimed) "Workout logged. Today's points were already earned."
+                            else "Workout logged."
                         }
                     },
-                    onOpenRoute = { controller.navigate(Routes.savedRoute(it.id)) { launchSingleTop = true } },
                     busy = busy,
                 )
-            }
-            composable(Routes.SAVED_ROUTE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { screen ->
-                val route = latestState.value.gpsSessions.firstOrNull { it.id == screen.arguments?.getString("id") }
-                if (route != null) SavedRouteScreen(route) { controller.popBackStack() }
-                else ScreenColumn {
-                    SectionBack("Activity") { controller.popBackStack() }
-                    Text("Route unavailable")
-                }
             }
             composable(Routes.ONBOARDING) {
                 onboardingContent(latestState.value.profile != null)
@@ -346,44 +335,7 @@ private fun AlderNavigation(
                     },
                 )
             }
-            composable(Routes.HISTORY) {
-                val current = latestState.value
-                HistoryScreen(
-                    state = current,
-                    unit = current.profile?.unit ?: WeightUnit.LB,
-                    onOpenRoute = { controller.navigate(Routes.savedRoute(it.id)) { launchSingleTop = true } },
-                    onToggleActivityCheer = { id ->
-                        submit {
-                            repository.toggleActivityCheer(id)
-                            null
-                        }
-                    },
-                    onEnableFollowers = { enabled ->
-                        submit {
-                            repository.setFollowersEnabled(enabled)
-                            if (enabled) "Local circle enabled." else "Local circle hidden."
-                        }
-                    },
-                    onAddBuddy = { name, role ->
-                        submit {
-                            repository.addFollowerBuddy(name, role)
-                            "Buddy added locally."
-                        }
-                    },
-                    onRemoveBuddy = { id ->
-                        submit {
-                            repository.removeFollowerBuddy(id)
-                            null
-                        }
-                    },
-                    onToggleBuddyCheer = { id ->
-                        submit {
-                            repository.toggleBuddyCheer(id)
-                            null
-                        }
-                    },
-                )
-            }
+            composable(Routes.HISTORY) { HistoryScreen(latestState.value) }
             composable(Routes.PROFILE) { account() }
             composable(Routes.CHECK_IN, arguments = listOf(navArgument("day") { type = NavType.IntType })) { screen ->
                 val day = screen.arguments?.getInt("day") ?: 0
@@ -448,6 +400,12 @@ private fun AlderNavigation(
                         timer = timer,
                         engine = engine,
                         history = current.history,
+                        onBegin = {
+                            submit {
+                                repository.beginWorkout(workout.id)
+                                null
+                            }
+                        },
                         onLoadChanged = { slot, load ->
                             submit {
                                 val exerciseId = workout.plan.exercises[slot].exercise.id

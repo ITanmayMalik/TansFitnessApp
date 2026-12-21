@@ -8,29 +8,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.domain.*
-import com.alderrhythm.app.engine.WeekSchedule
 import java.time.*
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun HistoryScreen(
-    state: FitnessState, unit: WeightUnit,
-    onOpenRoute: (GpsSession) -> Unit,
-    onToggleActivityCheer: (String) -> Unit,
-    onEnableFollowers: (Boolean) -> Unit,
-    onAddBuddy: (String, String) -> Unit,
-    onRemoveBuddy: (String) -> Unit,
-    onToggleBuddyCheer: (String) -> Unit,
-) {
+internal fun HistoryScreen(state: FitnessState) {
     var view by rememberSaveable { mutableStateOf("Summary") }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var sharing by remember { mutableStateOf(false) }
-    var shareError by remember { mutableStateOf(false) }
     val points = GamificationEngine.pointsSummary(state)
     val awards = GamificationEngine.activityAwards(state).values.associate { it.key to it.points }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -49,10 +33,14 @@ internal fun HistoryScreen(
             Text("Past 7 days · ${days.sumOf { it.minutes }} active min · ${days.sumOf { it.steps }} steps")
             TrainingCalendar(state)
             if (state.gpsSessions.isNotEmpty()) {
-                Text("Routes", style = MaterialTheme.typography.titleLarge)
-                state.gpsSessions.take(10).forEach { route ->
-                    OutlinedButton(onClick = { onOpenRoute(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                        Text("${route.title} · ${"%.2f".format(route.distanceMeters / 1000)} km")
+                Text("Outdoor workouts", style = MaterialTheme.typography.titleLarge)
+                state.gpsSessions.take(10).forEach { workout ->
+                    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.large) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(workout.title, style = MaterialTheme.typography.titleMedium)
+                            Text("${formatClock(workout.durationSeconds)} · ${"%.2f".format(workout.distanceMeters / 1000)} km")
+                        }
                     }
                 }
             }
@@ -62,19 +50,10 @@ internal fun HistoryScreen(
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(workout.plan.title, style = MaterialTheme.typography.titleMedium)
                         Text("${workout.activeMinutes()} min · ${workout.sets.size} sets · ${awards["w-${workout.id}"] ?: 0} points")
-                        OutlinedButton(enabled = !sharing, onClick = {
-                            sharing = true
-                            scope.launch {
-                                try { shareWorkoutImage(context, workout, awards["w-${workout.id}"] ?: 0) }
-                                catch (cancelled: CancellationException) { throw cancelled }
-                                catch (_: Exception) { shareError = true }
-                                finally { sharing = false }
-                            }
-                        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Share summary") }
+
                     }
                 }
             }
-            if (shareError) Text("The image could not be shared.", color = MaterialTheme.colorScheme.error)
         }
     }
 }

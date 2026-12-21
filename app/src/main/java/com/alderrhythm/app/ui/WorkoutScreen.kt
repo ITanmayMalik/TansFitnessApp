@@ -1,6 +1,8 @@
 package com.alderrhythm.app.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,10 +18,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alderrhythm.app.RestTimer
@@ -40,6 +47,7 @@ internal fun WorkoutScreen(
     engine: PlanEngine,
     history: List<Workout>,
     onSet: (Int, Int, Load, Int, Int?) -> Unit,
+    onBegin: () -> Unit,
     onLoadChanged: (Int, Load) -> Unit,
     onSubstitute: (Int, String) -> Unit,
     onSkip: (Int) -> Unit,
@@ -65,12 +73,13 @@ internal fun WorkoutScreen(
     val chosenLoad = rx.load
     val targetAmount = rx.target()
     val isTimed = rx.exercise.targetUnit == TargetUnit.SECONDS
-    var running by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id) { mutableStateOf(false) }
-    var getReady by remember(slot, loggedCount) { mutableIntStateOf(3) }
-    var timedLeft by remember(slot, loggedCount) { mutableIntStateOf(targetAmount) }
+    var running by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id) { mutableStateOf(true) }
+    var getReady by remember(w.id) { mutableIntStateOf(3) }
+    var timedLeft by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id) { mutableIntStateOf(targetAmount) }
     var feedbackChoice by rememberSaveable { mutableStateOf<Int?>(null) }
-    var readyToExercise by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id) { mutableStateOf(false) }
-    var starting by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id) { mutableStateOf(false) }
+    val startedAt = w.beganAt ?: w.startedAt.takeIf { w.sets.isNotEmpty() }
+    val readyToExercise = startedAt != null
+    var starting by remember(w.id) { mutableStateOf(false) }
     val supportsLoad = rx.loadOptions.any { it.kind != LoadKind.BODYWEIGHT }
     var showSwapSheet by rememberSaveable { mutableStateOf(false) }
     var showForm by rememberSaveable(w.id, slot, rx.exercise.id) { mutableStateOf(false) }
@@ -78,13 +87,11 @@ internal fun WorkoutScreen(
     var showOverviewSheet by rememberSaveable { mutableStateOf(false) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
 
-    // Live workout elapsed clock (seconds since startedAt)
-    var elapsedSec by remember(w.startedAt) {
-        mutableIntStateOf(((System.currentTimeMillis() - w.startedAt) / 1000L).toInt().coerceAtLeast(0))
-    }
-    LaunchedEffect(w.startedAt) {
+    var elapsedSec by remember(startedAt) { mutableIntStateOf(0) }
+    LaunchedEffect(startedAt) {
+        if (startedAt == null) return@LaunchedEffect
         while (true) {
-            elapsedSec = ((System.currentTimeMillis() - w.startedAt) / 1000L).toInt().coerceAtLeast(0)
+            elapsedSec = ((System.currentTimeMillis() - startedAt) / 1000L).toInt().coerceAtLeast(0)
             delay(1000L)
         }
     }
@@ -99,7 +106,7 @@ internal fun WorkoutScreen(
             return@LaunchedEffect
         }
         while (true) {
-            val left = ((target - SystemClock.elapsedRealtime()) / 1000L).toInt().coerceAtLeast(0)
+            val left = ((target - SystemClock.elapsedRealtime() + 999L) / 1000L).toInt().coerceAtLeast(0)
             restRemaining = left
             if (left <= 0) break
             delay(250L)
@@ -298,8 +305,9 @@ internal fun WorkoutScreen(
         }
     }
 
-    val resting = restRemaining > 0
-    val working = !slotComplete && !slotSkipped && !resting
+    val resting = deadline?.let { it > SystemClock.elapsedRealtime() && restRemaining > 0 } == true
+    val restPending = deadline?.let { it > SystemClock.elapsedRealtime() } == true
+    val working = !slotComplete && !slotSkipped && !restPending
 
     fun completeSet(amount: Int, effort: Int?) {
         if (!working || !readyToExercise || busy) return
@@ -319,45 +327,67 @@ internal fun WorkoutScreen(
         latestComplete(targetAmount, null)
     }
 
-    LaunchedEffect(starting, slot, loggedCount) {
+    val haptics = LocalHapticFeedback.current
+    val countdownScale = remember { Animatable(1f) }
+    LaunchedEffect(starting) {
         if (!starting) return@LaunchedEffect
-        getReady = 3
-        while (getReady > 0) { delay(1000); getReady-- }
-        readyToExercise = true
+        for (number in 3 downTo 1) {
+            getReady = number
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (!reducedMotion) {
+                countdownScale.snapTo(1.2f)
+                countdownScale.animateTo(1f, tween(300))
+                delay(700)
+            } else delay(1000)
+        }
+        onBegin()
         starting = false
-        running = true
     }
-    if (working && !readyToExercise && !showLoadPicker && !showOverviewSheet) {
-        Dialog(onDismissRequest = { if (starting) starting = false else onBack() },
+    val showStart = !readyToExercise && working && !showLoadPicker && !showOverviewSheet
+    if (showStart) {
+        Dialog(onDismissRequest = { if (starting) starting = false else if (!busy) onBack() },
             properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background.copy(alpha = 0.97f)) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.24f),
+                contentColor = MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
-                    Text(rx.exercise.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-                    Text("Set ${loggedCount + 1} of ${rx.sets}  /  $targetAmount ${if (isTimed) "seconds" else "reps"}",
-                        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                    if (supportsLoad) {
-                        Text("Use ${loadLabel(chosenLoad, p.unit)}", style = MaterialTheme.typography.titleMedium)
-                        if (rx.loadOptions.size > 1) TextButton(enabled = !starting && !busy,
-                            onClick = { showLoadPicker = true }) { Text("Go heavier / lighter") }
-                    }
-                    Button(enabled = !starting && !busy, onClick = { starting = true },
-                        shape = CircleShape, modifier = Modifier.size(176.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = MaterialTheme.colorScheme.primary,
-                            disabledContentColor = MaterialTheme.colorScheme.onPrimary),
-                        contentPadding = PaddingValues(12.dp)) {
-                        Text(if (starting) getReady.toString() else "START",
-                            style = if (starting) MaterialTheme.typography.displayLarge else MaterialTheme.typography.headlineMedium)
-                    }
-                    Text(if (starting) "Get ready" else "Tap to begin",
-                        style = MaterialTheme.typography.bodyLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { if (starting) starting = false else onBack() }) {
-                            Text(if (starting) "Cancel countdown" else "Back to plan")
+                    Surface(shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
+                        Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text(rx.exercise.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                            Text("Set ${loggedCount + 1} of ${rx.sets}  /  $targetAmount ${if (isTimed) "seconds" else "reps"}",
+                                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            if (supportsLoad) {
+                                Text("Use ${loadLabel(chosenLoad, p.unit)}", style = MaterialTheme.typography.titleMedium)
+                                if (rx.loadOptions.size > 1) TextButton(enabled = !starting && !busy,
+                                    onClick = { showLoadPicker = true }) { Text("Go heavier / lighter") }
+                            }
+                            Button(enabled = !starting && !busy, onClick = { starting = true },
+                                shape = CircleShape, modifier = Modifier.size(176.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    disabledContainerColor = MaterialTheme.colorScheme.primary,
+                                    disabledContentColor = MaterialTheme.colorScheme.onPrimary),
+                                contentPadding = PaddingValues(12.dp)) {
+                                Text(if (starting) getReady.toString() else "START",
+                                    modifier = Modifier.graphicsLayer {
+                                        val scale = if (starting) countdownScale.value else 1f
+                                        scaleX = scale; scaleY = scale
+                                    }.semantics { liveRegion = LiveRegionMode.Polite },
+                                    style = if (starting) MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp)
+                                        else MaterialTheme.typography.headlineMedium)
+                            }
+                            Text(if (starting) "Get ready" else "Tap to begin",
+                                style = MaterialTheme.typography.bodyLarge)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                                TextButton(enabled = !busy, onClick = { if (starting) starting = false else onBack() }) {
+                                    Text(if (starting) "Cancel countdown" else "Back to plan")
+                                }
+                                TextButton(enabled = !starting && !busy, onClick = { showOverviewSheet = true }) { Text("Exercise list") }
+                            }
                         }
-                        TextButton(enabled = !starting, onClick = { showOverviewSheet = true }) { Text("Exercise list") }
                     }
                 }
             }
@@ -366,8 +396,8 @@ internal fun WorkoutScreen(
 
     // When a rest ends after the last set of a move, go straight to the next move.
     var wasResting by remember { mutableStateOf(false) }
-    LaunchedEffect(restRemaining) {
-        if (restRemaining > 0) {
+    LaunchedEffect(resting) {
+        if (resting) {
             wasResting = true
         } else if (wasResting) {
             wasResting = false
@@ -375,7 +405,9 @@ internal fun WorkoutScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize()
+        .then(if (showStart) Modifier.blur(14.dp) else Modifier)
+        .background(MaterialTheme.colorScheme.background)) {
         // Controls wrap independently on narrow screens and at larger text sizes.
         FlowRow(
             Modifier
@@ -520,7 +552,7 @@ internal fun WorkoutScreen(
                             )
                             if (isTimed) {
                                 Text(
-                                    if (getReady > 0 && running) "Ready $getReady" else formatClock(timedLeft),
+                                    formatClock(timedLeft),
                                     style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
@@ -558,9 +590,9 @@ internal fun WorkoutScreen(
 
             if (compact) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (isTimed && working && timedLeft > 0) {
+                    if (isTimed && readyToExercise && working && timedLeft > 0) {
                         Button(onClick = { running = !running }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text(if (running) "Pause" else if (getReady > 0) "Start" else "Resume")
+                            Text(if (running) "Pause" else "Resume")
                         }
                     }
                     Box(Modifier.weight(1f)) {
@@ -589,11 +621,11 @@ internal fun WorkoutScreen(
                     }
                 }
             } else {
-            if (isTimed && working && timedLeft > 0) {
+            if (isTimed && readyToExercise && working && timedLeft > 0) {
                 OutlinedButton(
                     onClick = { running = !running },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(if (running) "Pause" else if (getReady > 0) "Start" else "Resume") }
+                ) { Text(if (running) "Pause" else "Resume") }
             }
 
             TextButton(

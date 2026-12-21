@@ -51,9 +51,7 @@ import kotlin.math.cos
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GpsTrackScreen(
-    state: FitnessState,
     onSaveSession: (GpsSession, () -> Unit) -> Unit,
-    onOpenRoute: (GpsSession) -> Unit,
     busy: Boolean = false,
 ) {
     val context = LocalContext.current
@@ -84,8 +82,8 @@ internal fun GpsTrackScreen(
             "Location found · ±${it.toInt()} m. Waiting for a clearer fix to measure distance."
         } ?: "Finding your location. Move outdoors for a clearer GPS signal."
         GpsStatus.RECORDING -> "Live GPS · Recording ${kind.label.lowercase()}"
-        GpsStatus.PAUSED -> "Paused · Resume or save your route"
-        GpsStatus.SAVED -> "Route saved"
+        GpsStatus.PAUSED -> "Paused · Resume or log your workout"
+        GpsStatus.SAVED -> "Workout logged"
         GpsStatus.PERMISSION -> "Allow precise location in app permissions to record a route."
         GpsStatus.LOCATION_OFF -> "Turn on device location, then start or resume GPS."
         GpsStatus.UNAVAILABLE -> "GPS could not start. Try again."
@@ -161,8 +159,30 @@ internal fun GpsTrackScreen(
 
     val gpsButtonLabel = when {
         recording -> "Pause"
-        draft.startedAtMs > 0 -> "Resume GPS"
-        else -> "Start GPS"
+        draft.startedAtMs > 0 -> "Resume"
+        else -> "Start"
+    }
+
+    val canLogWorkout = !busy && draft.startedAtMs > 0 && elapsedSec > 0 && draft.status != GpsStatus.STARTING
+    fun logWorkout() {
+        if (!canLogWorkout) return
+        if (recording) tracker.pause()
+        val paused = tracker.state.value
+        val session = GpsSession(
+            id = UUID.randomUUID().toString(),
+            kind = paused.kind,
+            title = paused.customTitle.trim().takeIf { paused.kind == GpsActivityKind.CUSTOM && it.isNotBlank() } ?: paused.kind.label,
+            startedAt = paused.startedAtMs,
+            durationSeconds = paused.elapsedSeconds().coerceAtLeast(1),
+            distanceMeters = GamificationEngine.totalRouteMeters(paused.points),
+            caloriesBurned = 0,
+            points = paused.points,
+            savedAt = System.currentTimeMillis(),
+        )
+        onSaveSession(session) {
+            tracker.clear(GpsStatus.SAVED)
+            fullScreen = false
+        }
     }
 
     if (fullScreen) {
@@ -190,6 +210,10 @@ internal fun GpsTrackScreen(
                             onClick = ::toggleRecording, enabled = !busy && draft.status != GpsStatus.STARTING,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) { Text(gpsButtonLabel) }
+                        if (draft.startedAtMs > 0L) {
+                            FilledTonalButton(onClick = ::logWorkout, enabled = canLogWorkout,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Log workout") }
+                        }
                     }
                 }
             }
@@ -300,71 +324,12 @@ internal fun GpsTrackScreen(
                         ) { Text(if (draft.status == GpsStatus.PERMISSION) "App settings" else "Location settings") }
                     }
                     if (draft.startedAtMs > 0L) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = { tracker.clear() },
-                                enabled = !busy,
-                                modifier = Modifier.weight(0.9f).heightIn(min = 48.dp),
-                            ) { Text("Clear") }
-                            Button(
-                                onClick = {
-                                    tracker.pause()
-                                    val paused = tracker.state.value
-                                    val session = GpsSession(
-                                        id = UUID.randomUUID().toString(),
-                                        kind = paused.kind,
-                                        title = paused.customTitle.trim().takeIf { paused.kind == GpsActivityKind.CUSTOM && it.isNotBlank() } ?: paused.kind.label,
-                                        startedAt = paused.startedAtMs,
-                                        durationSeconds = paused.elapsedSeconds().coerceAtLeast(1),
-                                        distanceMeters = GamificationEngine.totalRouteMeters(paused.points),
-                                        caloriesBurned = 0,
-                                        points = paused.points,
-                                        savedAt = System.currentTimeMillis(),
-                                    )
-                                    onSaveSession(session) { tracker.clear(GpsStatus.SAVED) }
-                                },
-                                enabled = !busy && points.isNotEmpty(),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                                modifier = Modifier.weight(1.3f).heightIn(min = 48.dp),
-                            ) { Text("Save route", fontWeight = FontWeight.Bold) }
-                        }
+                        FilledTonalButton(onClick = ::logWorkout, enabled = canLogWorkout,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Log workout") }
                     }
                 }
             }
 
-            // Recent GPS Sessions
-            if (state.gpsSessions.isNotEmpty()) {
-                Text("Recent GPS routes", style = MaterialTheme.typography.titleLarge)
-                state.gpsSessions.take(5).forEach { route ->
-                    Surface(
-                        onClick = { onOpenRoute(route) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        shadowElevation = 1.dp,
-                    ) {
-                        Row(
-                            Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            OfflineFadedRouteMap(
-                                points = route.points,
-                                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)),
-                                mini = true,
-                            )
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(route.title, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "${"%.2f".format(route.distanceMeters / 1000.0)} km · ${formatClock(route.durationSeconds)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
             Spacer(Modifier.height(10.dp))
         }
     }

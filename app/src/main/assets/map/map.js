@@ -751,12 +751,22 @@ function startMap() {
     if (pendingFollowCall) window.oliveSetFollow(pendingFollowCall.enabled, pendingFollowCall.uid, pendingFollowCall.focusClose);
   });
 
-  mbMap.once('idle', function () {
+  function revealMap() {
+    if (mapReady) return;
     clearTimeout(timeout);
     mapReady = true;
     mapEl.style.visibility = 'visible';
     document.title = 'olive-map-ready';
-  });
+    mbMap.off('render', revealRenderedMap);
+  }
+
+  function revealRenderedMap() {
+    // Continuous location updates can delay idle even after the basemap has rendered.
+    if (styleLoaded && mbMap.areTilesLoaded()) revealMap();
+  }
+
+  mbMap.on('render', revealRenderedMap);
+  mbMap.once('idle', revealMap);
 }
 
 startMap();

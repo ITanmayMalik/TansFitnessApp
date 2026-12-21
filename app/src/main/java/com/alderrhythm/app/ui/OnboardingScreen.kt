@@ -459,8 +459,8 @@ internal fun OnboardingScreen(
             }
         }
 
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+        if (!WindowInsets.isImeVisible) Row(
+            Modifier.fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,

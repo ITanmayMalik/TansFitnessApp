@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -125,25 +126,32 @@ internal fun OnboardingWheel(
                     modifier = Modifier.fillMaxSize().semantics { contentDescription = "$label wheel" },
                 ) {
                     items(values.last - values.first + 1) { index ->
-                        val distance = abs(index - centerIndex)
-                        val selected = distance == 0
+                        val selected = index == centerIndex
+                        val centerColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        val edgeColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        val distance by remember(state, index) {
+                            derivedStateOf {
+                                val info = state.layoutInfo
+                                val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+                                val center = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+                                item?.let { abs(it.offset + it.size / 2f - center) / it.size.coerceAtLeast(1) }
+                                    ?: 2f
+                            }
+                        }
                         Box(
                             Modifier.fillMaxWidth().height(rowHeight)
                                 .selectable(selected = selected, onClick = { moveTo(index) }),
                             contentAlignment = Alignment.Center,
                         ) {
-                            val scale = when (distance) { 0 -> 1f; 1 -> 0.86f; else -> 0.73f }
                             Text(format(values.first + index),
                                 modifier = Modifier.padding(horizontal = 4.dp).graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
+                                    val away = (distance / 2f).coerceIn(0f, 1f)
+                                    scaleX = 1f - away * 0.24f
+                                    scaleY = scaleX
+                                    alpha = 1f - away * 0.30f
                                 },
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = when (distance) {
-                                    0 -> MaterialTheme.colorScheme.onPrimaryContainer
-                                    1 -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f)
-                                },
+                                color = lerp(centerColor, edgeColor, distance.coerceIn(0f, 1f)),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
