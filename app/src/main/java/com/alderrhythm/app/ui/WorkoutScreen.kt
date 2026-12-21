@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alderrhythm.app.RestTimer
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.preferenceFor
+import com.alderrhythm.app.engine.ratedExerciseIds
+import com.alderrhythm.app.engine.withWorkoutExerciseReactions
 import com.alderrhythm.app.engine.sessionPhase
 import com.alderrhythm.app.engine.targetMusclesLabel
 import kotlinx.coroutines.delay
@@ -49,6 +52,8 @@ internal fun WorkoutScreen(
     onSet: (Int, Int, Load, Int, Int?) -> Unit,
     onBegin: () -> Unit,
     onLoadChanged: (Int, Load) -> Unit,
+    onExercisePreferenceChanged: (String, ExercisePreference) -> Unit,
+    onWorkoutReaction: (ExerciseReaction?) -> Unit,
     onSubstitute: (Int, String) -> Unit,
     onSkip: (Int) -> Unit,
     onUnskip: (Int) -> Unit,
@@ -85,6 +90,7 @@ internal fun WorkoutScreen(
     var showForm by rememberSaveable(w.id, slot, rx.exercise.id) { mutableStateOf(false) }
     var showLoadPicker by rememberSaveable { mutableStateOf(false) }
     var showOverviewSheet by rememberSaveable { mutableStateOf(false) }
+    var showExercisePreferences by rememberSaveable(w.id, slot) { mutableStateOf(false) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
 
     var elapsedSec by remember(startedAt) { mutableIntStateOf(0) }
@@ -132,7 +138,7 @@ internal fun WorkoutScreen(
             onDismissRequest = { showFeedback = false },
             title = { Text("How did that workout feel?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Pick one, then save. Your answer sets how hard the next workouts are.", style = MaterialTheme.typography.bodyMedium)
                     listOf(-1 to "Too easy", 0 to "Just right", 1 to "Too hard").forEach { (value, text) ->
                         val chosen = feedbackChoice == value
@@ -148,6 +154,11 @@ internal fun WorkoutScreen(
                             }
                         }
                     }
+                    if (w.ratedExerciseIds().isNotEmpty()) {
+                        HorizontalDivider()
+                        Text("Want these exercises more or less often?", style = MaterialTheme.typography.labelLarge)
+                        ExerciseReactionButtons(w.exerciseReaction, onWorkoutReaction, "these exercises", enabled = !busy)
+                    }
                 }
             },
             confirmButton = {
@@ -161,6 +172,27 @@ internal fun WorkoutScreen(
                 TextButton(onClick = { showFeedback = false; onFinish(null) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
             },
         )
+    }
+
+    if (showExercisePreferences) {
+        val effective = p.withWorkoutExerciseReactions(history).preferenceFor(rx.exercise.id)
+        ModalBottomSheet(onDismissRequest = { showExercisePreferences = false }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(rx.exercise.name, style = MaterialTheme.typography.titleLarge)
+                ExercisePreferenceControls(effective,
+                    onStar = {
+                        val direct = p.preferenceFor(rx.exercise.id)
+                        onExercisePreferenceChanged(rx.exercise.id, direct.copy(starred = !direct.starred))
+                    },
+                    onReaction = { reaction ->
+                        onExercisePreferenceChanged(rx.exercise.id,
+                            p.preferenceFor(rx.exercise.id).copy(reaction = reaction, reactionOverride = true))
+                    },
+                    enabled = !busy)
+                TextButton(onClick = { showExercisePreferences = false }) { Text("Done") }
+            }
+        }
     }
 
     if (showSwapSheet) {
@@ -343,7 +375,7 @@ internal fun WorkoutScreen(
         onBegin()
         starting = false
     }
-    val showStart = !readyToExercise && working && !showLoadPicker && !showOverviewSheet
+    val showStart = !readyToExercise && working && !showLoadPicker && !showOverviewSheet && !showExercisePreferences
     if (showStart) {
         Dialog(onDismissRequest = { if (starting) starting = false else if (!busy) onBack() },
             properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
@@ -600,6 +632,8 @@ internal fun WorkoutScreen(
                             Text("Options")
                         }
                         DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                            DropdownMenuItem(text = { Text("Exercise preferences") },
+                                onClick = { showActions = false; showExercisePreferences = true })
                             DropdownMenuItem(text = { Text("Form cues") }, onClick = { showActions = false; showForm = true })
                             if (rx.loadOptions.size > 1 && !slotComplete) DropdownMenuItem(text = { Text("Go heavier / lighter") },
                                 onClick = { showActions = false; showLoadPicker = true })
@@ -628,10 +662,14 @@ internal fun WorkoutScreen(
                 ) { Text(if (running) "Pause" else "Resume") }
             }
 
-            TextButton(
-                onClick = { showForm = !showForm },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(if (showForm) "Hide form cues" else "Form cues") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = { showForm = !showForm }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (showForm) "Hide form cues" else "Form cues")
+                }
+                TextButton(onClick = { showExercisePreferences = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Exercise preferences")
+                }
+            }
             if (showForm) AlertDialog(
                 onDismissRequest = { showForm = false }, title = { Text(rx.exercise.name) },
                 text = { Text(rx.exercise.directions) },

@@ -1,6 +1,9 @@
 package com.alderrhythm.app.data
 
 import com.alderrhythm.app.engine.rememberLoad
+import com.alderrhythm.app.engine.ratedExerciseIds
+import com.alderrhythm.app.engine.exercisePreferenceId
+import com.alderrhythm.app.engine.ExerciseDifficultyCatalog
 import com.alderrhythm.app.engine.averageDifficulty
 import com.alderrhythm.app.engine.sessionTarget
 import com.alderrhythm.app.engine.withPreferredLoad
@@ -143,6 +146,30 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
                 }
             }
             records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile)))
+        }
+    }
+
+    override suspend fun updateExercisePreference(exerciseId: String, preference: ExercisePreference) {
+        require(ExerciseDifficultyCatalog.find(exerciseId) != null) { "Exercise not found." }
+        database.withTransaction {
+            val profile = checkNotNull(records.snapshot().toFitnessState().profile)
+            val id = exercisePreferenceId(exerciseId)
+            val preferences = if (preference == ExercisePreference()) profile.exercisePreferences - id
+                else profile.exercisePreferences + (id to preference)
+            records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile.copy(exercisePreferences = preferences))))
+        }
+    }
+
+    override suspend fun rateWorkoutExercises(workoutId: String, reaction: ExerciseReaction?) {
+        database.withTransaction {
+            val state = records.snapshot().toFitnessState()
+            val workout = requireNotNull(state.history.find { it.id == workoutId }
+                ?: state.draft?.takeIf { it.id == workoutId })
+            require(workout.ratedExerciseIds().isNotEmpty()) { "Log a working set before rating the workout." }
+            putWorkout(workout.copy(
+                exerciseReaction = reaction,
+                exerciseReactionAt = reaction?.let { maxOf(System.currentTimeMillis(), workout.finishedAt ?: workout.startedAt) },
+            ))
         }
     }
 

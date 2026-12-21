@@ -115,6 +115,10 @@ internal fun validateProfile(profile: Profile) {
     require(profile.preferredLoads.size <= 256 && profile.preferredLoads.all { (key, load) ->
         key.length in 1..180 && validLoad(load)
     }) { "The profile has an invalid saved weight." }
+    require(profile.exercisePreferences.size <= 1_000 &&
+        profile.exercisePreferences.keys.all { ExerciseDifficultyCatalog.find(it) != null }) {
+        "The profile has an invalid exercise preference."
+    }
     val (reported, estimated) = profile.strength
     require(reported.all { (id, entry) ->
         ExerciseDifficultyCatalog.find(id)?.type == ScalingType.WEIGHTED &&
@@ -164,6 +168,9 @@ private fun validateWorkout(workout: Workout) {
     require(workout.finishedAt == null || workout.finishedAt >= workout.startedAt) { "The backup has an invalid workout end date." }
     require(workout.beganAt == null || workout.beganAt >= workout.startedAt) {
         "The backup has an invalid workout start time."
+    }
+    require(workout.exerciseReactionAt == null || workout.exerciseReactionAt >= workout.startedAt) {
+        "The backup has an invalid exercise preference date."
     }
     require(workout.recordedDifficulty == null || workout.recordedDifficulty in 0.0..10.0) {
         "The backup has an invalid workout difficulty."

@@ -10,10 +10,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.engine.ratedExerciseIds
 import java.time.*
 
 @Composable
-internal fun HistoryScreen(state: FitnessState) {
+internal fun HistoryScreen(
+    state: FitnessState,
+    busy: Boolean,
+    onRateWorkout: (String, ExerciseReaction?) -> Unit,
+) {
     var view by rememberSaveable { mutableStateOf("Summary") }
     val points = GamificationEngine.pointsSummary(state)
     val awards = GamificationEngine.activityAwards(state).values.associate { it.key to it.points }
@@ -50,6 +55,12 @@ internal fun HistoryScreen(state: FitnessState) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(workout.plan.title, style = MaterialTheme.typography.titleMedium)
                         Text("${workout.activeMinutes()} min · ${workout.sets.size} sets · ${awards["w-${workout.id}"] ?: 0} points")
+                        if (workout.ratedExerciseIds().isNotEmpty()) {
+                            Text("More or less of these exercises?", style = MaterialTheme.typography.labelLarge)
+                            ExerciseReactionButtons(workout.exerciseReaction,
+                                onReaction = { onRateWorkout(workout.id, it) },
+                                subject = "these exercises", enabled = !busy)
+                        }
 
                     }
                 }

@@ -173,6 +173,7 @@ internal fun OnboardingScreen(
             heightCm = personHeight, bodyWeightGrams = personWeight),
         strength = strengthSetup.strengthProfile(initial.strength),
         preferredLoads = initial.preferredLoads,
+        exercisePreferences = initial.exercisePreferences,
         minutesPerSession = minutes.coerceIn(5, 120),
         unit = unit,
         health = HealthFlags(

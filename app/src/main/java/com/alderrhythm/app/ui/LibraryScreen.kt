@@ -15,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,6 +26,10 @@ import com.alderrhythm.app.catalog.ReferenceExercise
 import com.alderrhythm.app.coach.CoachCatalog
 import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.requiresCardiovascularClearance
+import com.alderrhythm.app.engine.preferenceFor
+import com.alderrhythm.app.engine.exercisePreferenceId
+import com.alderrhythm.app.engine.movementById
+import com.alderrhythm.app.engine.withWorkoutExerciseReactions
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.GuidedQuickWorkout
 import com.alderrhythm.app.engine.HomeTraining
@@ -48,6 +54,8 @@ internal fun LibraryScreen(
     reducedMotion: Boolean,
     hasActiveDraft: Boolean,
     onStartGuided: (SessionPlan) -> Unit,
+    onPreferenceChange: (String, ExercisePreference) -> Unit,
+    busy: Boolean,
 ) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Guided Workouts, 1 = Animated Exercises
@@ -58,10 +66,20 @@ internal fun LibraryScreen(
     var routinePreview by remember { mutableStateOf<GuidedQuickWorkout?>(null) }
     var inspected by remember { mutableStateOf<LibrarySheetEntry?>(null) }
 
+    val planningProfile = remember(profile, history) { profile?.withWorkoutExerciseReactions(history) ?: Profile() }
+    fun changeStar(id: String) {
+        val direct = profile?.preferenceFor(id) ?: ExercisePreference()
+        onPreferenceChange(id, direct.copy(starred = !direct.starred))
+    }
+    fun changeReaction(id: String, reaction: ExerciseReaction?) {
+        val direct = profile?.preferenceFor(id) ?: ExercisePreference()
+        onPreferenceChange(id, direct.copy(reaction = reaction, reactionOverride = true))
+    }
+    val showExtended = includeExtended || tab == 2
     val media by rememberMediaCatalog()
-    val catalog by remember(context, includeExtended) {
+    val catalog by remember(context, showExtended) {
         mutableStateOf(
-            if (includeExtended) {
+            if (showExtended) {
                 runCatching { context.assets.open(ReferenceCatalog.ASSET_PATH).use(ReferenceCatalog::read) }.getOrNull()
             } else null,
         )
@@ -71,18 +89,20 @@ internal fun LibraryScreen(
         movements.filter { HomeTraining.canPlan(it.exercise.id) }
     }
 
-    val filteredCurated = remember(searchQuery, selectedFocus, homeMovements) {
+    val filteredCurated = remember(searchQuery, selectedFocus, homeMovements, profile, tab) {
         val q = searchQuery.trim().lowercase()
         homeMovements.filter { m ->
             val focusMatch = selectedFocus == null || m.exercise.focus.name == selectedFocus
             val textMatch = q.isEmpty() || q in m.exercise.name.lowercase() || q in targetMusclesLabel(m.exercise).lowercase()
-            focusMatch && textMatch
+            focusMatch && textMatch && (tab != 2 || profile?.preferenceFor(m.exercise.id)?.starred == true)
         }
     }
 
-    val filteredExtended: List<ReferenceExercise> = remember(includeExtended, catalog, searchQuery, selectedFocus) {
-        if (!includeExtended || catalog == null) emptyList()
+    val filteredExtended: List<ReferenceExercise> = remember(showExtended, catalog, searchQuery, selectedFocus, profile, tab) {
+        if (!showExtended || catalog == null) emptyList()
         else catalog!!.browse(query = searchQuery).flatMap { it.exercises }
+            .filter { ex -> tab != 2 || (profile?.preferenceFor(ex.id)?.starred == true &&
+                homeMovements.none { it.exercise.id == exercisePreferenceId(ex.id) }) }
             .filter { ex ->
                 CoachCatalog.findExact(ex.id, ex.name)?.let { HomeTraining.canPlan(it.exerciseId) } ?: true
             }
@@ -138,6 +158,16 @@ internal fun LibraryScreen(
             ) {
                 Text(item.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(item.name, style = MaterialTheme.typography.headlineMedium)
+                ExercisePreferenceControls(
+                    planningProfile.preferenceFor(item.id),
+                    onStar = { changeStar(item.id) },
+                    onReaction = { changeReaction(item.id, it) },
+                    enabled = !busy && profile != null,
+                )
+                if (item.reference && movementById(exercisePreferenceId(item.id)) == null) {
+                    Text("Reference favorite. This exercise is available to browse; generated plans use the guided exercise collection.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (CoachCatalog.findExact(item.id, item.name) != null) {
                     AnimatedCoachCard(
                         exerciseId = item.id,
@@ -172,7 +202,7 @@ internal fun LibraryScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Workouts", style = MaterialTheme.typography.headlineLarge)
                 SegmentedPillBar(
-                    options = listOf("Guided Workouts", "Exercises"),
+                    options = listOf("Guided", "Exercises", "Starred"),
                     selectedIndex = tab,
                     onSelect = { tab = it },
                 )
@@ -286,7 +316,7 @@ internal fun LibraryScreen(
                             )
                         }
                     }
-                    SelectionChip(
+                    if (tab != 2) SelectionChip(
                         selected = includeExtended,
                         onClick = { includeExtended = !includeExtended },
                         label = { Text(if (includeExtended) "Showing extended exercise reference" else "Include extended exercise reference") },
@@ -295,6 +325,10 @@ internal fun LibraryScreen(
                 }
             }
 
+            if (tab == 2 && filteredCurated.isEmpty() && filteredExtended.isEmpty()) item {
+                Text("Star exercises to keep them here. Your weekly plan favors suitable favorites alongside other movements.",
+                    Modifier.padding(vertical = 18.dp), style = MaterialTheme.typography.bodyMedium)
+            }
             items(filteredCurated, key = { "curated-${it.exercise.id}" }) { m ->
                 val routine = remember(m.exercise.id) { requireNotNull(CoachCatalog.find(m.exercise.id)) }
                 Surface(
@@ -340,12 +374,16 @@ internal fun LibraryScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        RhythmIcon(RhythmSymbol.NEXT, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ExerciseStarButton(
+                            m.exercise.name, planningProfile.preferenceFor(m.exercise.id).starred,
+                            enabled = !busy && profile != null,
+                            onClick = { changeStar(m.exercise.id) },
+                        )
                     }
                 }
             }
 
-            if (includeExtended) {
+            if (showExtended) {
                 items(filteredExtended, key = { "ext-${it.id}" }) { ex ->
                     val shortMuscle = ex.primaryMuscles.firstOrNull()?.replaceFirstChar { c -> c.uppercase() } ?: ex.category.replaceFirstChar { c -> c.uppercase() }
                     val bullets = ex.steps
@@ -396,12 +434,27 @@ internal fun LibraryScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            RhythmIcon(RhythmSymbol.NEXT, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ExerciseStarButton(
+                                ex.name, planningProfile.preferenceFor(ex.id).starred,
+                                enabled = !busy && profile != null,
+                                onClick = { changeStar(ex.id) },
+                            )
                         }
                     }
                 }
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
+    }
+}
+
+
+@Composable
+private fun ExerciseStarButton(name: String, starred: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalIconToggleButton(checked = starred, enabled = enabled, onCheckedChange = { onClick() },
+        modifier = Modifier.size(48.dp).semantics {
+            contentDescription = if (starred) "Unstar $name" else "Star $name"
+        }) {
+        RhythmIcon(RhythmSymbol.STAR)
     }
 }

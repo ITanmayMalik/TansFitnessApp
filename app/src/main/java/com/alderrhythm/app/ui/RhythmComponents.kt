@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,6 +65,8 @@ internal enum class RhythmSymbol {
     SHARE,
     CHECK,
     STAR,
+    THUMB_UP,
+    THUMB_DOWN,
     BOLT,
     PLUS,
     SWAP,
@@ -238,6 +241,18 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier, tin
                 RhythmSymbol.CHECK -> {
                     line(5f, 12.6f, 10f, 17.5f, 2.3f)
                     line(10f, 17.5f, 19.5f, 6.8f, 2.3f)
+                }
+                RhythmSymbol.THUMB_UP, RhythmSymbol.THUMB_DOWN -> {
+                    val thumb = Path().apply {
+                        moveTo(8f, 20f); lineTo(8f, 10f); lineTo(12f, 3f)
+                        cubicTo(15f, 3f, 15f, 5f, 14f, 9f)
+                        lineTo(20f, 9f); cubicTo(22f, 9f, 22f, 11f, 21f, 13f)
+                        lineTo(19f, 19f); lineTo(17f, 20f); close()
+                        moveTo(3f, 10f); lineTo(6f, 10f); lineTo(6f, 20f); lineTo(3f, 20f); close()
+                    }
+                    if (symbol == RhythmSymbol.THUMB_DOWN) {
+                        withTransform({ rotate(180f, Offset(12f, 12f)) }) { drawPath(thumb, tint, style = stroke) }
+                    } else drawPath(thumb, tint, style = stroke)
                 }
                 RhythmSymbol.STAR -> {
                     val star = Path().apply {

@@ -76,6 +76,16 @@ data class StrengthProfile(
 )
 
 @Serializable
+enum class ExerciseReaction { MORE, LESS }
+
+@Serializable
+data class ExercisePreference(
+    val starred: Boolean = false,
+    val reaction: ExerciseReaction? = null,
+    val reactionOverride: Boolean = false,
+)
+
+@Serializable
 data class Profile(
     val stage: MenopauseStage = MenopauseStage.UNSURE,
     val age: AgeRange = AgeRange.PREFER_NOT_TO_SAY,
@@ -96,6 +106,7 @@ data class Profile(
     val personal: PersonalDetails = PersonalDetails(),
     val strength: StrengthProfile = StrengthProfile(),
     val preferredLoads: Map<String, Load> = emptyMap(),
+    val exercisePreferences: Map<String, ExercisePreference> = emptyMap(),
 )
 
 @Serializable
@@ -201,6 +212,8 @@ data class Workout(
     val feedback: Int? = null,
     val recordedDifficulty: Double? = null,
     val beganAt: Long? = null,
+    val exerciseReaction: ExerciseReaction? = null,
+    val exerciseReactionAt: Long? = null,
 )
 
 /** The single number shown to the user: the middle of the range (seconds are rounded to 5). */

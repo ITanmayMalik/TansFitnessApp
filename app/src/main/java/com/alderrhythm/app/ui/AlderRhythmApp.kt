@@ -326,6 +326,13 @@ private fun AlderNavigation(
                     engine = alderEngine,
                     reducedMotion = effectiveReducedMotion,
                     hasActiveDraft = current.draft != null,
+                    onPreferenceChange = { id, preference ->
+                        submit {
+                            repository.updateExercisePreference(id, preference)
+                            null
+                        }
+                    },
+                    busy = busy,
                     onStartGuided = { session ->
                         submit {
                             repository.startCustomWorkout(session)
@@ -335,7 +342,14 @@ private fun AlderNavigation(
                     },
                 )
             }
-            composable(Routes.HISTORY) { HistoryScreen(latestState.value) }
+            composable(Routes.HISTORY) {
+                HistoryScreen(latestState.value, busy = busy, onRateWorkout = { id, reaction ->
+                    submit {
+                        repository.rateWorkoutExercises(id, reaction)
+                        null
+                    }
+                })
+            }
             composable(Routes.PROFILE) { account() }
             composable(Routes.CHECK_IN, arguments = listOf(navArgument("day") { type = NavType.IntType })) { screen ->
                 val day = screen.arguments?.getInt("day") ?: 0
@@ -403,6 +417,18 @@ private fun AlderNavigation(
                         onBegin = {
                             submit {
                                 repository.beginWorkout(workout.id)
+                                null
+                            }
+                        },
+                        onExercisePreferenceChanged = { id, preference ->
+                            submit {
+                                repository.updateExercisePreference(id, preference)
+                                null
+                            }
+                        },
+                        onWorkoutReaction = { reaction ->
+                            submit {
+                                repository.rateWorkoutExercises(workout.id, reaction)
                                 null
                             }
                         },

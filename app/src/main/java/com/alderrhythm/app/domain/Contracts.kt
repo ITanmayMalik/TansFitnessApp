@@ -30,6 +30,9 @@ interface FitnessRepository {
     /** Ends an existing session and keeps its logged sets when training inputs change. */
     suspend fun saveProfile(profile: Profile)
 
+    suspend fun updateExercisePreference(exerciseId: String, preference: ExercisePreference)
+    suspend fun rateWorkoutExercises(workoutId: String, reaction: ExerciseReaction?)
+
     suspend fun setRestSeconds(seconds: Int)
 
     suspend fun setReducedMotion(enabled: Boolean)
