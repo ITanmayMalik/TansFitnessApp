@@ -299,9 +299,9 @@ internal fun AnimatedCoachCard(
             color = if (videoActive) Color(0xFF111318) else palette.wallEdge,
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (videoActive && videoDemo != null) {
+                if (videoActive) {
                     YouTubeLoopPlayer(
-                        demo = videoDemo,
+                        demo = requireNotNull(videoDemo),
                         modifier = Modifier.fillMaxSize(),
                         onUnavailable = {
                             videoFailed = true
@@ -331,13 +331,20 @@ internal fun AnimatedCoachCard(
                     }
                 }
 
-                if (canShowVideo && routine != null) {
+                if (videoDemo != null && routine != null) {
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(10.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .clickable(role = Role.Button) { showVideo = !showVideo }
+                            .clickable(role = Role.Button) {
+                                if (videoActive) {
+                                    showVideo = false
+                                } else {
+                                    videoFailed = false
+                                    showVideo = true
+                                }
+                            }
                             .semantics {
                                 contentDescription = if (videoActive) "Switch to offline coach animation" else "Switch to YouTube demo video"
                             },
