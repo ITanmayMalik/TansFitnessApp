@@ -375,7 +375,7 @@ private fun CoachButton(symbol: RhythmSymbol, description: String, onClick: () -
     }
 }
 
-/** Small looping pure-code studio preview for plan rows, library cards and swap lists. */
+/** Small looping preview for plan rows, library cards and swap lists; shows cached YouTube thumbnail when available. */
 @Composable
 internal fun AnimatedCoachThumbnail(
     exerciseId: String,
@@ -384,25 +384,41 @@ internal fun AnimatedCoachThumbnail(
     modifier: Modifier = Modifier,
     animate: Boolean = true,
 ) {
+    val videoCatalog by rememberVideoDemoCatalog()
+    val videoDemo = videoCatalog?.find(exerciseId)
     val routine = remember(exerciseId, exerciseName) {
         CoachCatalog.findExact(exerciseId, exerciseName)
-    } ?: return
+    }
+    if (videoDemo == null && routine == null) return
+
     val palette = rememberCoachPalette()
-    val moving = animate && !reducedMotion
-    val (phase, visible) = rememberCoachClock(routine, moving, 0.85f, 0.28f)
+    var thumbLoaded by remember(exerciseId, videoDemo?.videoId) { mutableStateOf(false) }
+    val moving = animate && !reducedMotion && !thumbLoaded
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(palette.wallEdge)
-            .onGloballyPositioned { coords ->
-                val bounds = coords.boundsInWindow()
-                visible.value = bounds.bottom > 0 && bounds.top < coords.findRootCoordinates().size.height
-            }
-            .semantics { contentDescription = "Animated preview of $exerciseName" },
+            .semantics { contentDescription = "Preview of $exerciseName" },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val shown = if (moving) phase.floatValue else 0.35f
-            drawCoachScene(routine, CoachCatalog.sample(routine, shown).pose, palette, minimal = true)
+        if (routine != null && !thumbLoaded) {
+            val (phase, visible) = rememberCoachClock(routine, moving, 0.85f, 0.28f)
+            Canvas(
+                Modifier.fillMaxSize().onGloballyPositioned { coords ->
+                    val bounds = coords.boundsInWindow()
+                    visible.value = bounds.bottom > 0 && bounds.top < coords.findRootCoordinates().size.height
+                },
+            ) {
+                val shown = if (moving) phase.floatValue else 0.35f
+                drawCoachScene(routine, CoachCatalog.sample(routine, shown).pose, palette, minimal = true)
+            }
+        }
+        if (videoDemo != null) {
+            YouTubeThumbnailImage(
+                demo = videoDemo,
+                exerciseName = exerciseName,
+                modifier = Modifier.fillMaxSize(),
+                onLoaded = { thumbLoaded = it },
+            )
         }
     }
 }
