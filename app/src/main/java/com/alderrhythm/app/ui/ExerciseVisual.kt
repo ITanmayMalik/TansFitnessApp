@@ -2,8 +2,7 @@ package com.alderrhythm.app.ui
 
 import android.content.res.AssetManager
 import android.graphics.BitmapFactory
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -16,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
@@ -27,16 +27,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.alderrhythm.app.media.ExerciseMedia
 import com.alderrhythm.app.media.MediaCatalog
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Volatile
 private var cachedCatalog: MediaCatalog? = null
 private val catalogLock = Any()
 private data class MediaLoad(val catalog: MediaCatalog? = null, val failed: Boolean = false)
+
+private val thumbnailCache = LruCache<String, ImageBitmap>(72)
+private val fullFrameCache = LruCache<String, ImageBitmap>(24)
 
 @Composable
 private fun rememberMediaLoad(): State<MediaLoad> {
@@ -65,12 +68,204 @@ internal fun rememberMediaCatalog(): State<MediaCatalog?> {
 }
 
 private fun readImage(assets: AssetManager, path: String, limit: Int): ImageBitmap? {
+    val cache = if (limit <= 200) thumbnailCache else fullFrameCache
+    val key = "$path@$limit"
+    synchronized(cache) {
+        cache.get(key)?.let { return it }
+    }
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
     var sample = 1
     while (bounds.outWidth / sample > limit || bounds.outHeight / sample > limit) sample *= 2
-    return assets.open(path).use {
+    val decoded = assets.open(path).use {
         BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    }
+    if (decoded != null) {
+        synchronized(cache) { cache.put(key, decoded) }
+    }
+    return decoded
+}
+
+private fun playbackSequence(media: ExerciseMedia, count: Int): List<Int> {
+    if (count <= 1) return listOf(0)
+    if (media.loopMode == "pingpong" && count > 2) {
+        return (0 until count).toList() + (count - 2 downTo 1).toList()
+    }
+    return (0 until count).toList()
+}
+
+private fun smoothStep(t: Float): Float {
+    val c = t.coerceIn(0f, 1f)
+    return c * c * (3f - 2f * c)
+}
+
+@Composable
+internal fun rememberResumedState(): Boolean {
+    val owner = LocalLifecycleOwner.current
+    var resumed by remember(owner) { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            resumed = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return resumed
+}
+
+@Composable
+internal fun rememberLoadedMediaFrames(media: ExerciseMedia, limit: Int): List<ImageBitmap>? {
+    val assets = LocalContext.current.applicationContext.assets
+    val frames by produceState<List<ImageBitmap>?>(null, media, limit) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                media.frames.map { readImage(assets, it, limit) ?: throw IOException("Image unavailable") }
+            } catch (_: IOException) {
+                emptyList()
+            }
+        }
+    }
+    return frames
+}
+
+/** Smooth continuous alpha-blended studio motion player for 4-frame exercise loops. */
+@Composable
+internal fun PhotorealMotionStage(
+    media: ExerciseMedia,
+    exerciseName: String,
+    playing: Boolean,
+    frameIndexOverride: Int?,
+    modifier: Modifier = Modifier,
+    limit: Int = 600,
+    contentScale: ContentScale = ContentScale.Crop,
+    onFrameChanged: (Int) -> Unit = {},
+    onLoadedState: (Boolean) -> Unit = {},
+) {
+    val frames = rememberLoadedMediaFrames(media, limit)
+    val loaded = frames != null && frames.isNotEmpty()
+    LaunchedEffect(loaded) { onLoadedState(loaded) }
+
+    val resumed = rememberResumedState()
+    var visible by remember(media) { mutableStateOf(true) }
+    val count = frames?.size ?: 0
+    val seq = remember(media, count) { playbackSequence(media, count) }
+
+    var phase by remember(media) { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing, resumed, visible, seq, media.frameDurationMs, frameIndexOverride) {
+        if (frameIndexOverride != null && !playing) {
+            val pos = seq.indexOf(frameIndexOverride.coerceIn(0, (count - 1).coerceAtLeast(0)))
+            if (pos >= 0) phase = pos.toFloat()
+            return@LaunchedEffect
+        }
+        if (!playing || !resumed || !visible || seq.size <= 1) return@LaunchedEffect
+        val stepMs = media.frameDurationMs.coerceIn(150, 2000).toFloat()
+        var lastNs = 0L
+        while (true) {
+            withFrameNanos { ns ->
+                if (lastNs != 0L) {
+                    val dtMs = ((ns - lastNs) / 1_000_000f).coerceIn(0f, 100f)
+                    phase = (phase + dtMs / stepMs) % seq.size.toFloat()
+                }
+                lastNs = ns
+            }
+        }
+    }
+
+    val currIdx: Int
+    val nextIdx: Int
+    val blend: Float
+    if (count > 0) {
+        if (!playing && frameIndexOverride != null) {
+            currIdx = frameIndexOverride.coerceIn(0, count - 1)
+            nextIdx = currIdx
+            blend = 0f
+        } else {
+            val pos = phase.toInt().coerceIn(0, seq.lastIndex)
+            val nextPos = (pos + 1) % seq.size
+            val frac = (phase - pos).coerceIn(0f, 1f)
+            currIdx = seq[pos]
+            nextIdx = seq[nextPos]
+            blend = smoothStep(frac)
+        }
+    } else {
+        currIdx = 0
+        nextIdx = 0
+        blend = 0f
+    }
+
+    LaunchedEffect(currIdx) {
+        if (count > 0) onFrameChanged(currIdx)
+    }
+
+    Box(
+        modifier = modifier.onGloballyPositioned { coords ->
+            val bounds = coords.boundsInWindow()
+            visible = bounds.bottom > 0 && bounds.top < coords.findRootCoordinates().size.height
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        val bitmaps = frames
+        if (bitmaps != null && bitmaps.isNotEmpty()) {
+            val desc = "$exerciseName, ${media.frameLabels.getOrElse(currIdx) { "Frame ${currIdx + 1}" }}"
+            Image(
+                bitmap = bitmaps[currIdx],
+                contentDescription = desc,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale,
+            )
+            if (nextIdx != currIdx && blend > 0.005f) {
+                Image(
+                    bitmap = bitmaps[nextIdx],
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = blend },
+                    contentScale = contentScale,
+                )
+            }
+        }
+    }
+}
+
+/** Lightweight cached studio thumbnail with optional smooth looping preview. */
+@Composable
+internal fun PhotorealThumbnail(
+    media: ExerciseMedia,
+    exerciseName: String,
+    animate: Boolean,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier,
+    onLoadedState: (Boolean) -> Unit = {},
+) {
+    val moving = animate && !reducedMotion && media.frames.size > 1
+    if (moving) {
+        PhotorealMotionStage(
+            media = media,
+            exerciseName = exerciseName,
+            playing = true,
+            frameIndexOverride = null,
+            modifier = modifier,
+            limit = 160,
+            contentScale = ContentScale.Crop,
+            onLoadedState = onLoadedState,
+        )
+    } else {
+        val assets = LocalContext.current.applicationContext.assets
+        val pickIndex = if (media.frames.size >= 3) 2 else 0
+        val path = media.frames[pickIndex]
+        val bitmap by produceState<ImageBitmap?>(null, path) {
+            value = withContext(Dispatchers.IO) {
+                try { readImage(assets, path, 160) } catch (_: IOException) { null }
+            }
+        }
+        LaunchedEffect(bitmap != null) { onLoadedState(bitmap != null) }
+        val img = bitmap
+        if (img != null) {
+            Image(
+                bitmap = img,
+                contentDescription = "Preview of $exerciseName",
+                modifier = modifier.semantics { contentDescription = "Preview of $exerciseName" },
+                contentScale = ContentScale.Crop,
+            )
+        }
     }
 }
 
@@ -99,43 +294,13 @@ private fun ExerciseVisualContent(
 ) {
     val load by rememberMediaLoad()
     val media = load.catalog?.find(exerciseId)
-    val assets = LocalContext.current.applicationContext.assets
     var frame by remember(exerciseId) { mutableIntStateOf(0) }
+    var manualOverride by remember(exerciseId) { mutableStateOf<Int?>(null) }
     var playing by remember(exerciseId, autoPlay) { mutableStateOf(autoPlay) }
-    var visible by remember(exerciseId) { mutableStateOf(false) }
-    val owner = LocalLifecycleOwner.current
-    var resumed by remember(owner) { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
-    DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, _ ->
-            resumed = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
-
-    val images by produceState<List<ImageBitmap>?>(null, media) {
-        value = null
-        if (media != null) value = withContext(Dispatchers.IO) {
-            try {
-                media.frames.map { readImage(assets, it, 800) ?: throw IOException("Image unavailable") }
-            } catch (_: IOException) {
-                emptyList()
-            }
-        }
-    }
-    val count = images?.size ?: 0
-    LaunchedEffect(playing, resumed, visible, count) {
-        while (playing && resumed && visible && count > 1) {
-            delay(1800)
-            frame = (frame + 1) % count
-        }
-    }
+    val count = media?.frames?.size ?: 0
 
     Surface(
-        modifier = modifier.fillMaxWidth().onGloballyPositioned { coordinates ->
-            val bounds = coordinates.boundsInWindow()
-            visible = bounds.bottom > 0 && bounds.top < coordinates.findRootCoordinates().size.height
-        },
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -147,37 +312,30 @@ private fun ExerciseVisualContent(
                 }
                 load.catalog == null -> {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("Loading illustrations…", style = MaterialTheme.typography.bodySmall)
+                    Text("Loading demo...", style = MaterialTheme.typography.bodySmall)
                 }
                 media == null -> {
                     Text("Visual unavailable for this exercise", style = MaterialTheme.typography.titleSmall)
-                    Text("A matching illustration is still needed. Follow the written instructions.", style = MaterialTheme.typography.bodySmall)
+                    Text("A matching demo is still needed. Follow the written instructions.", style = MaterialTheme.typography.bodySmall)
                 }
                 else -> {
                     Text(
-                        if (media.frames.size > 1) "Pose sequence" else "Position illustration",
+                        if (media.frames.size > 1) "Studio demo" else "Position illustration",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Box(
-                        Modifier.fillMaxWidth().height(if (compact) 180.dp else 280.dp)
-                            .clip(RoundedCornerShape(14.dp)).background(Color(0xFF111216)),
+                        Modifier.fillMaxWidth().height(if (compact) 200.dp else 300.dp)
+                            .clip(RoundedCornerShape(14.dp)).background(Color(0xFFECEAE6)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val loaded = images
-                        if (loaded == null) {
-                            CircularProgressIndicator(color = Color(0xFFFFAFCD))
-                        } else if (loaded.isEmpty()) {
-                            Text("Image could not be loaded", color = Color.White, modifier = Modifier.padding(16.dp))
-                        } else {
-                            Crossfade(frame.coerceIn(loaded.indices), animationSpec = tween(350), label = "Exercise pose") { index ->
-                                Image(
-                                    loaded[index],
-                                    contentDescription = "$exerciseName · ${media.frameLabels[index]}",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit,
-                                )
-                            }
-                        }
+                        PhotorealMotionStage(
+                            media = media,
+                            exerciseName = exerciseName,
+                            playing = playing,
+                            frameIndexOverride = manualOverride,
+                            modifier = Modifier.fillMaxSize(),
+                            onFrameChanged = { frame = it },
+                        )
                     }
                     if (count > 0) {
                         Text(
@@ -192,28 +350,40 @@ private fun ExerciseVisualContent(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             TextButton(
-                                onClick = { playing = false; frame = (frame - 1 + count) % count },
+                                onClick = {
+                                    playing = false
+                                    val next = (frame - 1 + count) % count
+                                    frame = next
+                                    manualOverride = next
+                                },
                                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Previous pose" },
                             ) { Text("Previous") }
                             FilledTonalButton(
-                                onClick = { playing = !playing },
+                                onClick = {
+                                    playing = !playing
+                                    if (playing) manualOverride = null else manualOverride = frame
+                                },
                                 modifier = Modifier.heightIn(min = 48.dp).semantics {
-                                    contentDescription = if (playing) "Pause pose crossfade" else "Play pose crossfade"
+                                    contentDescription = if (playing) "Pause demo" else "Play demo"
                                 },
                             ) { Text(if (playing) "Pause" else "Play") }
                             TextButton(
-                                onClick = { playing = false; frame = (frame + 1) % count },
+                                onClick = {
+                                    playing = false
+                                    val next = (frame + 1) % count
+                                    frame = next
+                                    manualOverride = next
+                                },
                                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Next pose" },
                             ) { Text("Next") }
                         }
                     }
                     Text(
-                        if (media.generated) "AI-generated illustrations. Follow the written instructions."
+                        if (media.generated) "AI-generated studio motion frames. Follow the written instructions."
                         else "Follow the written instructions.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(media.source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -223,18 +393,16 @@ private fun ExerciseVisualContent(
 @Composable
 internal fun ExerciseThumbnail(exerciseId: String, exerciseName: String, modifier: Modifier = Modifier) {
     val catalog by rememberMediaCatalog()
-    val path = catalog?.find(exerciseId)?.frames?.firstOrNull()
-    val assets = LocalContext.current.applicationContext.assets
-    val bitmap by produceState<ImageBitmap?>(null, path) {
-        value = null
-        if (path != null) value = withContext(Dispatchers.IO) {
-            try { readImage(assets, path, 160) } catch (_: IOException) { null }
-        }
-    }
+    val media = catalog?.find(exerciseId)
     Surface(modifier, shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
-        val image = bitmap
-        if (image != null) {
-            Image(image, contentDescription = null, modifier = Modifier.fillMaxSize().background(Color(0xFF111216)), contentScale = ContentScale.Fit)
+        if (media != null) {
+            PhotorealThumbnail(
+                media = media,
+                exerciseName = exerciseName,
+                animate = false,
+                reducedMotion = true,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             Box(contentAlignment = Alignment.Center) { RhythmIcon(RhythmSymbol.BOOK) }
         }

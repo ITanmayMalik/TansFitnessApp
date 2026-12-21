@@ -10,3 +10,6 @@ Each numbered or named position is a still illustration.
 Matches use normalized names or manually reviewed equivalents. Equipment and movement variants were checked.
 Coverage: 117 of 586 home library exercises and 10 of 23 curated movement definitions, including definitions for historical workouts.
 230 JPEG stills are bundled.
+
+Studio Motion Frames
+AI-generated 4-frame photorealistic exercise demonstration sequences stored locally as 480x480 JPEG frames.

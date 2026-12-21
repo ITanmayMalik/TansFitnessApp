@@ -165,7 +165,7 @@ private fun rememberCoachClock(
     return phase to visible
 }
 
-/** The live coach. It shows only the figure: tap it to pause, use the arrows to step through poses. */
+/** The live coach. Prefers hyper-realistic studio motion frames when bundled, with instant vector fallback. */
 @Composable
 internal fun AnimatedCoachCard(
     exerciseId: String,
@@ -174,22 +174,43 @@ internal fun AnimatedCoachCard(
     modifier: Modifier = Modifier,
     fillAvailableSpace: Boolean = false,
 ) {
+    val mediaCatalog by rememberMediaCatalog()
+    val media = mediaCatalog?.find(exerciseId)?.takeIf { it.isMotionLoop }
     val routine = remember(exerciseId, exerciseName) {
         CoachCatalog.findExact(exerciseId, exerciseName)
-    } ?: return
-    key(exerciseId, reducedMotion) {
+    }
+    if (media == null && routine == null) return
+
+    key(exerciseId, reducedMotion, media != null) {
         var playing by remember { mutableStateOf(!reducedMotion) }
-        val (phase, visible) = rememberCoachClock(routine, playing, 1f, 0f)
+        var manualFrame by remember { mutableStateOf<Int?>(null) }
+        var activePhotoFrame by remember { mutableIntStateOf(0) }
+        var photoLoaded by remember { mutableStateOf(false) }
+
         val palette = rememberCoachPalette()
-        val allFrames = routine.keyframes
-        val keyframes = if (allFrames.last().pose == allFrames.first().pose) allFrames.dropLast(1) else allFrames
+        val (phase, visible) = if (routine != null) {
+            rememberCoachClock(routine, playing && !photoLoaded, 1f, 0f)
+        } else {
+            remember { mutableFloatStateOf(0f) } to remember { mutableStateOf(true) }
+        }
+        val allFrames = routine?.keyframes.orEmpty()
+        val keyframes = if (allFrames.size > 1 && allFrames.last().pose == allFrames.first().pose) allFrames.dropLast(1) else allFrames
         val step by remember(routine) {
-            derivedStateOf { keyframes.indexOfLast { it.progress <= phase.floatValue }.coerceAtLeast(0) }
+            derivedStateOf {
+                if (keyframes.isEmpty()) 0
+                else keyframes.indexOfLast { it.progress <= phase.floatValue }.coerceAtLeast(0)
+            }
         }
 
         fun jumpTo(direction: Int) {
             playing = false
-            phase.floatValue = keyframes[(step + direction + keyframes.size) % keyframes.size].progress
+            if (media != null && media.frames.isNotEmpty()) {
+                val next = (activePhotoFrame + direction + media.frames.size) % media.frames.size
+                activePhotoFrame = next
+                manualFrame = next
+            } else if (keyframes.isNotEmpty()) {
+                phase.floatValue = keyframes[(step + direction + keyframes.size) % keyframes.size].progress
+            }
         }
 
         Surface(
@@ -203,22 +224,43 @@ internal fun AnimatedCoachCard(
             shape = RoundedCornerShape(28.dp),
             color = palette.arenaOuter,
         ) {
-            Column(Modifier.fillMaxSize()) {
-                Canvas(Modifier.fillMaxWidth().weight(1f)
-                    .clickable(role = Role.Button, onClickLabel = if (playing) "Pause the coach" else "Play the coach") {
-                        playing = !playing
-                    }.semantics { contentDescription = routine.accessibilityDescription }) {
-                    val progress = phase.floatValue
-                    drawCoachScene(routine, CoachCatalog.sample(routine, progress).pose, palette, progress, minimal = false)
+            Box(Modifier.fillMaxSize()) {
+                if (routine != null && !photoLoaded) {
+                    Canvas(
+                        Modifier.fillMaxSize()
+                            .clickable(role = Role.Button, onClickLabel = if (playing) "Pause the coach" else "Play the coach") {
+                                playing = !playing
+                                if (playing) manualFrame = null else manualFrame = activePhotoFrame
+                            }.semantics { contentDescription = routine.accessibilityDescription },
+                    ) {
+                        val progress = phase.floatValue
+                        drawCoachScene(routine, CoachCatalog.sample(routine, progress).pose, palette, progress, minimal = false)
+                    }
+                }
+                if (media != null) {
+                    PhotorealMotionStage(
+                        media = media,
+                        exerciseName = exerciseName,
+                        playing = playing,
+                        frameIndexOverride = manualFrame,
+                        modifier = Modifier.fillMaxSize()
+                            .clickable(role = Role.Button, onClickLabel = if (playing) "Pause demo" else "Play demo") {
+                                playing = !playing
+                                if (playing) manualFrame = null else manualFrame = activePhotoFrame
+                            },
+                        onFrameChanged = { activePhotoFrame = it },
+                        onLoadedState = { photoLoaded = it },
+                    )
                 }
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CoachButton(RhythmSymbol.BACK, "Previous pose") { jumpTo(-1) }
                     CoachButton(if (playing) RhythmSymbol.PAUSE else RhythmSymbol.PLAY, if (playing) "Pause" else "Play") {
                         playing = !playing
+                        if (playing) manualFrame = null else manualFrame = activePhotoFrame
                     }
                     CoachButton(RhythmSymbol.NEXT, "Next pose") { jumpTo(1) }
                 }
@@ -236,9 +278,9 @@ private fun CoachButton(symbol: RhythmSymbol, description: String, onClick: () -
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.90f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 2.dp,
+        shadowElevation = 3.dp,
     ) {
         Box(contentAlignment = Alignment.Center) { RhythmIcon(symbol, Modifier.size(20.dp)) }
     }
@@ -253,25 +295,43 @@ internal fun AnimatedCoachThumbnail(
     modifier: Modifier = Modifier,
     animate: Boolean = true,
 ) {
+    val mediaCatalog by rememberMediaCatalog()
+    val media = mediaCatalog?.find(exerciseId)?.takeIf { it.isMotionLoop }
     val routine = remember(exerciseId, exerciseName) {
         CoachCatalog.findExact(exerciseId, exerciseName)
-    } ?: return
+    }
+    if (media == null && routine == null) return
+
     val palette = rememberCoachPalette()
+    var photoLoaded by remember(exerciseId, media != null) { mutableStateOf(false) }
     val moving = animate && !reducedMotion
-    val (phase, visible) = rememberCoachClock(routine, moving, 0.8f, 0.28f)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.radialGradient(listOf(palette.arenaInner, palette.arenaOuter)))
-            .onGloballyPositioned { coords ->
-                val bounds = coords.boundsInWindow()
-                visible.value = bounds.bottom > 0 && bounds.top < coords.findRootCoordinates().size.height
-            }
             .semantics { contentDescription = "Animated preview of $exerciseName" },
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val shown = if (moving) phase.floatValue else 0.35f
-            drawCoachScene(routine, CoachCatalog.sample(routine, shown).pose, palette, shown, minimal = true)
+        if (routine != null && !photoLoaded) {
+            val (phase, visible) = rememberCoachClock(routine, moving, 0.8f, 0.28f)
+            Canvas(
+                Modifier.fillMaxSize().onGloballyPositioned { coords ->
+                    val bounds = coords.boundsInWindow()
+                    visible.value = bounds.bottom > 0 && bounds.top < coords.findRootCoordinates().size.height
+                },
+            ) {
+                val shown = if (moving) phase.floatValue else 0.35f
+                drawCoachScene(routine, CoachCatalog.sample(routine, shown).pose, palette, shown, minimal = true)
+            }
+        }
+        if (media != null) {
+            PhotorealThumbnail(
+                media = media,
+                exerciseName = exerciseName,
+                animate = animate,
+                reducedMotion = reducedMotion,
+                modifier = Modifier.fillMaxSize(),
+                onLoadedState = { photoLoaded = it },
+            )
         }
     }
 }

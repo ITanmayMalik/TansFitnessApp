@@ -517,6 +517,25 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "Kettlebell_Halo": {
+    "title": "Kettlebell Halo",
+    "frames": [
+      "media/images/kettlebell-halo/frame-0.jpg",
+      "media/images/kettlebell-halo/frame-1.jpg",
+      "media/images/kettlebell-halo/frame-2.jpg",
+      "media/images/kettlebell-halo/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Front",
+      "Right",
+      "Behind",
+      "Left"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "cycle",
+    "frameDurationMs": 300
+  },
   "Kettlebell_Windmill": {
     "title": "Kettlebell Windmill",
     "frames": [
@@ -837,15 +856,21 @@
   "band-pull": {
     "title": "Band pull-apart",
     "frames": [
-      "media/images/band-pull-apart/start.jpg",
-      "media/images/band-pull-apart/end.jpg"
+      "media/images/band-pull/frame-0.jpg",
+      "media/images/band-pull/frame-1.jpg",
+      "media/images/band-pull/frame-2.jpg",
+      "media/images/band-pull/frame-3.jpg"
     ],
     "frameLabels": [
-      "Pose 1",
-      "Pose 2"
+      "Start",
+      "Transition",
+      "Mid-move",
+      "Peak"
     ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 350
   },
   "barbell-curl": {
     "title": "Standing barbell curl",
@@ -871,18 +896,62 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "bodyweight-squat": {
+    "title": "Bodyweight squat",
+    "frames": [
+      "media/images/bodyweight-squat/frame-0.jpg",
+      "media/images/bodyweight-squat/frame-1.jpg",
+      "media/images/bodyweight-squat/frame-2.jpg",
+      "media/images/bodyweight-squat/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Stand",
+      "Descend",
+      "Halfway",
+      "Bottom"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 350
+  },
+  "chair-stand": {
+    "title": "Chair stand",
+    "frames": [
+      "media/images/chair-stand/frame-0.jpg",
+      "media/images/chair-stand/frame-1.jpg",
+      "media/images/chair-stand/frame-2.jpg",
+      "media/images/chair-stand/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Start",
+      "Transition",
+      "Mid-move",
+      "Peak"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 350
+  },
   "dumbbell-bench": {
     "title": "Dumbbell bench press",
     "frames": [
-      "media/images/dumbbell-chest-press/start.jpg",
-      "media/images/dumbbell-chest-press/end.jpg"
+      "media/images/dumbbell-bench/frame-0.jpg",
+      "media/images/dumbbell-bench/frame-1.jpg",
+      "media/images/dumbbell-bench/frame-2.jpg",
+      "media/images/dumbbell-bench/frame-3.jpg"
     ],
     "frameLabels": [
-      "Pose 1",
-      "Pose 2"
+      "Lower",
+      "Press",
+      "Mid-press",
+      "Top"
     ],
-    "source": "Open Exercise Illustrations",
-    "generated": true
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 350
   },
   "dumbbell-row": {
     "title": "Bench-supported dumbbell row",
@@ -897,6 +966,101 @@
     "source": "Open Exercise Illustrations",
     "generated": true
   },
+  "glute-bridge": {
+    "title": "Floor glute bridge",
+    "frames": [
+      "media/images/glute-bridge/frame-0.jpg",
+      "media/images/glute-bridge/frame-1.jpg",
+      "media/images/glute-bridge/frame-2.jpg",
+      "media/images/glute-bridge/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Start",
+      "Transition",
+      "Mid-move",
+      "Peak"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 260
+  },
+  "goblet-stand": {
+    "title": "Kettlebell chair stand",
+    "frames": [
+      "media/images/goblet-stand/frame-0.jpg",
+      "media/images/goblet-stand/frame-1.jpg",
+      "media/images/goblet-stand/frame-2.jpg",
+      "media/images/goblet-stand/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Start",
+      "Transition",
+      "Mid-move",
+      "Peak"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 350
+  },
+  "hip-thrust": {
+    "title": "Dumbbell glute bridge",
+    "frames": [
+      "media/images/hip-thrust/frame-0.jpg",
+      "media/images/hip-thrust/frame-1.jpg",
+      "media/images/hip-thrust/frame-2.jpg",
+      "media/images/hip-thrust/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Start",
+      "Transition",
+      "Mid-move",
+      "Peak"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 350
+  },
+  "incline-push": {
+    "title": "Counter push-up",
+    "frames": [
+      "media/images/incline-push/frame-0.jpg",
+      "media/images/incline-push/frame-1.jpg",
+      "media/images/incline-push/frame-2.jpg",
+      "media/images/incline-push/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Start",
+      "Transition",
+      "Mid-move",
+      "Peak"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 350
+  },
+  "pushup": {
+    "title": "Push-up",
+    "frames": [
+      "media/images/pushup/frame-0.jpg",
+      "media/images/pushup/frame-1.jpg",
+      "media/images/pushup/frame-2.jpg",
+      "media/images/pushup/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Plank",
+      "Lower",
+      "Low",
+      "Bottom"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "pingpong",
+    "frameDurationMs": 350
+  },
   "wall-press": {
     "title": "Wall push-up",
     "frames": [
@@ -909,5 +1073,24 @@
     ],
     "source": "Open Exercise Illustrations",
     "generated": true
+  },
+  "warmup-march": {
+    "title": "Gentle warm-up march",
+    "frames": [
+      "media/images/warmup-march/frame-0.jpg",
+      "media/images/warmup-march/frame-1.jpg",
+      "media/images/warmup-march/frame-2.jpg",
+      "media/images/warmup-march/frame-3.jpg"
+    ],
+    "frameLabels": [
+      "Phase 1",
+      "Phase 2",
+      "Phase 3",
+      "Phase 4"
+    ],
+    "source": "Studio Motion Frames",
+    "generated": true,
+    "loopMode": "cycle",
+    "frameDurationMs": 260
   }
 }
