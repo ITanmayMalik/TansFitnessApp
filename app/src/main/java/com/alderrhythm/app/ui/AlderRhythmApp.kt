@@ -500,10 +500,13 @@ private fun AlderNavigation(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(messages) },
+        // Messages reserve space above navigation instead of floating over screen actions.
         bottomBar = {
-            if (!WindowInsets.isImeVisible && profile != null && RhythmTab.entries.any { it.route == activeRoute }) {
-                RhythmNavigation(activeRoute) { openTab(it) }
+            Column {
+                SnackbarHost(messages)
+                if (!WindowInsets.isImeVisible && profile != null && RhythmTab.entries.any { it.route == activeRoute }) {
+                    RhythmNavigation(activeRoute) { openTab(it) }
+                }
             }
         },
     ) { padding ->

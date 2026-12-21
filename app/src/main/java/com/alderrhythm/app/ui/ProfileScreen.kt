@@ -325,7 +325,7 @@ internal fun ProfileScreen(
 
         // Equipment & Exact Weights Card
         ProfileCard("Owned equipment & weights") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 WeightUnit.entries.forEach { u ->
                     SelectionChip(
                         selected = unit == u,
@@ -418,7 +418,7 @@ internal fun ProfileScreen(
         // Health & Safety Card
         ProfileCard("Health & joint comfort") {
             Text("Experience", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Experience.entries.forEach { exp ->
                     SelectionChip(
                         selected = experience == exp,
@@ -432,7 +432,7 @@ internal fun ProfileScreen(
                 }
             }
             Text("Stage", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MenopauseStage.entries.forEach { st ->
                     SelectionChip(
                         selected = stage == st,

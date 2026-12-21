@@ -151,7 +151,7 @@ internal fun rememberStrengthSetup(profile: Profile): StrengthSetupDraft =
 internal fun StrengthSetupFields(draft: StrengthSetupDraft, includeBodyWeight: Boolean) {
     Text("For example, use a bench press, squat, deadlift or overhead press you already know.",
         style = MaterialTheme.typography.bodyMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StrengthMode.entries.forEach { mode ->
             SelectionChip(
                 selected = draft.mode == mode, onClick = { draft.mode = mode },
@@ -160,7 +160,7 @@ internal fun StrengthSetupFields(draft: StrengthSetupDraft, includeBodyWeight: B
         }
     }
     if (includeBodyWeight || draft.mode != StrengthMode.SKIP) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             WeightUnit.entries.forEach { unit ->
                 SelectionChip(
                     selected = draft.unit == unit, onClick = { draft.selectUnit(unit) },
@@ -191,7 +191,7 @@ internal fun StrengthSetupFields(draft: StrengthSetupDraft, includeBodyWeight: B
     )
     val workingMode = draft.mode == StrengthMode.WORKING
     var selectedLift by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         strengthSetupLifts.forEachIndexed { index, lift ->
             SelectionChip(selected = selectedLift == index, onClick = { selectedLift = index }, label = { Text(lift.label) })
         }

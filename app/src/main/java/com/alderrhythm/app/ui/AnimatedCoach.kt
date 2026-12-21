@@ -202,21 +202,17 @@ internal fun AnimatedCoachCard(
             shape = RoundedCornerShape(28.dp),
             color = palette.arenaOuter,
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
+            Column(Modifier.fillMaxSize()) {
+                Canvas(Modifier.fillMaxWidth().weight(1f)
                     .clickable(role = Role.Button, onClickLabel = if (playing) "Pause the coach" else "Play the coach") {
                         playing = !playing
-                    }
-                    .semantics { contentDescription = routine.accessibilityDescription },
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
+                    }.semantics { contentDescription = routine.accessibilityDescription }) {
                     val progress = phase.floatValue
                     drawCoachScene(routine, CoachCatalog.sample(routine, progress).pose, palette, progress, minimal = false)
                 }
                 Row(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CoachButton(RhythmSymbol.BACK, "Previous pose") { jumpTo(-1) }

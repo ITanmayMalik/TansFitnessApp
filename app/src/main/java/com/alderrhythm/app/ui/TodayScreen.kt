@@ -119,12 +119,12 @@ internal fun TodayScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+        }
+        Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     RhythmIcon(RhythmSymbol.STAR, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
                     Text("${points.totalPoints} pts · Lv ${points.level}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 }
-            }
         }
 
         if (isClearancePending) {

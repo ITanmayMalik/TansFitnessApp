@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +44,9 @@ internal fun WorkoutScreen(
     onBack: () -> Unit,
     busy: Boolean,
 ) {
+    val configuration = LocalConfiguration.current
+    val compact = configuration.screenHeightDp < 740 || configuration.screenWidthDp < 360 || configuration.fontScale > 1.15f
+    var showActions by remember { mutableStateOf(false) }
     val exercises = w.plan.exercises
     val firstOpenSlot = exercises.indices.firstOrNull { slot ->
         slot !in w.skippedSlots && w.sets.count { it.slot == slot } < exercises[slot].sets
@@ -152,7 +156,7 @@ internal fun WorkoutScreen(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 26.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Swap movement", style = MaterialTheme.typography.headlineMedium)
@@ -332,18 +336,19 @@ internal fun WorkoutScreen(
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Top Header with Elapsed Timer
-        Row(
+        // Controls wrap independently on narrow screens and at larger text sizes.
+        FlowRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             SectionBack("Plan", onBack)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Move back and forth between exercises; finished ones are only viewed, never repeated.
-                TextButton(
+                if (!compact) TextButton(
                     onClick = { activeSlot = (slot - 1).coerceAtLeast(0) },
                     enabled = slot > 0,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
@@ -352,7 +357,7 @@ internal fun WorkoutScreen(
                 TextButton(onClick = { showOverviewSheet = true }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Text("${slot + 1}/${exercises.size} · List")
                 }
-                TextButton(
+                if (!compact) TextButton(
                     onClick = { activeSlot = (slot + 1).coerceAtMost(exercises.size - 1) },
                     enabled = slot < exercises.size - 1,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
@@ -470,13 +475,13 @@ internal fun WorkoutScreen(
                         else -> {
                             Text(
                                 "Set ${loggedCount + 1} of ${rx.sets}",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (isTimed) {
                                 Text(
-                                    if (getReady > 0) "Get ready  $getReady" else formatClock(timedLeft),
-                                    style = MaterialTheme.typography.headlineLarge,
+                                    if (getReady > 0 && running) "Ready $getReady" else formatClock(timedLeft),
+                                    style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
 
@@ -486,21 +491,22 @@ internal fun WorkoutScreen(
                         }
                     }
                     if (!slotSkipped) {
-                        if (!isTimed && working) TextButton(
+                        if (!compact && !isTimed && working) TextButton(
                             enabled = !busy,
                             onClick = { showSetEntry = true },
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) { Text("Log reps & effort") }
-                        if (rx.loadOptions.size > 1 && !slotComplete) {
+                        if (!compact && rx.loadOptions.size > 1 && !slotComplete) {
                             TextButton(onClick = { showLoadPicker = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Text("Weight: ${loadLabel(chosenLoad, p.unit)}  ▾", fontWeight = FontWeight.Bold)
                             }
                         } else {
-                            Text("Weight: ${loadLabel(chosenLoad, p.unit)}", style = MaterialTheme.typography.titleMedium)
+                            Text("Weight: ${loadLabel(chosenLoad, p.unit)}",
+                                style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleMedium)
                         }
                         Text(
-                            "Rest $rest seconds between sets",
-                            style = MaterialTheme.typography.bodyMedium,
+                            "$rest sec rest",
+                            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -515,6 +521,41 @@ internal fun WorkoutScreen(
                 fillAvailableSpace = true,
             )
 
+            if (compact) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isTimed && working && timedLeft > 0) {
+                        Button(onClick = { running = !running }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text(if (running) "Pause" else if (getReady > 0) "Start" else "Resume")
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { showActions = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text("Options")
+                        }
+                        DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                            DropdownMenuItem(text = { Text("Form cues") }, onClick = { showActions = false; showForm = true })
+                            if (!isTimed && working) DropdownMenuItem(text = { Text("Log reps & effort") },
+                                onClick = { showActions = false; showSetEntry = true })
+                            if (rx.loadOptions.size > 1 && !slotComplete) DropdownMenuItem(text = { Text("Change weight") },
+                                onClick = { showActions = false; showLoadPicker = true })
+                            if (loggedCount == 0) {
+                                DropdownMenuItem(text = { Text("Swap movement") },
+                                    onClick = { showActions = false; showSwapSheet = true })
+                                DropdownMenuItem(text = { Text(if (slotSkipped) "Restore movement" else "Skip movement") },
+                                    onClick = {
+                                        showActions = false
+                                        if (slotSkipped) onUnskip(slot) else {
+                                            onSkip(slot)
+                                            nextSlot?.let { activeSlot = it }
+                                        }
+                                    })
+                            }
+                            if (!allDone) DropdownMenuItem(text = { Text("End & save workout") },
+                                onClick = { showActions = false; showFeedback = true })
+                        }
+                    }
+                }
+            } else {
             if (isTimed && working && timedLeft > 0) {
                 OutlinedButton(
                     onClick = { running = !running },
@@ -558,6 +599,12 @@ internal fun WorkoutScreen(
                     }
                 }
             }
+            }
+            if (compact && showForm) AlertDialog(
+                onDismissRequest = { showForm = false }, title = { Text(rx.exercise.name) },
+                text = { Text(rx.exercise.directions) },
+                confirmButton = { TextButton(onClick = { showForm = false }) { Text("Close") } })
+
         }
 
         // Fixed Primary Bottom CTA
@@ -593,7 +640,7 @@ internal fun WorkoutScreen(
                         )
                     }
                 }
-                if (!allDone) {
+                if (!allDone && !compact) {
                     TextButton(
                         onClick = { showFeedback = true },
                         enabled = !busy,
@@ -631,7 +678,7 @@ private fun LogSetDialog(
                 )
                 Text("Perceived effort (optional)", style = MaterialTheme.typography.titleSmall)
                 Text("1 is very easy. 10 means you could not do another rep.", style = MaterialTheme.typography.bodySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (1..10).forEach { score ->
                         SelectionChip(
                             selected = effort == score,

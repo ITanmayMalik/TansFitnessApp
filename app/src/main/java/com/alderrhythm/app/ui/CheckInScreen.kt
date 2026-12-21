@@ -78,7 +78,7 @@ private fun SeverityChoices(title: String, selected: Severity, labels: List<Stri
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Severity.entries.forEachIndexed { index, severity ->
                     SelectionChip(
                         selected = selected == severity,

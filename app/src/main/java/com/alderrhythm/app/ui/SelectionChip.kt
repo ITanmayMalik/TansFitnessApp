@@ -11,7 +11,7 @@ internal fun SelectionChip(selected: Boolean, onClick: () -> Unit, label: @Compo
     modifier: Modifier = Modifier, enabled: Boolean = true) {
     FilterChip(selected = selected, onClick = onClick, enabled = enabled,
         label = label, modifier = modifier.heightIn(min = 48.dp),
-        leadingIcon = if (selected) ({ Text("✓") }) else null,
+
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primary,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
