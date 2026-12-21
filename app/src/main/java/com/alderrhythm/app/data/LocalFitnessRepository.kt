@@ -214,17 +214,17 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         val current = records.snapshot().toFitnessState()
         check(current.draft == null) { "Finish the active workout before starting another." }
         val profile = checkNotNull(current.profile) { "Save your profile before starting a workout." }
-        val breath = movements.first { it.exercise.id == "breath" }.exercise
-        val rolls = movements.first { it.exercise.id == "warmup-rolls" }
+        val circles = movements.first { it.exercise.id == "arm-circles" }
+        val stretch = movements.first { it.exercise.id == "cooldown-stretch" }.exercise
         val items = buildList {
-            if (rolls.joints.none { it in profile.health.painfulJoints }) {
-                add(Prescription(rolls.exercise, Load(), listOf(Load()), 1, 45, 60))
+            if (circles.joints.none { it in profile.health.painfulJoints }) {
+                add(Prescription(circles.exercise, Load(), listOf(Load()), 1, 45, 60))
             }
-            add(Prescription(breath, Load(), listOf(Load()), 1, 60, 120))
+            add(Prescription(stretch, Load(), listOf(Load()), 1, 60, 120))
         }
         val plan = SessionPlan(
             dayIndex = 0,
-            title = "Restorative breathing & mobility",
+            title = "Gentle mobility & stretch",
             minutes = 5,
             exercises = items,
             lighter = true,

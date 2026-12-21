@@ -26,7 +26,7 @@ class ReferenceSupportRoutinesTest {
         val assets=listOf(File("src/main/assets"),File("app/src/main/assets")).first(File::isDirectory)
         val catalog=File(assets,ReferenceCatalog.ASSET_PATH).inputStream().use(ReferenceCatalog::read)
         val entries=catalog.browse().flatMap { it.exercises }.filter { it.category=="cardio" }
-        assertEquals(14,entries.size)
+        assertEquals(11,entries.size)
         entries.forEach { assertNotNull(it.id,CoachCatalog.findExact(it.id,it.name)) }
     }
 
@@ -51,39 +51,13 @@ class ReferenceSupportRoutinesTest {
         assertTrue(flight.footR.y<STUDIO_FLOOR_Y-.04f)
     }
 
-    @Test fun fanBikeMovesBothHandlesInOppositeDirections() {
-        val routine=requireNotNull(CoachCatalog.find("Fan_Bike"))
-        val first=CoachCatalog.sample(routine,0f).pose
-        val second=CoachCatalog.sample(routine,.5f).pose
-        assertTrue(first.handL.x>second.handL.x+.10f)
-        assertTrue(first.handR.x<second.handR.x-.10f)
-    }
-
     @Test fun hangingHandsStayOnTheBar() {
         referenceHangingRoutines().forEach { routine ->
             (0..120).forEach { frame ->
                 val pose=CoachCatalog.sample(routine,frame/120f).pose
                 assertEquals(routine.exerciseId,routine.anchorPoint.y,pose.handL.y,.004f)
-                if(routine.exerciseId!="One_Handed_Hang")assertEquals(routine.exerciseId,routine.anchorPoint.y,pose.handR.y,.004f)
+                assertEquals(routine.exerciseId,routine.anchorPoint.y,pose.handR.y,.004f)
             }
         }
-    }
-
-    @Test fun handstandHeadStaysClearOfTheFloor() {
-        val routine=requireNotNull(CoachCatalog.find("Handstand_Push-Ups"))
-        (0..120).forEach { frame ->
-            val pose=CoachCatalog.sample(routine,frame/120f).pose
-            assertTrue("Head crosses floor",pose.head.y+BodyModel.HEAD_RADIUS<STUDIO_FLOOR_Y+.002f)
-        }
-    }
-
-    @Test fun bodyUpBeginsOnTheForearmsAndPressesToStraightArms() {
-        val routine=requireNotNull(CoachCatalog.find("Body-Up"))
-        val start=CoachCatalog.sample(routine,0f).pose
-        val finish=CoachCatalog.sample(routine,1f/3f).pose
-        assertEquals(.837f,start.elbowL.y,.008f)
-        assertEquals(.837f,start.handL.y,.004f)
-        assertTrue(finish.shoulderL.y<start.shoulderL.y-.05f)
-        assertTrue(finish.shoulderL.distanceTo(finish.handL)>.25f)
     }
 }

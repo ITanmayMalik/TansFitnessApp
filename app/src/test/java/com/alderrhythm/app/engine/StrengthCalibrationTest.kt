@@ -11,7 +11,7 @@ class StrengthCalibrationTest {
     fun tableCoversBothCatalogsWithValidRanges() {
         val assets = listOf(File("src/main/assets"), File("app/src/main/assets")).first { it.exists() }
         val reference = File(assets, ReferenceCatalog.ASSET_PATH).inputStream().use(ReferenceCatalog::read)
-        assertEquals(586, reference.size)
+        assertEquals(152, reference.size)
         assertEquals(reference.browse().flatMap { it.exercises }.map { it.id }.toSet(), ExerciseDifficultyCatalog.reference.keys)
         assertEquals(movements.map { it.exercise.id }.toSet(), ExerciseDifficultyCatalog.coached.keys)
         for (rating in ExerciseDifficultyCatalog.coached.values + ExerciseDifficultyCatalog.reference.values) {
@@ -19,7 +19,7 @@ class StrengthCalibrationTest {
             assertTrue(rating.maximum in rating.base..10.0)
         }
         assertEquals(ExerciseRating(5.0, 3.5, 8.0, ScalingType.WEIGHTED), ExerciseDifficultyCatalog.find("dumbbell-bench"))
-        assertEquals(10.0, ExerciseDifficultyCatalog.find("Snatch")!!.base, 0.0)
+        assertEquals(7.0, ExerciseDifficultyCatalog.find("Barbell_Squat")!!.base, 0.0)
     }
 
     @Test
@@ -38,8 +38,8 @@ class StrengthCalibrationTest {
         assertEquals(5.5, bench.effectiveDifficulty(slowEccentric = true), 0.0)
         assertEquals(8.0, bench.effectiveDifficulty(relativeLoad = 1.0, intensityTechnique = true, form = ExerciseForm.UNILATERAL), 0.0)
         assertEquals(4.0, bench.effectiveDifficulty(form = ExerciseForm.ASSISTED), 0.0)
-        val rolls = requireNotNull(ExerciseDifficultyCatalog.find("warmup-rolls"))
-        assertEquals(0.5, rolls.effectiveDifficulty(perceivedEffort = 10.0, intensityTechnique = true), 0.0)
+        val stretch = requireNotNull(ExerciseDifficultyCatalog.find("cooldown-stretch"))
+        assertEquals(2.0, stretch.effectiveDifficulty(perceivedEffort = 10.0, intensityTechnique = true), 0.0)
     }
 
     @Test

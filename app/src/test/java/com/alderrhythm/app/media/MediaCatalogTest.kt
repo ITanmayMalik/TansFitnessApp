@@ -21,15 +21,14 @@ class MediaCatalogTest {
         val reference = ReferenceCatalog.read(File(assets, ReferenceCatalog.ASSET_PATH).inputStream())
         val plan = movements.associateBy { it.exercise.id }
         val coveredPlan = setOf(
-            "leg-press", "seated-knee", "machine-press", "dumbbell-bench", "wall-press",
-            "machine-row", "band-pull", "dumbbell-row", "barbell-curl", "bike",
+            "band-pull", "barbell-curl", "bike", "dumbbell-bench", "dumbbell-row", "wall-press",
         )
-        assertEquals(586, reference.size)
-        assertEquals(60, plan.size)
-        assertEquals(127, catalog.exerciseCount)
+        assertEquals(152, reference.size)
+        assertEquals(48, plan.size)
+        assertEquals(71, catalog.exerciseCount)
         assertEquals(coveredPlan, catalog.exerciseIds.intersect(plan.keys))
         val referenceIds = catalog.exerciseIds - plan.keys
-        assertEquals(117, referenceIds.size)
+        assertEquals(65, referenceIds.size)
         for (id in referenceIds) {
             val exercise = reference.find(id)
             assertNotNull(id, exercise)
@@ -47,7 +46,8 @@ class MediaCatalogTest {
         val (coach, other) = entries.partition { CoachCatalog.findExact(it.id, it.name) != null }
         val withImages = other.count { catalog.find(it.id) != null }
         val withSequences = other.count { (catalog.find(it.id)?.frames?.size ?: 0) > 1 }
-        assertTrue(coach.map { it.id }.containsAll(listOf("Air_Bike", "Shoulder_Raise", "Ankle_Circles")))
+        assertTrue(coach.map { it.id }.containsAll(listOf("Air_Bike", "Ankle_Circles")))
+        assertEquals(152, coach.size)
         assertEquals(reference.size, coach.size + withImages + other.count { catalog.find(it.id) == null })
         println("Reference demo coverage: ${coach.size} coach, $withSequences pose sequences, " +
             "${withImages - withSequences} single illustrations, ${other.size - withImages} written only")
@@ -65,11 +65,7 @@ class MediaCatalogTest {
         assertNull(catalog.find("Muscle_Up"))
         assertNull(catalog.find("chair-stand"))
         assertNull(catalog.find("dumbbell-floor"))
-        assertNull(catalog.find("seated-heel"))
-        assertTrue(catalog.find("Fan_Bike")!!.frames.single().contains("/air-bike/"))
-        assertTrue(catalog.find("Dumbbell_Floor_Press")!!.frames.all { "/dumbbell-floor-press/" in it })
         assertNull(catalog.find("Seated_Calf_Raise"))
-        assertTrue(catalog.find("leg-press")!!.frames.all { "/leg-press-moving-plate/" in it })
         // Visually rejected variant mismatches stay unmapped
         assertNull(catalog.find("Barbell_Shoulder_Press"))
         assertNull(catalog.find("Russian_Twist"))
@@ -80,11 +76,7 @@ class MediaCatalogTest {
         assertNull(catalog.find("Freehand_Jump_Squat"))
         assertNull(catalog.find("Arm_Circles"))
         assertNull(catalog.find("scapular-set"))
-        // Spot-check newly verified home-exercise mappings
-        assertTrue(catalog.find("Bicycling_Stationary")!!.frames.single().contains("/stationary-bike/"))
-        assertTrue(catalog.find("One-Arm_Dumbbell_Row")!!.frames.all { "/dumbbell-row/" in it })
-        assertTrue(catalog.find("Pushups")!!.frames.all { "/push-up/" in it })
-        assertTrue(catalog.find("Butt_Lift_Bridge")!!.frames.all { "/glute-bridge/" in it })
+        // Spot-check verified curated mappings
         assertEquals(3, catalog.find("Burpees")!!.frames.size)
         assertTrue(catalog.find("Split_Squat_with_Dumbbells")!!.frames.all { "/bulgarian-split-squat/" in it })
         assertTrue(catalog.find("Standing_Military_Press")!!.frames.all { "/overhead-press/" in it })
@@ -108,7 +100,7 @@ class MediaCatalogTest {
             }
             assertEquals(id, 1, dimensions.distinct().size)
         }
-        assertEquals(230, catalog.imageCount)
+        assertEquals(136, catalog.imageCount)
         assertEquals(catalog.imageCount, distinctFrames.size)
         val packagedFrames = File(assets, "media/images").walkTopDown()
             .filter { it.isFile }

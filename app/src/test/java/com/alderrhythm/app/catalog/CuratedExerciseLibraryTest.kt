@@ -61,10 +61,11 @@ class CuratedExerciseLibraryTest {
         assertFalse("Seated_Flat_Bench_Leg_Pull-In" in primary)
     }
 
-    @Test fun olderFavoritesAndHistoryCanStillResolveTheirOriginalIds() {
+    @Test fun catalogContainsStrictlyThe152CuratedReferenceAndVariationEntries() {
+        assertEquals(152, catalog.size)
         listOf("Snatch", "Seated_Flat_Bench_Leg_Pull-In", "Incline_Dumbbell_Bench_With_Palms_Facing_In").forEach {
-            assertNotNull(it, catalog.find(it))
-            assertNotNull(it, ExerciseDifficultyCatalog.find(it))
+            assertNull(it, catalog.find(it))
+            assertNull(it, ExerciseDifficultyCatalog.find(it))
             assertFalse(it in CuratedExerciseLibrary.referenceIds)
         }
     }

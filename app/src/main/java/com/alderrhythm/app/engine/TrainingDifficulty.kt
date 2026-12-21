@@ -100,8 +100,8 @@ internal fun Profile.exerciseDifficulty(
 ): Double {
     val rating = ExerciseDifficultyCatalog.find(exerciseId) ?: return 0.0
     val form = when (exerciseId) {
-        "wall-press", "seated-balance", "scapular-set" -> ExerciseForm.ASSISTED
-        "incline-push", "seated-knee", "seated-heel", "seated-march", "overhead-press",
+        "wall-press" -> ExerciseForm.ASSISTED
+        "incline-push", "overhead-press",
         "tandem", "single-leg-reach", "dumbbell-row", "one-arm-standing-row" -> ExerciseForm.SUPPORTED
         "split-squat", "bulgarian-split-squat", "single-leg-bridge", "dumbbell-floor", "side-plank" ->
             ExerciseForm.UNILATERAL

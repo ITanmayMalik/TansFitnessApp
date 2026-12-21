@@ -42,7 +42,7 @@ class CoachChoreographyTest {
 
     @Test
     fun referenceOnlyRoutinesHaveDistinctMotion() {
-        val ids = listOf("Air_Bike", "Shoulder_Raise", "Ankle_Circles")
+        val ids = listOf("Air_Bike", "Ankle_Circles")
         val samples = ids.map { id ->
             val routine = requireNotNull(CoachCatalog.findExact(id, id))
             (0..20).map { CoachCatalog.sample(routine, it / 20f).pose.allLandmarks() }

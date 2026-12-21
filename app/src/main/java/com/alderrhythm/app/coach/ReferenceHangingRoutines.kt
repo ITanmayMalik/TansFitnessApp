@@ -1,8 +1,7 @@
 package com.alderrhythm.app.coach
 
 internal fun referenceHangingRoutines():List<CoachRoutine> {
-    val ids=listOf("Chin-Up","Pullups","Wide-Grip_Rear_Pull-Up","Scapular_Pull-Up",
-        "Hanging_Leg_Raise","Hanging_Pike","Wind_Sprints","Gorilla_Chin_Crunch","One_Handed_Hang")
+    val ids=listOf("Chin-Up","Pullups","Hanging_Leg_Raise","Scapular_Pull-Up")
     return ids.map { id ->
         val legs=id in listOf("Hanging_Leg_Raise","Hanging_Pike","Wind_Sprints")
         val one=id=="One_Handed_Hang"

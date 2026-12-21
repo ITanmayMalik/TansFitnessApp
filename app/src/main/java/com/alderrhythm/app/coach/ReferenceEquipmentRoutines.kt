@@ -69,37 +69,14 @@ private fun referenceCurlRoutines(): List<CoachRoutine> {
     val bar = CoachEquipment.BARBELL
     val ez = CoachEquipment.EZ_BAR
     val specs = listOf(
-        CurlSpec("Alternate_Hammer_Curl", grip = CurlGrip.HAMMER, alternate = true),
-        CurlSpec("Alternate_Incline_Dumbbell_Curl", seat = CurlSeat.INCLINE, grip = CurlGrip.ROTATING, alternate = true),
-        CurlSpec("Barbell_Curl", bar),
-        CurlSpec("Barbell_Curls_Lying_Against_An_Incline", bar, CurlSeat.PRONE),
-        CurlSpec("Close-Grip_EZ_Bar_Curl", ez, width = .065f),
         CurlSpec("Close-Grip_Standing_Barbell_Curl", bar, width = .060f),
         CurlSpec("Concentration_Curls", one, CurlSeat.CONCENTRATION, single = true),
-        CurlSpec("Cross_Body_Hammer_Curl", grip = CurlGrip.CROSS, alternate = true),
-        CurlSpec("Drag_Curl", bar, grip = CurlGrip.DRAG),
-        CurlSpec("Dumbbell_Alternate_Bicep_Curl", grip = CurlGrip.ROTATING, alternate = true),
-        CurlSpec("Dumbbell_Bicep_Curl", grip = CurlGrip.ROTATING),
-        CurlSpec("Dumbbell_Prone_Incline_Curl", db, CurlSeat.PRONE),
         CurlSpec("EZ-Bar_Curl", ez),
-        CurlSpec("Hammer_Curls", grip = CurlGrip.HAMMER),
         CurlSpec("Incline_Dumbbell_Curl", db, CurlSeat.INCLINE, CurlGrip.ROTATING),
         CurlSpec("Incline_Hammer_Curls", db, CurlSeat.INCLINE, CurlGrip.HAMMER),
-        CurlSpec("Incline_Inner_Biceps_Curl", db, CurlSeat.INCLINE, CurlGrip.INNER),
-        CurlSpec("Lying_Supine_Dumbbell_Curl", db, CurlSeat.SUPINE, CurlGrip.ROTATING),
-        CurlSpec("One_Arm_Dumbbell_Preacher_Curl", one, CurlSeat.PREACHER, single = true),
         CurlSpec("Reverse_Barbell_Curl", bar, grip = CurlGrip.REVERSE),
-        CurlSpec("Seated_Close-Grip_Concentration_Barbell_Curl", bar, CurlSeat.CONCENTRATION, width = .065f),
         CurlSpec("Seated_Dumbbell_Curl", db, CurlSeat.SEATED, CurlGrip.ROTATING),
-        CurlSpec("Seated_Dumbbell_Inner_Biceps_Curl", db, CurlSeat.SEATED, CurlGrip.INNER),
-        CurlSpec("Standing_Concentration_Curl", one, CurlSeat.HINGE, single = true),
-        CurlSpec("Standing_Dumbbell_Reverse_Curl", grip = CurlGrip.REVERSE),
-        CurlSpec("Standing_Inner-Biceps_Curl", grip = CurlGrip.INNER),
-        CurlSpec("Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench", one, CurlSeat.STAND_PREACHER, single = true, width = .085f),
-        CurlSpec("Two-Arm_Dumbbell_Preacher_Curl", db, CurlSeat.PREACHER),
-        CurlSpec("Wide-Grip_Standing_Barbell_Curl", bar, width = .16f),
         CurlSpec("Zottman_Curl", grip = CurlGrip.ZOTTMAN),
-        CurlSpec("Zottman_Preacher_Curl", db, CurlSeat.PREACHER, CurlGrip.ZOTTMAN),
     )
     return specs.map { spec ->
         val front = spec.seat in listOf(CurlSeat.STAND, CurlSeat.SEATED)
@@ -211,27 +188,9 @@ private fun referenceOverheadPressRoutines(): List<CoachRoutine> {
     val pair = CoachEquipment.KETTLEBELL_PAIR
     val specs = listOf(
         PressSpec("Arnold_Dumbbell_Press", db, seated = true, style = PressStyle.ARNOLD),
-        PressSpec("Dumbbell_Shoulder_Press", db, seated = true),
-        PressSpec("Seated_Dumbbell_Press", db, seated = true, sideView = true),
-        PressSpec("Standing_Dumbbell_Press", db),
-        PressSpec("Dumbbell_One-Arm_Shoulder_Press", one, single = true),
         PressSpec("Standing_Palms-In_Dumbbell_Press", db, style = PressStyle.NEUTRAL),
-        PressSpec("Standing_Palm-In_One-Arm_Dumbbell_Press", one, single = true, style = PressStyle.NEUTRAL),
-        PressSpec("Standing_Alternating_Dumbbell_Press", db, style = PressStyle.ALTERNATE),
-        PressSpec("See-Saw_Press_Alternating_Side_Press", db, style = PressStyle.SEESAW),
-        PressSpec("Barbell_Shoulder_Press", bar, seated = true),
-        PressSpec("Seated_Barbell_Military_Press", bar, seated = true, sideView = true),
         PressSpec("Standing_Military_Press", bar),
-        PressSpec("Standing_Barbell_Press_Behind_Neck", bar, style = PressStyle.BEHIND),
-        PressSpec("Bradford_Rocky_Presses", bar, seated = true, style = PressStyle.BRADFORD),
-        PressSpec("Standing_Bradford_Press", bar, style = PressStyle.BRADFORD),
-        PressSpec("Alternating_Kettlebell_Press", pair, style = PressStyle.ALTERNATE),
         PressSpec("Two-Arm_Kettlebell_Military_Press", pair),
-        PressSpec("Kettlebell_Arnold_Press", kb, single = true, style = PressStyle.ARNOLD),
-        PressSpec("Kettlebell_Seated_Press", kb, single = true, floor = true),
-        PressSpec("Kettlebell_Seesaw_Press", pair, style = PressStyle.SEESAW),
-        PressSpec("One-Arm_Kettlebell_Military_Press_To_The_Side", kb, single = true, style = PressStyle.SIDE),
-        PressSpec("One-Arm_Kettlebell_Para_Press", kb, single = true, style = PressStyle.PARA),
     )
     return specs.map { spec ->
         val front = !spec.sideView
@@ -311,29 +270,16 @@ private fun referenceBenchPressRoutines(): List<CoachRoutine> {
     val kb = CoachEquipment.KETTLEBELL
     val pair = CoachEquipment.KETTLEBELL_PAIR
     val specs = listOf(
-        BenchSpec("Barbell_Bench_Press_-_Medium_Grip",bar),
-        BenchSpec("Barbell_Guillotine_Bench_Press",bar,contact = -.01f),
         BenchSpec("Barbell_Incline_Bench_Press_-_Medium_Grip",bar,incline = 40f),
-        BenchSpec("Bench_Press_-_Powerlifting",bar,contact = .075f,arch=true),
         BenchSpec("Close-Grip_Barbell_Bench_Press",bar,width = .045f),
         BenchSpec("Close-Grip_Dumbbell_Press",db,neutral=true,width=.035f),
-        BenchSpec("Close-Grip_EZ-Bar_Press",CoachEquipment.EZ_BAR,width=.055f),
         BenchSpec("Decline_Barbell_Bench_Press",bar,incline=-18f),
         BenchSpec("Decline_Dumbbell_Bench_Press",db,incline=-18f),
-        BenchSpec("Dumbbell_Bench_Press",db),
         BenchSpec("Dumbbell_Bench_Press_with_Neutral_Grip",db,neutral=true),
-        BenchSpec("Dumbbell_Floor_Press",db,floor=true),
         BenchSpec("Hammer_Grip_Incline_DB_Bench_Press",db,incline=35f,neutral=true),
-        BenchSpec("Incline_Dumbbell_Bench_With_Palms_Facing_In",db,incline=45f,neutral=true),
         BenchSpec("Incline_Dumbbell_Press",db,incline=40f),
         BenchSpec("One_Arm_Dumbbell_Bench_Press",one,single=true),
-        BenchSpec("One_Arm_Floor_Press",one,floor=true,single=true),
         BenchSpec("One-Arm_Kettlebell_Floor_Press",kb,floor=true,single=true),
-        BenchSpec("Alternating_Floor_Press",pair,floor=true,alternating=true),
-        BenchSpec("Wide-Grip_Barbell_Bench_Press",bar,width=.17f),
-        BenchSpec("Wide-Grip_Decline_Barbell_Bench_Press",bar,incline=-18f,width=.17f),
-        BenchSpec("Neck_Press",bar,contact=-.025f,width=.15f),
-        BenchSpec("Reverse_Triceps_Bench_Press",bar,neutral=true,width=.065f),
     )
     return specs.map { spec ->
         val hip = ep(.55f,if(spec.floor).80f else .62f)
@@ -385,28 +331,11 @@ private fun referenceTricepsRoutines():List<CoachRoutine> {
     val bar=CoachEquipment.BARBELL
     val ez=CoachEquipment.EZ_BAR
     val specs=listOf(
-        TricepsSpec("Dumbbell_One-Arm_Triceps_Extension",one,TricepsSetup.SEATED_OVERHEAD,true),
-        TricepsSpec("Standing_One-Arm_Dumbbell_Triceps_Extension",one,TricepsSetup.OVERHEAD,true),
-        TricepsSpec("Standing_Dumbbell_Triceps_Extension",one,TricepsSetup.OVERHEAD),
-        TricepsSpec("Seated_Triceps_Press",one,TricepsSetup.SEATED_OVERHEAD),
         TricepsSpec("Standing_Overhead_Barbell_Triceps_Extension",bar,TricepsSetup.OVERHEAD),
         TricepsSpec("Kettlebell_Overhead_Triceps_Extension",CoachEquipment.KETTLEBELL,TricepsSetup.OVERHEAD),
         TricepsSpec("Lying_Dumbbell_Tricep_Extension",db,TricepsSetup.LYING),
-        TricepsSpec("Dumbbell_Tricep_Extension_-Pronated_Grip",db,TricepsSetup.LYING,pronated=true),
-        TricepsSpec("One_Arm_Pronated_Dumbbell_Triceps_Extension",one,TricepsSetup.LYING,true,true),
-        TricepsSpec("One_Arm_Supinated_Dumbbell_Triceps_Extension",one,TricepsSetup.LYING,true),
-        TricepsSpec("EZ-Bar_Skullcrusher",ez,TricepsSetup.LYING),
         TricepsSpec("Lying_Triceps_Press",ez,TricepsSetup.LYING,behind=true),
-        TricepsSpec("Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head",bar,TricepsSetup.LYING,behind=true),
-        TricepsSpec("Lying_Close-Grip_Barbell_Triceps_Press_To_Chin",bar,TricepsSetup.LYING,chin=true),
-        TricepsSpec("Decline_Dumbbell_Triceps_Extension",db,TricepsSetup.DECLINE),
-        TricepsSpec("Decline_EZ_Bar_Triceps_Extension",ez,TricepsSetup.DECLINE),
-        TricepsSpec("Incline_Barbell_Triceps_Extension",bar,TricepsSetup.INCLINE),
         TricepsSpec("Tricep_Dumbbell_Kickback",db,TricepsSetup.KICKBACK),
-        TricepsSpec("Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension",db,TricepsSetup.KICKBACK,pronated=true),
-        TricepsSpec("Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension",one,TricepsSetup.KICKBACK,true),
-        TricepsSpec("Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension",one,TricepsSetup.SEATED_KICKBACK,true),
-        TricepsSpec("Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension",db,TricepsSetup.SEATED_KICKBACK),
     )
     return specs.map { spec ->
         val kick=spec.setup in listOf(TricepsSetup.KICKBACK,TricepsSetup.SEATED_KICKBACK)
@@ -458,51 +387,22 @@ private fun referenceLowerBodyRoutines():List<CoachRoutine> {
     val none=CoachEquipment.NONE
     val specs=listOf(
         LegSpec("Barbell_Squat",bar,LegAction.SQUAT,front=true),
-        LegSpec("Barbell_Full_Squat",bar,LegAction.SQUAT,depth=.21f,front=true),
         LegSpec("Barbell_Squat_To_A_Bench",bar,LegAction.SQUAT,bench=true,front=true),
         LegSpec("Dumbbell_Squat",db,LegAction.SQUAT,front=true),
-        LegSpec("Dumbbell_Squat_To_A_Bench",db,LegAction.SQUAT,bench=true,front=true),
         LegSpec("Front_Barbell_Squat",bar,LegAction.FRONT_SQUAT,front=true),
-        LegSpec("Front_Barbell_Squat_To_A_Bench",bar,LegAction.FRONT_SQUAT,bench=true,front=true),
-        LegSpec("Front_Squat_Clean_Grip",bar,LegAction.FRONT_SQUAT,stance=.10f),
-        LegSpec("Frankenstein_Squat",bar,LegAction.FRONT_SQUAT,stance=.13f,front=true),
         LegSpec("Front_Squats_With_Two_Kettlebells",pair,LegAction.FRONT_SQUAT,front=true),
-        LegSpec("Goblet_Squat",kb,LegAction.GOBLET,front=true),
-        LegSpec("Plie_Dumbbell_Squat",one,LegAction.GOBLET,stance=.22f,front=true,wide=true),
         LegSpec("Narrow_Stance_Squats",bar,LegAction.SQUAT,stance=.06f,front=true),
         LegSpec("Wide_Stance_Barbell_Squat",bar,LegAction.SQUAT,stance=.22f,front=true,wide=true),
-        LegSpec("Olympic_Squat",bar,LegAction.SQUAT,depth=.22f,stance=.12f),
-        LegSpec("Overhead_Squat",bar,LegAction.OVERHEAD,front=true),
-        LegSpec("Zercher_Squats",bar,LegAction.GOBLET,stance=.13f,front=true),
-        LegSpec("Speed_Squats",bar,LegAction.SQUAT,depth=.15f,stance=.14f,front=true),
-        LegSpec("Speed_Box_Squat",bar,LegAction.SQUAT,depth=.16f,stance=.16f,bench=true,front=true),
-        LegSpec("Barbell_Deadlift",bar,LegAction.DEADLIFT),
-        LegSpec("Clean_Deadlift",bar,LegAction.DEADLIFT,stance=.10f,depth=.18f),
-        LegSpec("Snatch_Deadlift",bar,LegAction.DEADLIFT,stance=.13f,wide=true,front=true),
-        LegSpec("Deficit_Deadlift",bar,LegAction.DEADLIFT,deficit=true),
         LegSpec("Sumo_Deadlift",bar,LegAction.DEADLIFT,stance=.23f,front=true,wide=true),
         LegSpec("Romanian_Deadlift",bar,LegAction.STIFF),
-        LegSpec("Romanian_Deadlift_from_Deficit",bar,LegAction.STIFF,deficit=true),
-        LegSpec("Stiff-Legged_Barbell_Deadlift",bar,LegAction.STIFF,depth=.015f),
-        LegSpec("Stiff-Legged_Dumbbell_Deadlift",db,LegAction.STIFF,depth=.015f),
-        LegSpec("Wide_Stance_Stiff_Legs",bar,LegAction.STIFF,stance=.20f,wide=true),
         LegSpec("Good_Morning",bar,LegAction.GOOD_MORNING),
-        LegSpec("Stiff_Leg_Barbell_Good_Morning",bar,LegAction.GOOD_MORNING,depth=.015f),
         LegSpec("Kettlebell_One-Legged_Deadlift",kb,LegAction.SINGLE_HINGE,single=true),
-        LegSpec("One-Arm_Side_Deadlift",bar,LegAction.DEADLIFT,single=true,stance=.15f),
         LegSpec("Barbell_Lunge",bar,LegAction.LUNGE),
         LegSpec("Dumbbell_Lunges",db,LegAction.LUNGE),
-        LegSpec("Dumbbell_Rear_Lunge",db,LegAction.REVERSE_LUNGE),
-        LegSpec("Barbell_Walking_Lunge",bar,LegAction.WALKING_LUNGE),
         LegSpec("Bodyweight_Walking_Lunge",none,LegAction.WALKING_LUNGE),
         LegSpec("Split_Squat_with_Dumbbells",db,LegAction.SPLIT),
-        LegSpec("One_Leg_Barbell_Squat",bar,LegAction.SPLIT,bench=true),
-        LegSpec("Barbell_Side_Split_Squat",bar,LegAction.SIDE_SPLIT,stance=.24f,front=true),
         LegSpec("Barbell_Step_Ups",bar,LegAction.STEP),
         LegSpec("Dumbbell_Step_Ups",db,LegAction.STEP),
-        LegSpec("Kettlebell_Pistol_Squat",kb,LegAction.PISTOL,single=true),
-        LegSpec("Standing_Barbell_Calf_Raise",bar,LegAction.CALF),
-        LegSpec("Standing_Dumbbell_Calf_Raise",db,LegAction.CALF),
         LegSpec("Dumbbell_Seated_One-Leg_Calf_Raise",one,LegAction.SEATED_CALF,single=true),
         LegSpec("Barbell_Seated_Calf_Raise",bar,LegAction.SEATED_CALF),
     )
@@ -625,25 +525,12 @@ private fun referenceRowRoutines():List<CoachRoutine> {
     val bar=CoachEquipment.BARBELL;val db=CoachEquipment.DUMBBELL_PAIR
     val kb=CoachEquipment.KETTLEBELL;val pair=CoachEquipment.KETTLEBELL_PAIR;val land=CoachEquipment.LANDMINE
     val specs=listOf(
-        RowSpec("Alternating_Kettlebell_Row",pair,alternate=true),
-        RowSpec("Alternating_Renegade_Row",pair,RowSetup.PLANK,alternate=true),
-        RowSpec("Barbell_Rear_Delt_Row",bar,high=true),
         RowSpec("Bent_Over_Barbell_Row",bar),
-        RowSpec("Bent_Over_One-Arm_Long_Bar_Row",land,single=true),
-        RowSpec("Bent_Over_Two-Arm_Long_Bar_Row",land),
         RowSpec("Bent_Over_Two-Dumbbell_Row",db),
         RowSpec("Bent_Over_Two-Dumbbell_Row_With_Palms_In",db,lean=8f),
         RowSpec("Dumbbell_Incline_Row",db,RowSetup.INCLINE),
-        RowSpec("One-Arm_Dumbbell_Row",CoachEquipment.DUMBBELL_SINGLE,RowSetup.BENCH,single=true),
         RowSpec("One-Arm_Kettlebell_Row",kb,single=true),
-        RowSpec("One-Arm_Long_Bar_Row",land,single=true,lean=18f),
         RowSpec("Reverse_Grip_Bent-Over_Rows",bar,reverse=true),
-        RowSpec("Straight_Bar_Bench_Mid_Rows",bar,RowSetup.PLATFORM),
-        RowSpec("Two-Arm_Kettlebell_Row",pair),
-        RowSpec("Upright_Barbell_Row",bar,RowSetup.UPRIGHT),
-        RowSpec("Standing_Dumbbell_Upright_Row",db,RowSetup.UPRIGHT),
-        RowSpec("Dumbbell_One-Arm_Upright_Row",CoachEquipment.DUMBBELL_SINGLE,RowSetup.UPRIGHT,single=true),
-        RowSpec("Dumbbell_Raise",db,RowSetup.UPRIGHT,high=true),
     )
     return specs.map { spec ->
         val upright=spec.setup==RowSetup.UPRIGHT
@@ -707,23 +594,11 @@ private data class RaiseSpec(val id:String,val action:RaiseAction,val equipment:
 private fun referenceRaiseRoutines():List<CoachRoutine> {
     val bar=CoachEquipment.BARBELL;val one=CoachEquipment.DUMBBELL_SINGLE
     val specs=listOf(
-        RaiseSpec("Side_Lateral_Raise",RaiseAction.LATERAL),
         RaiseSpec("Seated_Side_Lateral_Raise",RaiseAction.LATERAL,seated=true),
         RaiseSpec("One-Arm_Side_Laterals",RaiseAction.LATERAL,one,single=true),
         RaiseSpec("Front_Dumbbell_Raise",RaiseAction.FRONT,alternate=true),
-        RaiseSpec("Front_Two-Dumbbell_Raise",RaiseAction.FRONT),
-        RaiseSpec("Front_Incline_Dumbbell_Raise",RaiseAction.FRONT,seated=true,incline=true),
-        RaiseSpec("Dumbbell_Scaption",RaiseAction.SCAPTION),
-        RaiseSpec("Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head",RaiseAction.ABOVE_HEAD),
-        RaiseSpec("Standing_Front_Barbell_Raise_Over_Head",RaiseAction.ABOVE_HEAD,bar),
-        RaiseSpec("Single_Dumbbell_Raise",RaiseAction.FRONT,one,single=true,wide=true),
-        RaiseSpec("Alternating_Deltoid_Raise",RaiseAction.ALTERNATE_PLANES),
-        RaiseSpec("Side_Laterals_to_Front_Raise",RaiseAction.LATERAL_TO_FRONT),
         RaiseSpec("Dumbbell_Shrug",RaiseAction.SHRUG),
         RaiseSpec("Barbell_Shrug",RaiseAction.SHRUG,bar),
-        RaiseSpec("Barbell_Shrug_Behind_The_Back",RaiseAction.SHRUG,bar,behind=true),
-        RaiseSpec("Clean_Shrug",RaiseAction.SHRUG,bar,seated=false,incline=true),
-        RaiseSpec("Snatch_Shrug",RaiseAction.SHRUG,bar,incline=true,wide=true),
     )
     return specs.map { spec ->
         val front=spec.action==RaiseAction.LATERAL||spec.action==RaiseAction.SCAPTION||spec.action==RaiseAction.SHRUG

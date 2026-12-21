@@ -21,18 +21,17 @@ class ReferenceCatalogTest {
         val records = groups.flatMap(CatalogGroup::exercises)
         assertEquals(
             mapOf(
-                "cardio" to 14,
-                "olympic weightlifting" to 30,
-                "plyometrics" to 28,
-                "powerlifting" to 14,
-                "strength" to 379,
-                "stretching" to 121,
+                "cardio" to 11,
+                "plyometrics" to 3,
+                "powerlifting" to 4,
+                "strength" to 110,
+                "stretching" to 24,
             ),
             groups.associate { it.category to it.exercises.size },
         )
-        assertEquals(586, catalog.size)
+        assertEquals(152, catalog.size)
         assertEquals(catalog.size, records.map(ReferenceExercise::id).toSet().size)
-        assertEquals(21, catalog.equipment.size)
+        assertEquals(16, catalog.equipment.size)
         assertEquals(17, catalog.muscles.size)
         assertTrue(records.all { it.name.isNotBlank() && it.primaryMuscles.isNotEmpty() && it.steps.isNotEmpty() })
     }
@@ -53,10 +52,10 @@ class ReferenceCatalogTest {
 
     @Test
     fun secondaryMusclesParticipateInFiltersAndSearch() {
-        val result = catalog.browse("dumbbell bench press triceps", muscle = "triceps", gear = "dumbbell")
+        val result = catalog.browse("incline dumbbell press triceps", muscle = "triceps", gear = "dumbbell")
             .flatMap(CatalogGroup::exercises)
-        assertTrue(result.any { it.id == "Dumbbell_Bench_Press" && "triceps" in it.secondaryMuscles })
-        assertNotNull(catalog.find("Dumbbell_Bench_Press"))
+        assertTrue(result.any { it.id == "Incline_Dumbbell_Press" && "triceps" in it.secondaryMuscles })
+        assertNotNull(catalog.find("Incline_Dumbbell_Press"))
     }
 
     @Test
@@ -87,7 +86,7 @@ class ReferenceCatalogTest {
     @Test
     fun homeEquipmentAndHouseholdOptionsRemainSearchable() {
         val exercises = mapOf(
-            "Bicycling_Stationary" to "stationary bike",
+            "Recumbent_Bike" to "stationary bike",
             "Walking_Treadmill" to "treadmill",
             "Elliptical_Trainer" to "elliptical",
             "Rowing_Stationary" to "rowing machine",
@@ -99,9 +98,9 @@ class ReferenceCatalogTest {
                 .flatMap(CatalogGroup::exercises)
             assertTrue(id, exercise in results)
         }
-        val stretches = catalog.browse("lower back", category = "stretching", gear = "chair")
+        val stretches = catalog.browse("lower back", category = "stretching", gear = "body only")
             .flatMap(CatalogGroup::exercises)
-        assertTrue(stretches.any { it.id == "Chair_Lower_Back_Stretch" })
+        assertTrue(stretches.any { it.id == "Childs_Pose" })
     }
 
     @Test

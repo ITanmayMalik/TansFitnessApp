@@ -19,7 +19,7 @@ internal fun referenceCardioRoutines():List<CoachRoutine> = buildList {
         return CoachRoutine(id,id.replace('_',' '),view,prop,equipment,seconds,frames,
             listOf(setup,cue),id.replace('_',' ')+". "+setup+" "+cue,continuousKeyframes=true)
     }
-    listOf("Walking_Treadmill","Jogging_Treadmill","Running_Treadmill").forEachIndexed { speed,id ->
+    listOf("Walking_Treadmill" to 0,"Running_Treadmill" to 2).forEach { (id,speed) ->
         add(cycle(id,CoachProp.TREADMILL,listOf(2.1f,1.3f,.95f)[speed],
             "Start the belt at a manageable pace with the safety stop attached.",
             "Keep your posture tall and let your arms swing opposite your legs.") { phase ->
@@ -55,13 +55,6 @@ internal fun referenceCardioRoutines():List<CoachRoutine> = buildList {
             kneeL=solveTwoBone(hip,ankleL,BodyModel.THIGH,BodyModel.SHIN),ankleL=ankleL,
             kneeR=solveTwoBone(hip,ankleR,BodyModel.THIGH,BodyModel.SHIN),ankleR=ankleR)
             .copy(footL=footL,footR=footR,pedalAngleDeg=phase*360f)
-    })
-    add(cycle("Fan_Bike",CoachProp.FAN_BIKE,2.2f,
-        "Adjust the seat, then take a secure grip on both moving handles.",
-        "Pedal while pushing one handle and pulling the other; keep your trunk controlled.") { phase ->
-        val motion=cos(2*PI*phase).toFloat()
-        CoachCatalog.sampleBikePose(phase*360f).copy(handL=ep(.665f+.065f*motion,.46f+.018f*motion),
-            handR=ep(.665f-.065f*motion,.46f-.018f*motion))
     })
     add(cycle("Elliptical_Trainer",CoachProp.ELLIPTICAL,2.8f,
         "Step securely onto the pedals and hold the moving handles.",

@@ -17,7 +17,7 @@ internal val strengthSetupLifts = listOf(
     StrengthLift("dumbbell-goblet-squat", "Dumbbell goblet squat"),
     StrengthLift("barbell-deadlift", "Barbell deadlift"),
     StrengthLift("dumbbell-rdl", "Dumbbell hip hinge", pieces = 2),
-    StrengthLift("Barbell_Shoulder_Press", "Barbell overhead press"),
+    StrengthLift("Standing_Military_Press", "Barbell overhead press"),
     StrengthLift("standing-press", "Standing dumbbell shoulder press", pieces = 2),
     StrengthLift("overhead-press", "Seated dumbbell shoulder press"),
 )
@@ -38,12 +38,12 @@ internal fun Profile.estimatedMaxGrams(exerciseId: String): Double? {
     if (ExerciseDifficultyCatalog.find(exerciseId)?.type != ScalingType.WEIGHTED) return null
     val movement = movementById(exerciseId)
     val lowerCompound = exerciseId == "Barbell_Squat" || (movement?.exercise?.focus == Focus.LOWER_BODY &&
-        exerciseId !in setOf("standing-calf-raise", "seated-knee", "seated-heel"))
+        exerciseId != "standing-calf-raise")
     val horizontalPress = exerciseId.contains("bench", ignoreCase = true) ||
-        exerciseId == "dumbbell-floor" || exerciseId == "machine-press"
+        exerciseId == "dumbbell-floor"
     val upperCompound = horizontalPress || exerciseId in setOf(
-        "Barbell_Shoulder_Press", "overhead-press", "standing-press",
-        "dumbbell-row", "one-arm-standing-row", "machine-row", "band-row", "band-press",
+        "Standing_Military_Press", "overhead-press", "standing-press",
+        "dumbbell-row", "one-arm-standing-row", "band-row", "band-press",
     )
     val ratio = when {
         lowerCompound -> when (experience) {

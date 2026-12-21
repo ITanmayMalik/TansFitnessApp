@@ -33,16 +33,11 @@ class ReferenceEquipmentRoutinesTest {
         assertEquals("Visually identical demos",authored.size,signatures.distinct().size)
     }
 
-    @Test fun forwardAndReverseLungesStepInOppositeDirections() {
-        fun frames(id:String):Pair<CoachPose,CoachPose> {
-            val routine=requireNotNull(CoachCatalog.find(id))
-            return CoachCatalog.sample(routine,0f).pose to CoachCatalog.sample(routine,1f/3f).pose
-        }
-        val forward=frames("Dumbbell_Lunges")
-        val reverse=frames("Dumbbell_Rear_Lunge")
-        assertTrue(forward.second.ankleL.x>forward.first.ankleL.x+.10f)
-        assertTrue(reverse.second.ankleR.x<reverse.first.ankleR.x-.10f)
-        assertTrue(reverse.second.pelvis.x<reverse.first.pelvis.x)
+    @Test fun forwardLungeStepsForward() {
+        val routine = requireNotNull(CoachCatalog.find("Dumbbell_Lunges"))
+        val start = CoachCatalog.sample(routine, 0f).pose
+        val bottom = CoachCatalog.sample(routine, 1f / 3f).pose
+        assertTrue(bottom.ankleL.x > start.ankleL.x + .10f)
     }
 
     @Test fun zottmanCurlTurnsAtTheTopAndLowersPronated() {
@@ -58,7 +53,7 @@ class ReferenceEquipmentRoutinesTest {
     }
 
     @Test fun shrugRaisesShouldersWithoutBendingArmsOrMovingTheHead() {
-        listOf("Dumbbell_Shrug","Barbell_Shrug","Shoulder_Raise").forEach { id ->
+        listOf("Dumbbell_Shrug","Barbell_Shrug").forEach { id ->
             val routine=requireNotNull(CoachCatalog.find(id))
             val rest=CoachCatalog.sample(routine,0f).pose
             val raised=CoachCatalog.sample(routine,.5f).pose

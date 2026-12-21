@@ -7,20 +7,12 @@ internal fun referencePushupRoutines():List<CoachRoutine> {
     data class PushSpec(val id:String,val incline:Boolean=false,val decline:Float=0f,
         val spacing:Float=.018f,val single:Boolean=false,val reverse:Boolean=false,val dumbbell:Boolean=false)
     val specs=listOf(
-        PushSpec("Pushups"),PushSpec("Push-Up_Wide",spacing=.065f),
+        PushSpec("Push-Up_Wide",spacing=.065f),
         PushSpec("Push-Ups_-_Close_Triceps_Position",spacing=.005f),
-        PushSpec("Pushups_Close_and_Wide_Hand_Positions",spacing=.05f),
-        PushSpec("Incline_Push-Up",incline=true,spacing=.025f),
         PushSpec("Incline_Push-Up_Close-Grip",incline=true,spacing=.004f),
-        PushSpec("Incline_Push-Up_Medium",incline=true,spacing=.018f),
-        PushSpec("Incline_Push-Up_Reverse_Grip",incline=true,reverse=true),
         PushSpec("Incline_Push-Up_Wide",incline=true,spacing=.06f),
         PushSpec("Decline_Push-Up",decline=.16f,spacing=.04f),
-        PushSpec("Push-Ups_With_Feet_Elevated",decline=.12f,spacing=.04f),
-        PushSpec("Single-Arm_Push-Up",single=true),
-        PushSpec("Close-Grip_Push-Up_off_of_a_Dumbbell",spacing=.002f,dumbbell=true),
-        PushSpec("Body-Up"),PushSpec("Bench_Dips"),PushSpec("Handstand_Push-Ups"),
-        PushSpec("Plyo_Push-up"),PushSpec("Push_Up_to_Side_Plank"),
+        PushSpec("Push_Up_to_Side_Plank"),
     )
     return specs.map { spec ->
         var support:CoachSupport?=null
