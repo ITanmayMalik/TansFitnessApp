@@ -9,7 +9,8 @@ import kotlin.math.sqrt
  * standing figure is about 0.71 tall: 7.5 heads, legs about half the height, arms reaching mid-thigh.
  *
  * The hand-keyed poses give the intent (where the pelvis, hands and feet go). [fit] keeps those targets
- * but rebuilds every bone at its fixed length, so limbs never stretch or shrink while the coach moves.
+ * but rebuilds the limbs at the coach's fixed anatomical lengths. Seated front views may author a
+ * shorter projected thigh to represent depth, rather than splaying a full-length thigh sideways.
  */
 internal object BodyModel {
     const val TORSO = 0.22f        // shoulder line to pelvis
@@ -40,13 +41,13 @@ internal object BodyModel {
      * Pick the bend branch with the clearest authored joint for each limb. Keeping that branch for
      * the whole routine prevents the elbow or knee jumping to the opposite IK solution mid-rep.
      */
-    fun bends(poses: List<CoachPose>, view: CoachView): Bends {
+    fun bends(poses: List<CoachPose>, view: CoachView, tolerance: Float = .004f): Bends {
         val roots = poses.map { roots(it, view) }
         fun bend(default: Float, side: (CoachPose, Roots) -> Float): Float {
             val strongest = poses.indices.map { side(poses[it], roots[it]) }.maxByOrNull { abs(it) } ?: 0f
             return when {
-                strongest > 0.004f -> 1f
-                strongest < -0.004f -> -1f
+                strongest > tolerance -> 1f
+                strongest < -tolerance -> -1f
                 else -> default
             }
         }
@@ -67,7 +68,7 @@ internal object BodyModel {
         val pelvis = pose.pelvis
         val origMid = pose.shoulderL.lerp(pose.shoulderR, 0.5f)
         val spine = unit(origMid, pelvis, Vec2(0f, -1f))
-        val mid = Vec2(pelvis.x + spine.x * TORSO, pelvis.y + spine.y * TORSO)
+        val mid = Vec2(pelvis.x + spine.x * TORSO, pelvis.y + spine.y * TORSO - pose.shoulderElevation)
         if (view == CoachView.FRONT) {
             val perp = Vec2(-spine.y, spine.x)
             return Roots(
@@ -90,14 +91,18 @@ internal object BodyModel {
         val origMid = pose.shoulderL.lerp(pose.shoulderR, 0.5f)
         val spine = unit(origMid, pose.pelvis, Vec2(0f, -1f))
         val neckDir = unit(pose.neck, origMid, spine)
-        val neck = Vec2(mid.x + neckDir.x * NECK, mid.y + neckDir.y * NECK)
+        val neck = Vec2(mid.x + neckDir.x * NECK, mid.y + pose.shoulderElevation + neckDir.y * NECK)
         val headDir = unit(pose.head, pose.neck, neckDir)
         val head = Vec2(neck.x + headDir.x * HEAD_CENTER, neck.y + headDir.y * HEAD_CENTER)
 
-        val (elbowL, handL) = limb(shoulderL, pose.handL, UPPER_ARM, FOREARM, bends.elbowL)
-        val (elbowR, handR) = limb(shoulderR, pose.handR, UPPER_ARM, FOREARM, bends.elbowR)
-        val (kneeL, ankleL) = limb(hipL, pose.ankleL, THIGH, SHIN, bends.kneeL)
-        val (kneeR, ankleR) = limb(hipR, pose.ankleR, THIGH, SHIN, bends.kneeR)
+        // A forearm rotating into camera depth can cross the torso in projection. Its authored
+        // branch changes where the projected forearm passes the elbow, rather than snapping across.
+        val armBends = if (pose.projectedArms) BodyModel.bends(listOf(pose), view, 0f) else bends
+        val (elbowL, handL) = limb(shoulderL, pose.handL, UPPER_ARM * pose.upperArmProjectionL.coerceIn(.1f,1f),
+            FOREARM * pose.forearmProjectionL.coerceIn(.1f,1f), armBends.elbowL)
+        val (elbowR, handR) = limb(shoulderR, pose.handR, UPPER_ARM * pose.upperArmProjectionR.coerceIn(.1f,1f), FOREARM * pose.forearmProjectionR.coerceIn(.1f,1f), armBends.elbowR)
+        val (kneeL, ankleL) = limb(hipL, pose.ankleL, THIGH * pose.thighProjectionL.coerceIn(.1f, 1f), SHIN, bends.kneeL)
+        val (kneeR, ankleR) = limb(hipR, pose.ankleR, THIGH * pose.thighProjectionR.coerceIn(.1f, 1f), SHIN, bends.kneeR)
         val front = view == CoachView.FRONT
 
         return pose.copy(

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
@@ -332,7 +333,7 @@ private fun DrawScope.drawCoachScene(
             limb(pt(pose.shoulderR), pt(pose.elbowR), zs * 0.021f, zs * 0.020f, zs * 0.016f, pal.skinBack)
             limb(pt(pose.elbowR), pt(pose.handR), zs * 0.016f, zs * 0.015f, zs * 0.011f, pal.skinBack)
             drawCircle(pal.skinBack, zs * 0.014f, pt(pose.handR))
-            if (routine.equipment == CoachEquipment.DUMBBELL_PAIR) drawDumbbell(pt(pose.handR), zs * 0.075f, pal.equip, pal.equipAccent)
+            if (routine.equipment == CoachEquipment.DUMBBELL_PAIR) rotate(pose.gripAngleR, pt(pose.handR)) { drawDumbbell(pt(pose.handR), zs * 0.075f, pal.equip, pal.equipAccent) }
         }
 
         torso(pose, front, pal, zs, breathe, ::pt)
@@ -351,15 +352,56 @@ private fun DrawScope.drawCoachScene(
 
         head(pose, front, pal, zs, phase, ::pt)
 
-        arm(pt(pose.shoulderL), pt(pose.elbowL), pt(pose.handL), zs, pal)
-        if (front) arm(pt(pose.shoulderR), pt(pose.elbowR), pt(pose.handR), zs, pal)
+        arm(pt(pose.shoulderL), pt(pose.elbowL), pt(pose.handL), zs, pal, pose.gripAngleL)
+        if (front) arm(pt(pose.shoulderR), pt(pose.elbowR), pt(pose.handR), zs, pal, pose.gripAngleR)
 
         when (routine.equipment) {
             CoachEquipment.DUMBBELL_PAIR -> {
-                drawDumbbell(pt(pose.handL), zs * 0.075f, pal.equip, pal.equipAccent)
-                if (front) drawDumbbell(pt(pose.handR), zs * 0.075f, pal.equip, pal.equipAccent)
+                rotate(pose.gripAngleL, pt(pose.handL)) { drawDumbbell(pt(pose.handL), zs * 0.075f, pal.equip, pal.equipAccent) }
+                if (front) rotate(pose.gripAngleR, pt(pose.handR)) { drawDumbbell(pt(pose.handR), zs * 0.075f, pal.equip, pal.equipAccent) }
             }
-            CoachEquipment.DUMBBELL_SINGLE -> drawDumbbell(pt(pose.handL), zs * 0.075f, pal.equip, pal.equipAccent)
+            CoachEquipment.DUMBBELL_SINGLE -> rotate(pose.gripAngleL, pt(pose.handL)) { drawDumbbell(pt(pose.handL), zs * 0.075f, pal.equip, pal.equipAccent) }
+            CoachEquipment.KETTLEBELL_PAIR -> {
+                drawKettlebell(pt(pose.handL), zs * .10f, pal.equip, pal.equipAccent)
+                drawKettlebell(pt(pose.handR), zs * .10f, pal.equip, pal.equipAccent)
+            }
+            CoachEquipment.JUMP_ROPE -> {
+                val angle=(pose.pedalAngleDeg ?: 0f)*PI/180.0
+                val a=pt(pose.handL);val b=pt(pose.handR)
+                val middle=(a+b)/2f
+                val ropeY=pt(Vec2(.5f,if(cos(angle)>=0).55f+.31f*cos(angle).toFloat() else .55f+.49f*cos(angle).toFloat())).y
+                val rope=Path().apply {
+                    moveTo(a.x,a.y)
+                    quadraticTo(middle.x,2f*ropeY-middle.y,b.x,b.y)
+                }
+                drawPath(rope,pal.equipAccent,style=Stroke(zs*.006f,cap=StrokeCap.Round))
+                drawLine(pal.equip,a-Offset(0f,zs*.015f),a+Offset(0f,zs*.015f),zs*.015f,StrokeCap.Round)
+                drawLine(pal.equip,b-Offset(0f,zs*.015f),b+Offset(0f,zs*.015f),zs*.015f,StrokeCap.Round)
+            }
+            CoachEquipment.LANDMINE -> {
+                val grip = pt(pose.handL)
+                val anchor = pt(Vec2(.15f,.84f))
+                drawLine(pal.equip, anchor, grip, zs*.014f, StrokeCap.Round)
+                drawCircle(pal.equip, zs*.055f, grip)
+                drawCircle(pal.equipAccent, zs*.04f, grip, style=Stroke(zs*.006f))
+            }
+            CoachEquipment.EZ_BAR -> {
+                val a = pt(pose.handL)
+                val b = pt(pose.handR)
+                val center = (a + b) / 2f
+                val path = Path().apply {
+                    moveTo(center.x - zs * .19f, center.y)
+                    lineTo(center.x - zs * .11f, center.y)
+                    lineTo(center.x - zs * .07f, center.y - zs * .018f)
+                    lineTo(center.x, center.y)
+                    lineTo(center.x + zs * .07f, center.y - zs * .018f)
+                    lineTo(center.x + zs * .11f, center.y)
+                    lineTo(center.x + zs * .19f, center.y)
+                }
+                drawPath(path, pal.equip, style = Stroke(zs * .012f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawLine(pal.equipAccent, center - Offset(zs * .16f, zs * .04f), center - Offset(zs * .16f, -zs * .04f), zs * .025f)
+                drawLine(pal.equipAccent, center + Offset(zs * .16f, -zs * .04f), center + Offset(zs * .16f, zs * .04f), zs * .025f)
+            }
             CoachEquipment.KETTLEBELL -> drawKettlebell(pt(pose.handL), zs * 0.10f, pal.equip, pal.equipAccent)
             CoachEquipment.BARBELL -> {
                 val grip = pt(pose.handL)
@@ -372,8 +414,20 @@ private fun DrawScope.drawCoachScene(
                     drawCircle(pal.propStroke, radius * 0.20f, grip)
                 }
             }
-            CoachEquipment.RESISTANCE_BAND ->
-                when (routine.exerciseId) {
+            CoachEquipment.RESISTANCE_BAND -> if (routine.bandAnchor != CoachBandAnchor.HANDS) {
+                fun band(a: Vec2,b: Vec2) = drawLine(pal.band,pt(a),pt(b),zs*.010f,StrokeCap.Round)
+                when(routine.bandAnchor) {
+                    CoachBandAnchor.FEET_HANDS -> { band(pose.footL,pose.handL); band(pose.footR,pose.handR) }
+                    CoachBandAnchor.FOOT_NECK -> { band(pose.footL,pose.neck); band(pose.footR,pose.neck) }
+                    CoachBandAnchor.POST_NECK -> band(routine.anchorPoint,pose.neck)
+                    CoachBandAnchor.POST_HANDS -> { band(routine.anchorPoint,pose.handL); band(routine.anchorPoint,pose.handR) }
+                    CoachBandAnchor.POST_ANKLE -> band(routine.anchorPoint,pose.ankleL)
+                    CoachBandAnchor.HIP_BELT -> { band(Vec2(.20f,.84f),pose.pelvis); band(pose.pelvis,Vec2(.77f,.84f)) }
+                    CoachBandAnchor.LEG_LOOPS -> { band(pose.ankleL,pose.ankleR); band(pose.kneeL,pose.kneeR) }
+                    CoachBandAnchor.FOOT_HANDS -> { band(pose.footL,pose.handL); band(pose.footL,pose.handR) }
+                    CoachBandAnchor.HANDS -> Unit
+                }
+            } else when (routine.exerciseId) {
                     "band-press" -> {
                         val anchor = pt(pose.shoulderL.lerp(pose.pelvis, 0.25f))
                         drawLine(pal.band, anchor, pt(pose.handL), zs * 0.010f, StrokeCap.Round)
@@ -381,16 +435,49 @@ private fun DrawScope.drawCoachScene(
                     "band-row" -> Unit
                     else -> drawLine(pal.band, pt(pose.handL), pt(pose.handR), zs * 0.010f, StrokeCap.Round)
                 }
+            CoachEquipment.MEDICINE_BALL -> {
+                val center = pt(pose.propPoint ?: pose.handL.lerp(pose.handR, .5f))
+                val radius = zs * .052f
+                drawCircle(pal.equip, radius, center)
+                drawCircle(pal.equipAccent, radius, center, style = Stroke(zs * .005f))
+                drawLine(pal.equipAccent, center - Offset(radius, 0f), center + Offset(radius, 0f), zs * .004f)
+                drawLine(pal.equipAccent, center - Offset(0f, radius), center + Offset(0f, radius), zs * .004f)
+            }
+            CoachEquipment.POLE -> {
+                val a = pt(pose.handL)
+                val b = pt(pose.handR)
+                val dx = b.x - a.x
+                val dy = b.y - a.y
+                val dist = hypot(dx, dy)
+                val (start, end) = if (dist > zs * 0.04f) {
+                    val ux = dx / dist
+                    val uy = dy / dist
+                    val ext = zs * 0.09f
+                    Offset(a.x - ux * ext, a.y - uy * ext) to Offset(b.x + ux * ext, b.y + uy * ext)
+                } else {
+                    val mid = (a + b) / 2f
+                    Offset(mid.x - zs * 0.14f, mid.y + zs * 0.025f) to Offset(mid.x + zs * 0.14f, mid.y - zs * 0.025f)
+                }
+                drawLine(pal.equip, start, end, zs * 0.011f, StrokeCap.Round)
+                drawCircle(pal.equipAccent, zs * 0.008f, start)
+                drawCircle(pal.equipAccent, zs * 0.008f, end)
+            }
             CoachEquipment.NONE -> Unit
         }
     }
 }
 
-private fun DrawScope.arm(shoulder: Offset, elbow: Offset, hand: Offset, zs: Float, pal: CoachPalette) {
+private fun DrawScope.arm(shoulder: Offset, elbow: Offset, hand: Offset, zs: Float, pal: CoachPalette, gripAngle: Float = 0f) {
     limb(shoulder, elbow, zs * 0.021f, zs * 0.020f, zs * 0.016f, pal.skin)
     drawCircle(pal.top, zs * 0.024f, shoulder) // sleeveless strap over the shoulder joint
     limb(elbow, hand, zs * 0.016f, zs * 0.015f, zs * 0.011f, pal.skin)
     drawCircle(pal.skin, zs * 0.015f, hand)
+    val length=hypot(hand.x-elbow.x,hand.y-elbow.y).coerceAtLeast(1f)
+    val nx=-(hand.y-elbow.y)/length
+    val ny=(hand.x-elbow.x)/length
+    val radians=gripAngle*PI/180.0
+    val thumb=Offset((nx*cos(radians)-ny*sin(radians)).toFloat(),(nx*sin(radians)+ny*cos(radians)).toFloat())
+    drawCircle(pal.skin,zs*.006f,hand+thumb*(zs*.013f))
 }
 
 /** A limb that tapers from [rStart] through a mid-point bulge [rMid] to [rEnd]. */
@@ -571,7 +658,50 @@ private fun DrawScope.drawProp(
 ) {
     fun x(v: Float) = pt(Vec2(v, 0f)).x
     fun y(v: Float) = pt(Vec2(0f, v)).y
+    if(routine.equipment==CoachEquipment.RESISTANCE_BAND && routine.bandAnchor in listOf(
+        CoachBandAnchor.POST_HANDS,CoachBandAnchor.POST_NECK,CoachBandAnchor.POST_ANKLE)) {
+        val anchor=pt(routine.anchorPoint)
+        drawLine(pal.propStroke,Offset(anchor.x,y(.12f)),Offset(anchor.x,floorY),zs*.018f,StrokeCap.Round)
+        drawCircle(pal.equipAccent,zs*.016f,anchor)
+    }
+    routine.support?.let { support ->
+        val start = pt(support.from)
+        val end = pt(support.to)
+        drawLine(pal.propStroke, start, end, zs * .042f, StrokeCap.Round)
+        drawLine(pal.propFill, start, end, zs * .030f, StrokeCap.Round)
+        listOf(start.lerp(end, .18f), start.lerp(end, .82f)).forEach { base ->
+            drawLine(pal.propStroke, base, Offset(base.x, floorY), zs * .016f, StrokeCap.Round)
+        }
+        return
+    }
     when (routine.prop) {
+        CoachProp.STABILITY_BALL -> {
+            val center = pt(pose.propPoint ?: Vec2(.73f,.80f))
+            val radius = zs * .095f
+            drawCircle(pal.propFill, radius, center)
+            drawCircle(pal.propStroke, radius, center, style = Stroke(zs * .006f))
+            drawOval(pal.propStroke, center - Offset(radius*.40f,radius), Size(radius*.80f,radius*2f), style=Stroke(zs*.003f))
+            drawLine(pal.propStroke,center-Offset(radius,0f),center+Offset(radius,0f),zs*.003f)
+        }
+        CoachProp.AB_ROLLER -> {
+            val gripMid = pt(pose.handL.lerp(pose.handR, 0.5f))
+            val radius = zs * 0.042f
+            val center = Offset(gripMid.x, floorY - radius)
+            drawRoundRect(
+                pal.top.copy(alpha = 0.25f),
+                Offset(pt(Vec2(0.10f, 0f)).x, floorY - 6f * u),
+                Size(zs * 0.34f, 8f * u),
+                CornerRadius(4f * u),
+            )
+            drawCircle(pal.equip, radius, center)
+            drawCircle(pal.equipAccent, zs * 0.028f, center, style = Stroke(zs * 0.006f))
+            drawLine(pal.propStroke, Offset(gripMid.x - zs * 0.055f, gripMid.y), Offset(gripMid.x + zs * 0.055f, gripMid.y), zs * 0.012f, StrokeCap.Round)
+        }
+        CoachProp.STEP -> {
+            val topLeft=pt(Vec2(.51f,.735f))
+            drawRoundRect(pal.propFill,topLeft,Size(zs*.24f,floorY-topLeft.y),CornerRadius(zs*.012f))
+            drawLine(pal.propStroke,topLeft,topLeft+Offset(zs*.24f,0f),zs*.015f,StrokeCap.Round)
+        }
         CoachProp.NONE -> Unit
         CoachProp.CHAIR -> {
             val seatY = y(0.64f)
@@ -619,7 +749,56 @@ private fun DrawScope.drawProp(
             Size(zs * 0.80f, 10f * u),
             CornerRadius(5f * u),
         )
-        CoachProp.STATIONARY_BIKE -> {
+        CoachProp.TREADMILL -> {
+            drawRoundRect(pal.propStroke,Offset(x(.15f),y(.85f)),Size(zs*.66f,zs*.04f),CornerRadius(zs*.014f))
+            drawLine(pal.propStroke,pt(Vec2(.78f,.85f)),pt(Vec2(.81f,.35f)),zs*.018f,StrokeCap.Round)
+            drawLine(pal.propStroke,pt(Vec2(.73f,.34f)),pt(Vec2(.88f,.34f)),zs*.025f,StrokeCap.Round)
+            drawRoundRect(pal.propFill,pt(Vec2(.76f,.25f)),Size(zs*.12f,zs*.075f),CornerRadius(zs*.01f))
+        }
+        CoachProp.RECUMBENT_BIKE -> {
+            drawLine(pal.propStroke,pt(Vec2(.18f,.84f)),pt(Vec2(.80f,.84f)),zs*.025f,StrokeCap.Round)
+            drawLine(pal.propFill,pt(Vec2(.20f,.43f)),pt(Vec2(.29f,.66f)),zs*.055f,StrokeCap.Round)
+            drawLine(pal.propStroke,pt(Vec2(.24f,.67f)),pt(Vec2(.38f,.67f)),zs*.035f,StrokeCap.Round)
+            drawLine(pal.propStroke,pt(Vec2(.29f,.68f)),pt(Vec2(.29f,.84f)),zs*.02f)
+            drawCircle(pal.propFill,zs*.12f,pt(Vec2(.70f,.71f)))
+            drawCircle(pal.propStroke,zs*.12f,pt(Vec2(.70f,.71f)),style=Stroke(zs*.012f))
+            val crank=pt(Vec2(.59f,.71f))
+            drawLine(pal.equip,pt(pose.footL),pt(pose.footR),zs*.012f)
+            drawCircle(pal.equipAccent,zs*.018f,crank)
+        }
+        CoachProp.ELLIPTICAL -> {
+            drawLine(pal.propStroke,pt(Vec2(.17f,.85f)),pt(Vec2(.83f,.85f)),zs*.024f,StrokeCap.Round)
+            drawCircle(pal.propFill,zs*.12f,pt(Vec2(.73f,.73f)))
+            listOf(pose.handL to pose.footL,pose.handR to pose.footR).forEach { (hand,foot) ->
+                drawLine(pal.propStroke,pt(Vec2(.72f,.73f)),pt(foot),zs*.014f,StrokeCap.Round)
+                drawLine(pal.propStroke,pt(foot),pt(hand),zs*.014f,StrokeCap.Round)
+                val pedal=pt(foot)
+                drawLine(pal.equip,pedal-Offset(zs*.065f,0f),pedal+Offset(zs*.025f,0f),zs*.018f,StrokeCap.Round)
+            }
+        }
+        CoachProp.ROWER -> {
+            drawLine(pal.propStroke,pt(Vec2(.20f,.68f)),pt(Vec2(.75f,.68f)),zs*.022f,StrokeCap.Round)
+            drawLine(pal.propStroke,pt(Vec2(.24f,.68f)),pt(Vec2(.24f,.85f)),zs*.015f)
+            drawLine(pal.propStroke,pt(Vec2(.72f,.68f)),pt(Vec2(.72f,.85f)),zs*.015f)
+            val seat=pt(pose.pelvis.offset(0f,.025f))
+            drawLine(pal.equip,seat-Offset(zs*.065f,0f),seat+Offset(zs*.065f,0f),zs*.024f,StrokeCap.Round)
+            drawLine(pal.equip,pt(Vec2(.61f,.71f)),pt(Vec2(.73f,.80f)),zs*.02f)
+            drawCircle(pal.propFill,zs*.12f,pt(Vec2(.84f,.72f)))
+            drawCircle(pal.propStroke,zs*.12f,pt(Vec2(.84f,.72f)),style=Stroke(zs*.012f))
+            drawLine(pal.equipAccent,pt(Vec2(.95f,.62f)),pt(pose.handL),zs*.006f)
+            drawLine(pal.equip,pt(pose.handL).let { it-Offset(0f,zs*.025f) },pt(pose.handL).let { it+Offset(0f,zs*.025f) },zs*.015f,StrokeCap.Round)
+        }
+        CoachProp.UPRIGHT_DUMBBELL -> {
+            val center=pt(Vec2(.70f,.82f))
+            rotate(90f,center) { drawDumbbell(center,zs*.085f,pal.equip,pal.equipAccent) }
+        }
+        CoachProp.PULL_UP_BAR -> {
+            val top=y(routine.anchorPoint.y)
+            drawLine(pal.propStroke,Offset(x(.20f),top),Offset(x(.80f),top),zs*.016f,StrokeCap.Round)
+            drawLine(pal.propStroke,Offset(x(.20f),top),Offset(x(.20f),floorY),zs*.012f,StrokeCap.Round)
+            drawLine(pal.propStroke,Offset(x(.80f),top),Offset(x(.80f),floorY),zs*.012f,StrokeCap.Round)
+        }
+        CoachProp.STATIONARY_BIKE, CoachProp.FAN_BIKE -> {
             val crank = pt(BIKE_CRANK_CENTER)
             val seat = pt(Vec2(0.43f, 0.545f))
             val stemBase = Offset(x(0.68f), floorY - 8f * u)
@@ -643,6 +822,12 @@ private fun DrawScope.drawProp(
             val p2 = Offset(crank.x - (r * cos(deg)).toFloat(), crank.y - (r * sin(deg)).toFloat())
             drawLine(pal.equip, p1, p2, 5f * u, StrokeCap.Round)
             drawCircle(pal.equipAccent, 7f * u, crank)
+            if(routine.prop==CoachProp.FAN_BIKE) {
+                listOf(pose.handL,pose.handR).forEach { hand ->
+                    drawLine(pal.propStroke,pt(Vec2(.68f,.70f)),pt(hand),zs*.015f,StrokeCap.Round)
+                    drawCircle(pal.equip,zs*.014f,pt(hand))
+                }
+            }
         }
     }
 }

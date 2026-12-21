@@ -13,9 +13,11 @@ internal data class Vec2(val x: Float, val y: Float) {
 
 internal enum class CoachView { SIDE, FRONT, THREE_QUARTER }
 
-internal enum class CoachProp { NONE, CHAIR, WALL, BENCH, MAT, COUNTER, STATIONARY_BIKE }
+internal enum class CoachProp { NONE, CHAIR, WALL, BENCH, MAT, COUNTER, STATIONARY_BIKE, PULL_UP_BAR, UPRIGHT_DUMBBELL, TREADMILL, RECUMBENT_BIKE, ELLIPTICAL, ROWER, FAN_BIKE, STABILITY_BALL, AB_ROLLER, STEP }
 
-internal enum class CoachEquipment { NONE, DUMBBELL_PAIR, DUMBBELL_SINGLE, KETTLEBELL, BARBELL, RESISTANCE_BAND }
+internal enum class CoachEquipment { NONE, DUMBBELL_PAIR, DUMBBELL_SINGLE, KETTLEBELL, BARBELL, RESISTANCE_BAND, KETTLEBELL_PAIR, EZ_BAR, LANDMINE, JUMP_ROPE, MEDICINE_BALL, POLE }
+
+internal enum class CoachBandAnchor { HANDS, FEET_HANDS, FOOT_NECK, POST_NECK, POST_HANDS, POST_ANKLE, HIP_BELT, LEG_LOOPS, FOOT_HANDS }
 
 internal enum class TargetZone { GLUTES_LEGS, CHEST_ARMS, UPPER_BACK, SHOULDERS, CORE_PELVIS, CALVES_ANKLES, FULL_BODY }
 
@@ -43,6 +45,18 @@ internal data class CoachPose(
     val footR: Vec2,
     val chestExpansion: Float = 0f,
     val pedalAngleDeg: Float? = null,
+    val gripAngleL: Float = 0f,
+    val gripAngleR: Float = 0f,
+    // Perspective foreshortening, without changing the coach's anatomical bone length.
+    val thighProjectionL: Float = 1f,
+    val thighProjectionR: Float = 1f,
+    val shoulderElevation: Float = 0f,
+    val forearmProjectionL: Float = 1f,
+    val forearmProjectionR: Float = 1f,
+    val propPoint: Vec2? = null,
+    val projectedArms: Boolean = false,
+    val upperArmProjectionL: Float = 1f,
+    val upperArmProjectionR: Float = 1f,
 ) {
     fun allLandmarks(): List<Vec2> = listOf(
         head, neck, shoulderL, shoulderR, elbowL, elbowR, handL, handR,
@@ -67,6 +81,17 @@ internal data class CoachPose(
         footR = footR.lerp(other.footR, t),
         chestExpansion = chestExpansion + (other.chestExpansion - chestExpansion) * t,
         pedalAngleDeg = other.pedalAngleDeg ?: pedalAngleDeg,
+        gripAngleL = gripAngleL + (other.gripAngleL - gripAngleL) * t,
+        gripAngleR = gripAngleR + (other.gripAngleR - gripAngleR) * t,
+        thighProjectionL = thighProjectionL + (other.thighProjectionL - thighProjectionL) * t,
+        thighProjectionR = thighProjectionR + (other.thighProjectionR - thighProjectionR) * t,
+        shoulderElevation = shoulderElevation + (other.shoulderElevation - shoulderElevation) * t,
+        forearmProjectionL = forearmProjectionL + (other.forearmProjectionL - forearmProjectionL) * t,
+        forearmProjectionR = forearmProjectionR + (other.forearmProjectionR - forearmProjectionR) * t,
+        propPoint = propPoint?.lerp(other.propPoint ?: propPoint, t) ?: other.propPoint,
+    projectedArms = projectedArms || other.projectedArms,
+        upperArmProjectionL = upperArmProjectionL + (other.upperArmProjectionL - upperArmProjectionL) * t,
+        upperArmProjectionR = upperArmProjectionR + (other.upperArmProjectionR - upperArmProjectionR) * t,
     )
 }
 
@@ -77,6 +102,9 @@ internal data class CoachKeyframe(
     val breath: BreathPhase,
     val pose: CoachPose,
 )
+
+/** Bench endpoints are authored with the pose, including incline and decline support. */
+internal data class CoachSupport(val from: Vec2, val to: Vec2)
 
 internal data class CoachRoutine(
     val exerciseId: String,
@@ -89,6 +117,10 @@ internal data class CoachRoutine(
     val formChecklist: List<String>,
     val accessibilityDescription: String,
     val cyclic: Boolean = false,
+    val support: CoachSupport? = null,
+    val bandAnchor: CoachBandAnchor = CoachBandAnchor.HANDS,
+    val anchorPoint: Vec2 = Vec2(.85f,.5f),
+    val continuousKeyframes: Boolean = false,
 )
 
 internal data class CoachSample(
@@ -1590,7 +1622,7 @@ internal object CoachCatalog {
 
     private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines() + activeDrillRoutines() + targetedRoutines()
 
-    private val referenceRoutines = referenceCoachRoutines()
+    private val referenceRoutines = referenceCoachRoutines() + extendedBodyweightRoutines() + referenceEquipmentRoutines() + referenceHangingRoutines() + referencePushupRoutines() + referenceCardioRoutines() + curatedCompletionRoutines()
     private val byId = (routines + referenceRoutines).associateBy { it.exerciseId }
     private val bends = byId.values.associate { routine ->
         routine.exerciseId to BodyModel.bends(routine.keyframes.map { it.pose }, routine.view)
@@ -1664,7 +1696,7 @@ internal object CoachCatalog {
             val segStart = a.progress
             val segEnd = if (seg + 1 < count) b.progress else 1f
             val span = (segEnd - segStart).coerceAtLeast(0.001f)
-            val localT = easeInOutCos((phase - segStart) / span)
+            val localT = if (routine.continuousKeyframes) ((phase-segStart)/span).coerceIn(0f,1f) else easeInOutCos((phase - segStart) / span)
             return CoachSample(a.pose.lerp(b.pose, localT), seg, count, a.label, a.cue, a.breath)
         }
         var seg = 0
@@ -1678,13 +1710,13 @@ internal object CoachCatalog {
         val a = kfs[seg]
         val b = kfs[seg + 1]
         val span = (b.progress - a.progress).coerceAtLeast(0.001f)
-        val localT = easeInOutCos((phase - a.progress) / span)
+        val localT = if (routine.continuousKeyframes) ((phase-a.progress)/span).coerceIn(0f,1f) else easeInOutCos((phase - a.progress) / span)
         val activeKf = if (localT < 0.65f) a else b
         val activeIdx = if (localT < 0.65f) seg else seg + 1
         return CoachSample(a.pose.lerp(b.pose, localT), activeIdx, count, activeKf.label, activeKf.cue, activeKf.breath)
     }
 
-    private fun sampleBikePose(angleDeg: Float): CoachPose {
+    internal fun sampleBikePose(angleDeg: Float): CoachPose {
         val radL = angleDeg * (PI / 180.0)
         val radR = (angleDeg + 180.0) * (PI / 180.0)
         val pedalL = Vec2(
@@ -2079,10 +2111,12 @@ private fun benchPressRoutine(barbell: Boolean): CoachRoutine {
 }
 
 private fun dumbbellCurlRoutine(hammer: Boolean = false): CoachRoutine {
+    val gripL = if (hammer) 90f else 0f
+    val gripR = if (hammer) -90f else 0f
     val down = standingPose(
         handL = p(0.371f, 0.543f), elbowL = p(0.381f, 0.404f),
         handR = p(0.629f, 0.543f), elbowR = p(0.619f, 0.404f),
-    )
+    ).copy(gripAngleL = gripL, gripAngleR = gripR)
     return rep(
         if (hammer) "hammer-curl" else "dumbbell-curl",
         if (hammer) "Dumbbell hammer curl" else "Dumbbell biceps curl", down,
@@ -2258,7 +2292,7 @@ private fun referenceCoachRoutines(): List<CoachRoutine> {
     val shoulderRaise = rep(
         "Shoulder_Raise", "Shoulder Raise", standing,
         standing.copy(
-            shoulderL = lift(standing.shoulderL), shoulderR = lift(standing.shoulderR),
+            shoulderElevation = .045f,
             elbowL = lift(standing.elbowL), elbowR = lift(standing.elbowR),
             handL = lift(standing.handL), handR = lift(standing.handR),
         ),
