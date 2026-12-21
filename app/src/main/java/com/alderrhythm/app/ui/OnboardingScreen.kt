@@ -36,6 +36,9 @@ import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.WeekSchedule
 import com.alderrhythm.app.engine.suggestedLevel
 import java.text.NumberFormat
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 private enum class EquipKind(val title: String) {
     DUMBBELLS("Dumbbells"),
@@ -63,7 +66,10 @@ private enum class Step(val question: String, val hint: String, val symbol: Rhyt
     DUMBBELL_WEIGHTS("Which dumbbells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     KETTLEBELL_WEIGHTS("Which kettlebells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     BAND_STRENGTHS("Which band strengths do you own?", "Select all that apply.", RhythmSymbol.CHECK),
-    ABOUT("About you", "Optional details to personalize your workouts.", RhythmSymbol.HEART),
+    NAME("What should we call you?", "Choose the name that appears on your profile.", RhythmSymbol.PERSON),
+    AGE("How old are you?", "Spin the wheel to choose your age.", RhythmSymbol.CALENDAR),
+    HEIGHT("How tall are you?", "Choose your units, then spin the wheel.", RhythmSymbol.PERSON),
+    BODY_WEIGHT("What’s your body weight?", "Choose your units, then spin the wheel.", RhythmSymbol.HEART),
     STRENGTH("Do you know your one-rep max (1RM)?", "This helps pick starting weights for your plan.", RhythmSymbol.BOLT),
 }
 
@@ -86,8 +92,14 @@ internal fun OnboardingScreen(
 ) {
     val strengthSetup = rememberStrengthSetup(initial)
     var personName by rememberSaveable { mutableStateOf(initial.personal.name) }
-    var personAge by rememberSaveable { mutableStateOf(initial.personal.ageYears?.toString().orEmpty()) }
-    var personHeight by rememberSaveable { mutableStateOf(initial.personal.heightCm?.toString().orEmpty()) }
+    var personAge by rememberSaveable { mutableStateOf(initial.personal.ageYears) }
+    var personHeight by rememberSaveable { mutableStateOf(initial.personal.heightCm) }
+    var personWeight by rememberSaveable { mutableStateOf(initial.personal.bodyWeightGrams) }
+    var ageDraft by rememberSaveable { mutableIntStateOf(initial.personal.ageYears ?: 45) }
+    var heightDraft by rememberSaveable { mutableIntStateOf(initial.personal.heightCm ?: 165) }
+    var weightDraft by rememberSaveable { mutableIntStateOf(initial.personal.bodyWeightGrams ?: 70_000) }
+    var heightInInches by rememberSaveable { mutableStateOf(initial.unit == WeightUnit.LB) }
+    var bodyWeightUnit by rememberSaveable { mutableStateOf<WeightUnit?>(null) }
     var step by rememberSaveable { mutableStateOf(Step.EXPERIENCE) }
     var experience by rememberSaveable { mutableStateOf(initial.experience) }
     var stage by rememberSaveable { mutableStateOf(initial.stage) }
@@ -147,6 +159,7 @@ internal fun OnboardingScreen(
     }
     val index = steps.indexOf(step).coerceAtLeast(0)
     val last = index == steps.lastIndex
+    val personalStep = step in Step.NAME..Step.BODY_WEIGHT
 
     fun buildProfile() = Profile(
         stage = stage,
@@ -156,8 +169,8 @@ internal fun OnboardingScreen(
         trainingDays = trainDays.toSet(),
         difficulty = difficulty,
         trainingScore = if (initial.difficulty == difficulty && initial.experience == experience) initial.trainingScore else null,
-        personal = initial.personal.copy(name = personName.trim(), ageYears = personAge.toIntOrNull(),
-            heightCm = personHeight.toIntOrNull(), bodyWeightGrams = strengthSetup.bodyWeightGrams()),
+        personal = initial.personal.copy(name = personName.trim(), ageYears = personAge,
+            heightCm = personHeight, bodyWeightGrams = personWeight),
         strength = strengthSetup.strengthProfile(initial.strength),
         preferredLoads = initial.preferredLoads,
         minutesPerSession = minutes.coerceIn(5, 120),
@@ -185,6 +198,18 @@ internal fun OnboardingScreen(
             machineLoads = emptyMap(),
         ),
     )
+
+    fun advance(skip: Boolean = false) {
+        when (step) {
+            Step.NAME -> if (skip) personName = ""
+            Step.AGE -> personAge = ageDraft.takeUnless { skip }
+            Step.HEIGHT -> personHeight = heightDraft.takeUnless { skip }
+            Step.BODY_WEIGHT -> personWeight = weightDraft.takeUnless { skip }
+            else -> Unit
+        }
+        if (last) onComplete(buildProfile(), initialRest, initialReducedMotion)
+        else step = steps[index + 1]
+    }
 
     BackHandler(enabled = index > 0) { step = steps[index - 1] }
 
@@ -241,7 +266,7 @@ internal fun OnboardingScreen(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OnboardingArtwork(current.symbol, when (current) {
+                if (current !in Step.NAME..Step.BODY_WEIGHT) OnboardingArtwork(current.symbol, when (current) {
                     Step.EQUIPMENT, Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.STRENGTH -> "Strength, your way" to "overhead-press"
                     Step.DAYS, Step.DAY_PICKER, Step.MINUTES -> "Make time for you" to "arm-circles"
                     else -> "Move at your pace" to "dumbbell-row"
@@ -402,14 +427,30 @@ internal fun OnboardingScreen(
                             bands = if (band in bands) bands - band else bands + band
                         }
                     }
-                    Step.ABOUT -> {
-                        OutlinedTextField(personName, { personName = it.take(80) }, label = { Text("Name (optional)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(personAge, { personAge = it.filter(Char::isDigit).take(3) }, label = { Text("Age (years, optional)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                        OutlinedTextField(personHeight, { personHeight = it.filter(Char::isDigit).take(3) }, label = { Text("Height (cm, optional)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                        OutlinedTextField(strengthSetup.bodyWeight, { strengthSetup.bodyWeight = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, label = { Text("Body weight (${strengthSetup.unit.suffix}, optional)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WeightUnit.entries.forEach { choice ->
-                                SelectionChip(selected = strengthSetup.unit == choice, onClick = { strengthSetup.selectUnit(choice) }, label = { Text(choice.suffix) })
+                    Step.NAME -> OnboardingNameCard(personName) { personName = it.take(80) }
+                    Step.AGE -> OnboardingWheel("age", 18..110, ageDraft, { "$it years" }) { ageDraft = it }
+                    Step.HEIGHT -> {
+                        SegmentedPillBar(listOf("Feet & inches", "Centimeters"), if (heightInInches) 0 else 1,
+                            onSelect = { heightInInches = it == 0 })
+                        key(heightInInches) {
+                            if (heightInInches) {
+                                OnboardingWheel("height", 36..98, (heightDraft / 2.54).roundToInt(),
+                                    { "${it / 12} ft ${it % 12} in" }) { heightDraft = (it * 2.54).roundToInt() }
+                            } else OnboardingWheel("height", 90..250, heightDraft, { "$it cm" }) { heightDraft = it }
+                        }
+                    }
+                    Step.BODY_WEIGHT -> {
+                        val weightUnit = bodyWeightUnit ?: unit
+                        SegmentedPillBar(listOf("Pounds", "Kilograms"), weightUnit.ordinal,
+                            onSelect = { bodyWeightUnit = WeightUnit.entries[it] })
+                        key(weightUnit) {
+                            val minimum = ceil(weightUnit.fromGrams(25_000) * 2).toInt()
+                            val maximum = floor(weightUnit.fromGrams(400_000) * 2).toInt()
+                            val formatter = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
+                            OnboardingWheel("body weight", minimum..maximum,
+                                (weightUnit.fromGrams(weightDraft) * 2).roundToInt(),
+                                { "${formatter.format(it / 2.0)} ${weightUnit.suffix}" }) {
+                                weightDraft = weightUnit.toGrams(it / 2.0)
                             }
                         }
                     }
@@ -418,29 +459,34 @@ internal fun OnboardingScreen(
             }
         }
 
-        Button(
-            enabled = !busy && (step != Step.JOINTS || joints.isNotEmpty()) && (step != Step.DAY_PICKER || dayCountOk) &&
-                (step != Step.STRENGTH || strengthSetup.valid(includeBodyWeight = false)) &&
-                (step != Step.ABOUT || ((personAge.isBlank() || (personAge.toIntOrNull() ?: 0) in 18..110) &&
-                    (personHeight.isBlank() || (personHeight.toIntOrNull() ?: 0) in 90..250) &&
-                    (strengthSetup.bodyWeight.isBlank() || strengthSetup.bodyWeightGrams() != null))),
-            onClick = { if (last) onComplete(buildProfile(), initialRest, initialReducedMotion) else step = steps[index + 1] },
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp)
-                .heightIn(min = 56.dp),
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                when {
-                    busy -> "Saving…"
-                    !last -> "Continue"
-                    else -> "Start my plan"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
+            if (personalStep) TextButton(
+                onClick = { advance(skip = true) }, enabled = !busy,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("Skip") }
+            Button(
+                enabled = !busy && (step != Step.JOINTS || joints.isNotEmpty()) &&
+                    (step != Step.DAY_PICKER || dayCountOk) &&
+                    (step != Step.STRENGTH || strengthSetup.valid(includeBodyWeight = false)),
+                onClick = { advance() },
+                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+            ) {
+                Text(
+                    when {
+                        busy -> "Saving…"
+                        last -> "Start my plan"
+                        step in Step.AGE..Step.BODY_WEIGHT -> "Use this value"
+                        else -> "Continue"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
