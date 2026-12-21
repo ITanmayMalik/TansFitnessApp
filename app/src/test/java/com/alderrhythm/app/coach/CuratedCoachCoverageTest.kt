@@ -238,20 +238,16 @@ class CuratedCoachCoverageTest {
         assertTrue("windmill no arm crossing", wind.all { it.handL.x < it.shoulderR.x })
         assertTrue("windmill free hand reaches down", wind.maxOf { it.handR.y - it.pelvis.y } > 0.10f)
 
-        // 8. Dumbbell_Flyes & Incline_Dumbbell_Flyes: symmetrical front bench view opening wide left & right.
+        // 8. Dumbbell_Flyes & Incline_Dumbbell_Flyes: lying bench chest fly arc staying over the chest line.
         val (flatFlyR, flatFly) = sample("Dumbbell_Flyes")
         val (incFlyR, incFly) = sample("Incline_Dumbbell_Flyes")
-        val flatSpread = flatFly.maxOf { it.handL.distanceTo(it.handR) } - flatFly.minOf { it.handL.distanceTo(it.handR) }
-        val incSpread = incFly.maxOf { it.handL.distanceTo(it.handR) } - incFly.minOf { it.handL.distanceTo(it.handR) }
-        assertTrue("flat fly opens wide ($flatSpread)", flatSpread > 0.35f)
-        assertTrue("incline fly opens wide ($incSpread)", incSpread > 0.35f)
-        assertEquals(CoachView.FRONT, flatFlyR.view)
-        assertEquals(CoachView.FRONT, incFlyR.view)
-        assertEquals(CoachProp.BENCH, flatFlyR.prop)
-        assertEquals(CoachProp.BENCH, incFlyR.prop)
-        assertTrue("flat fly hands symmetric", flatFly.all { abs((it.handL.x + it.handR.x) - 1f) < 0.01f && it.handL.x < it.shoulderL.x + 0.05f && it.handR.x > it.shoulderR.x - 0.05f })
-        assertTrue("incline fly hands symmetric", incFly.all { abs((it.handL.x + it.handR.x) - 1f) < 0.01f && it.handL.x < it.shoulderL.x + 0.05f && it.handR.x > it.shoulderR.x - 0.05f })
-        assertTrue("incline fly distinct from flat fly", incFly.first().pelvis.y > flatFly.first().pelvis.y + 0.01f)
+        val flatDrop = flatFly.maxOf { it.handL.y } - flatFly.minOf { it.handL.y }
+        val incDrop = incFly.maxOf { it.handL.y } - incFly.minOf { it.handL.y }
+        assertTrue("flat fly lowers cleanly ($flatDrop)", flatDrop > 0.16f)
+        assertTrue("incline fly lowers cleanly ($incDrop)", incDrop > 0.16f)
+        assertTrue("flat fly stays over chest (not behind head)", flatFly.all { it.handR.x > it.head.x + 0.02f && it.handL.x < it.pelvis.x - 0.10f })
+        assertTrue("incline bench slopes upward", requireNotNull(incFlyR.support).let { it.from.y < it.to.y - 0.05f })
+        assertTrue("flat bench level", abs(requireNotNull(flatFlyR.support).let { it.from.y - it.to.y }) < 0.01f)
 
         // 9. Kettlebell_Turkish_Get-Up_Lunge_style: supine -> elbow/hand post -> stand, left hand locked overhead.
         val (_, tgu) = sample("Kettlebell_Turkish_Get-Up_Lunge_style", 60)

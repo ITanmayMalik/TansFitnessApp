@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,14 +67,6 @@ private data class CoachPalette(
     val shortsLight: Color,
     val shortsMid: Color,
     val shortsShadow: Color,
-    // Visible spherical articulated ball joints
-    val jointLight: Color,
-    val jointMid: Color,
-    val jointDark: Color,
-    val jointRing: Color,
-    val jointBackLight: Color,
-    val jointBackMid: Color,
-    val jointBackDark: Color,
     // Hair + subtle head accents
     val hairBase: Color,
     val hairHighlight: Color,
@@ -129,13 +123,6 @@ private fun rememberCoachPalette(): CoachPalette {
                 shortsLight = Color(0xFF424756),
                 shortsMid = Color(0xFF262A34),
                 shortsShadow = Color(0xFF13161D),
-                jointLight = Color(0xFF8EE2EE),
-                jointMid = Color(0xFF2F9FB3),
-                jointDark = Color(0xFF185663),
-                jointRing = Color(0xFFE6FAFD),
-                jointBackLight = Color(0xFF6AB2BE),
-                jointBackMid = Color(0xFF257786),
-                jointBackDark = Color(0xFF123E47),
                 hairBase = Color(0xFF241F1E),
                 hairHighlight = Color(0xFF544B48),
                 hairShadow = Color(0xFF13100F),
@@ -184,13 +171,6 @@ private fun rememberCoachPalette(): CoachPalette {
                 shortsLight = Color(0xFF424756),
                 shortsMid = Color(0xFF252933),
                 shortsShadow = Color(0xFF12141B),
-                jointLight = Color(0xFF7FD6E3),
-                jointMid = Color(0xFF21889B),
-                jointDark = Color(0xFF124D59),
-                jointRing = Color(0xFFFFFFFF),
-                jointBackLight = Color(0xFF64ABB6),
-                jointBackMid = Color(0xFF1E6B79),
-                jointBackDark = Color(0xFF103B43),
                 hairBase = Color(0xFF26201E),
                 hairHighlight = Color(0xFF5D514B),
                 hairShadow = Color(0xFF14100F),
@@ -258,7 +238,7 @@ private fun rememberCoachClock(
     return phase to visible
 }
 
-/** The live 60 FPS articulated studio coach. Tap to pause, use arrows to step through poses. */
+/** Exercise demo card: prefers official YouTube loop embed when online, with seamless fallback to the clean offline coach. */
 @Composable
 internal fun AnimatedCoachCard(
     exerciseId: String,
@@ -267,22 +247,44 @@ internal fun AnimatedCoachCard(
     modifier: Modifier = Modifier,
     fillAvailableSpace: Boolean = false,
 ) {
+    val context = LocalContext.current
+    val videoCatalog by rememberVideoDemoCatalog()
+    val videoDemo = videoCatalog?.find(exerciseId)
+    val online = remember(exerciseId) { isNetworkAvailable(context) }
     val routine = remember(exerciseId, exerciseName) {
         CoachCatalog.findExact(exerciseId, exerciseName)
-    } ?: return
+    }
+    if (videoDemo == null && routine == null) return
+
     key(exerciseId, reducedMotion) {
+        var videoFailed by remember { mutableStateOf(false) }
+        var showVideo by remember(videoDemo != null, online) {
+            mutableStateOf(videoDemo != null && online)
+        }
+        val canShowVideo = videoDemo != null && online && !videoFailed
+        val videoActive = showVideo && canShowVideo
+
         var playing by remember { mutableStateOf(!reducedMotion) }
-        val (phase, visible) = rememberCoachClock(routine, playing, 1f, 0f)
+        val (phase, visible) = if (routine != null) {
+            rememberCoachClock(routine, playing && !videoActive, 1f, 0f)
+        } else {
+            remember { mutableFloatStateOf(0f) } to remember { mutableStateOf(true) }
+        }
         val palette = rememberCoachPalette()
-        val allFrames = routine.keyframes
+        val allFrames = routine?.keyframes.orEmpty()
         val keyframes = if (allFrames.size > 1 && allFrames.last().pose == allFrames.first().pose) allFrames.dropLast(1) else allFrames
         val step by remember(routine) {
-            derivedStateOf { keyframes.indexOfLast { it.progress <= phase.floatValue }.coerceAtLeast(0) }
+            derivedStateOf {
+                if (keyframes.isEmpty()) 0
+                else keyframes.indexOfLast { it.progress <= phase.floatValue }.coerceAtLeast(0)
+            }
         }
 
         fun jumpTo(direction: Int) {
             playing = false
-            phase.floatValue = keyframes[(step + direction + keyframes.size) % keyframes.size].progress
+            if (keyframes.isNotEmpty()) {
+                phase.floatValue = keyframes[(step + direction + keyframes.size) % keyframes.size].progress
+            }
         }
 
         Surface(
@@ -294,28 +296,62 @@ internal fun AnimatedCoachCard(
                     visible.value = bounds.bottom > 0 && bounds.top < coords.findRootCoordinates().size.height
                 },
             shape = RoundedCornerShape(28.dp),
-            color = palette.wallEdge,
+            color = if (videoActive) Color(0xFF111318) else palette.wallEdge,
         ) {
             Box(Modifier.fillMaxSize()) {
-                Canvas(
-                    Modifier.fillMaxSize()
-                        .clickable(role = Role.Button, onClickLabel = if (playing) "Pause the coach" else "Play the coach") {
-                            playing = !playing
-                        }.semantics { contentDescription = routine.accessibilityDescription },
-                ) {
-                    val progress = phase.floatValue
-                    drawCoachScene(routine, CoachCatalog.sample(routine, progress).pose, palette, minimal = false)
-                }
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CoachButton(RhythmSymbol.BACK, "Previous pose") { jumpTo(-1) }
-                    CoachButton(if (playing) RhythmSymbol.PAUSE else RhythmSymbol.PLAY, if (playing) "Pause" else "Play") {
-                        playing = !playing
+                if (videoActive && videoDemo != null) {
+                    YouTubeLoopPlayer(
+                        demo = videoDemo,
+                        modifier = Modifier.fillMaxSize(),
+                        onUnavailable = {
+                            videoFailed = true
+                            showVideo = false
+                        },
+                    )
+                } else if (routine != null) {
+                    Canvas(
+                        Modifier.fillMaxSize()
+                            .clickable(role = Role.Button, onClickLabel = if (playing) "Pause the coach" else "Play the coach") {
+                                playing = !playing
+                            }.semantics { contentDescription = routine.accessibilityDescription },
+                    ) {
+                        val progress = phase.floatValue
+                        drawCoachScene(routine, CoachCatalog.sample(routine, progress).pose, palette, minimal = false)
                     }
-                    CoachButton(RhythmSymbol.NEXT, "Next pose") { jumpTo(1) }
+                    Row(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CoachButton(RhythmSymbol.BACK, "Previous pose") { jumpTo(-1) }
+                        CoachButton(if (playing) RhythmSymbol.PAUSE else RhythmSymbol.PLAY, if (playing) "Pause" else "Play") {
+                            playing = !playing
+                        }
+                        CoachButton(RhythmSymbol.NEXT, "Next pose") { jumpTo(1) }
+                    }
+                }
+
+                if (canShowVideo && routine != null) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(role = Role.Button) { showVideo = !showVideo }
+                            .semantics {
+                                contentDescription = if (videoActive) "Switch to offline coach animation" else "Switch to YouTube demo video"
+                            },
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.90f),
+                        shadowElevation = 2.dp,
+                    ) {
+                        Text(
+                            if (videoActive) "Coach" else "Video",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
         }
@@ -406,7 +442,7 @@ private fun DrawScope.drawCoachScene(
             drawBandLine(pt(pose.footL), pt(pose.handL), zs * 0.011f, pal)
         }
 
-        // 4. Far side limbs + joints (recessed slightly darker for crisp depth separation)
+        // 4. Far side limbs (recessed slightly darker for natural depth separation)
         if (!front) {
             drawLeg(
                 hip = pt(pose.pelvis),
@@ -417,20 +453,19 @@ private fun DrawScope.drawCoachScene(
                 facing = facing,
                 skinH = pal.limbBackLight, skinM = pal.limbBackMid, skinS = pal.limbBackShadow,
                 shortH = pal.shortsMid, shortM = pal.shortsShadow, shortS = pal.shortsShadow,
-                jH = pal.jointBackLight, jM = pal.jointBackMid, jD = pal.jointBackDark, jRing = pal.jointRing,
                 shoeLight = pal.shoeUpperDark, shoeDark = pal.shoeTread,
                 sole = pal.shoeSole.copy(alpha = 0.88f), tread = pal.shoeTread,
-                scale = 0.95f, minimal = minimal,
+                scale = 0.95f,
             )
             drawArm(
                 shoulder = pt(pose.shoulderR),
                 elbow = pt(pose.elbowR),
                 hand = pt(pose.handR),
                 zs = zs,
+                gripAngle = pose.gripAngleR,
                 skinH = pal.limbBackLight, skinM = pal.limbBackMid, skinS = pal.limbBackShadow,
                 sleeveH = pal.shirtMid, sleeveM = pal.shirtShadow, sleeveS = pal.shirtShadow,
-                jH = pal.jointBackLight, jM = pal.jointBackMid, jD = pal.jointBackDark, jRing = pal.jointRing,
-                scale = 0.94f, minimal = minimal,
+                scale = 0.94f,
             )
             if (routine.equipment == CoachEquipment.DUMBBELL_PAIR) {
                 rotate(pose.gripAngleR, pt(pose.handR)) { drawDumbbell(pt(pose.handR), zs * 0.078f, pal) }
@@ -440,10 +475,10 @@ private fun DrawScope.drawCoachScene(
         // 5. Smooth rounded organic torso (no sharp chest or shoulder corners)
         drawTorso(pose, front, facing, pal, zs, breathe, ::pt)
 
-        // 6. Neck + centered sculpted 3D head + visible neck ball joint
-        drawHead(pose, front, facing, pal, zs, minimal, ::pt)
+        // 6. Neck + centered natural sculpted head
+        drawHead(pose, front, facing, pal, zs, ::pt)
 
-        // 7. Near leg (and both legs in front view) with visible hip, knee, ankle ball joints
+        // 7. Near leg (and both legs in front view) with seamless natural joints
         val hipHalf = if (front) BodyModel.HIP_HALF * zs else 0f
         val hipL = pt(pose.pelvis).let { Offset(it.x - hipHalf, it.y) }
         val hipR = pt(pose.pelvis).let { Offset(it.x + hipHalf, it.y) }
@@ -452,10 +487,9 @@ private fun DrawScope.drawCoachScene(
             zs = zs, facing = if (front) 0f else facing,
             skinH = pal.limbLight, skinM = pal.limbMid, skinS = pal.limbShadow,
             shortH = pal.shortsLight, shortM = pal.shortsMid, shortS = pal.shortsShadow,
-            jH = pal.jointLight, jM = pal.jointMid, jD = pal.jointDark, jRing = pal.jointRing,
             shoeLight = pal.shoeUpperLight, shoeDark = pal.shoeUpperDark,
             sole = pal.shoeSole, tread = pal.shoeTread,
-            scale = 1f, minimal = minimal,
+            scale = 1f,
         )
         if (front) {
             drawLeg(
@@ -463,30 +497,27 @@ private fun DrawScope.drawCoachScene(
                 zs = zs, facing = 0f,
                 skinH = pal.limbLight, skinM = pal.limbMid, skinS = pal.limbShadow,
                 shortH = pal.shortsLight, shortM = pal.shortsMid, shortS = pal.shortsShadow,
-                jH = pal.jointLight, jM = pal.jointMid, jD = pal.jointDark, jRing = pal.jointRing,
                 shoeLight = pal.shoeUpperLight, shoeDark = pal.shoeUpperDark,
                 sole = pal.shoeSole, tread = pal.shoeTread,
-                scale = 1f, minimal = minimal,
+                scale = 1f,
             )
         }
 
-        // 8. Near arm (and both arms in front view) with visible shoulder, elbow, wrist ball joints
+        // 8. Near arm (and both arms in front view) with seamless natural joints
         drawArm(
             shoulder = pt(pose.shoulderL), elbow = pt(pose.elbowL), hand = pt(pose.handL),
-            zs = zs,
+            zs = zs, gripAngle = pose.gripAngleL,
             skinH = pal.limbLight, skinM = pal.limbMid, skinS = pal.limbShadow,
             sleeveH = pal.shirtLight, sleeveM = pal.shirtMid, sleeveS = pal.shirtShadow,
-            jH = pal.jointLight, jM = pal.jointMid, jD = pal.jointDark, jRing = pal.jointRing,
-            scale = 1f, minimal = minimal,
+            scale = 1f,
         )
         if (front) {
             drawArm(
                 shoulder = pt(pose.shoulderR), elbow = pt(pose.elbowR), hand = pt(pose.handR),
-                zs = zs,
+                zs = zs, gripAngle = pose.gripAngleR,
                 skinH = pal.limbLight, skinM = pal.limbMid, skinS = pal.limbShadow,
                 sleeveH = pal.shirtLight, sleeveM = pal.shirtMid, sleeveS = pal.shirtShadow,
-                jH = pal.jointLight, jM = pal.jointMid, jD = pal.jointDark, jRing = pal.jointRing,
-                scale = 1f, minimal = minimal,
+                scale = 1f,
             )
         }
 
@@ -562,31 +593,6 @@ private fun DrawScope.drawContactShadows(
     }
 }
 
-/** Smooth 3D-shaded spherical articulated ball joint with crisp collar ring and soft specular highlight. */
-private fun DrawScope.drawBallJoint(
-    center: Offset,
-    radius: Float,
-    cLight: Color,
-    cMid: Color,
-    cDark: Color,
-    cRing: Color,
-    minimal: Boolean,
-) {
-    drawCircle(
-        Brush.radialGradient(
-            colorStops = arrayOf(0f to cLight, 0.55f to cMid, 1f to cDark),
-            center = center - Offset(radius * 0.32f, radius * 0.34f),
-            radius = radius * 1.38f,
-        ),
-        radius = radius,
-        center = center,
-    )
-    if (!minimal) {
-        drawCircle(cRing.copy(alpha = 0.72f), radius = radius, center = center, style = Stroke((radius * 0.13f).coerceAtLeast(1f)))
-    }
-    drawCircle(Color.White.copy(alpha = 0.55f), radius = (radius * 0.25f).coerceAtLeast(1f), center = center - Offset(radius * 0.32f, radius * 0.34f))
-}
-
 /** Smooth rounded pill/capsule segment with perpendicular 3-stop cylindrical studio lighting. */
 private fun DrawScope.capsuleLimb(
     a: Offset,
@@ -630,30 +636,31 @@ private fun DrawScope.drawArm(
     elbow: Offset,
     hand: Offset,
     zs: Float,
+    gripAngle: Float,
     skinH: Color,
     skinM: Color,
     skinS: Color,
     sleeveH: Color,
     sleeveM: Color,
     sleeveS: Color,
-    jH: Color,
-    jM: Color,
-    jD: Color,
-    jRing: Color,
     scale: Float,
-    minimal: Boolean,
 ) {
     val s = zs * scale
-    // Smooth tapered upper arm + forearm capsules leaving clean space for ball joints
-    capsuleLimb(shoulder, elbow, s * 0.0195f, s * 0.016f, skinH, skinM, skinS)
-    capsuleLimb(elbow, hand, s * 0.0155f, s * 0.011f, skinH, skinM, skinS)
-    // Short smooth rounded sleeve cap covering upper deltoid smoothly
-    val sleeveEnd = shoulder.lerp(elbow, 0.30f)
-    capsuleLimb(shoulder, sleeveEnd, s * 0.0235f, s * 0.0215f, sleeveH, sleeveM, sleeveS)
-    // Visible spherical ball joints: shoulder, elbow, wrist/hand
-    drawBallJoint(shoulder, s * 0.0245f, jH, jM, jD, jRing, minimal)
-    drawBallJoint(elbow, s * 0.0168f, jH, jM, jD, jRing, minimal)
-    drawBallJoint(hand, s * 0.0138f, jH, jM, jD, jRing, minimal)
+    capsuleLimb(shoulder, elbow, s * 0.020f, s * 0.016f, skinH, skinM, skinS)
+    capsuleLimb(elbow, hand, s * 0.0155f, s * 0.0115f, skinH, skinM, skinS)
+    val sleeveEnd = shoulder.lerp(elbow, 0.36f)
+    capsuleLimb(shoulder, sleeveEnd, s * 0.0255f, s * 0.022f, sleeveH, sleeveM, sleeveS)
+    drawCircle(
+        Brush.radialGradient(listOf(skinH, skinM, skinS), hand - Offset(s * 0.004f, s * 0.005f), s * 0.020f),
+        s * 0.014f,
+        hand,
+    )
+    val fl = hypot(hand.x - elbow.x, hand.y - elbow.y).coerceAtLeast(1f)
+    val fnx = -(hand.y - elbow.y) / fl
+    val fny = (hand.x - elbow.x) / fl
+    val rad = gripAngle * PI / 180.0
+    val thumb = Offset((fnx * cos(rad) - fny * sin(rad)).toFloat(), (fnx * sin(rad) + fny * cos(rad)).toFloat())
+    drawCircle(skinM, s * 0.0055f, hand + thumb * (s * 0.012f))
 }
 
 private fun DrawScope.drawLeg(
@@ -669,30 +676,20 @@ private fun DrawScope.drawLeg(
     shortH: Color,
     shortM: Color,
     shortS: Color,
-    jH: Color,
-    jM: Color,
-    jD: Color,
-    jRing: Color,
     shoeLight: Color,
     shoeDark: Color,
     sole: Color,
     tread: Color,
     scale: Float,
-    minimal: Boolean,
 ) {
     val s = zs * scale
-    // Smooth sculpted thigh + calf capsules
-    capsuleLimb(hip, knee, s * 0.031f, s * 0.0215f, skinH, skinM, skinS)
+    capsuleLimb(hip, knee, s * 0.033f, s * 0.022f, skinH, skinM, skinS)
     capsuleLimb(knee, ankle, s * 0.022f, s * 0.0135f, skinH, skinM, skinS)
-    // Smooth rounded athletic shorts segment on upper thigh
-    val shortsHem = hip.lerp(knee, 0.42f)
-    capsuleLimb(hip, shortsHem, s * 0.037f, s * 0.032f, shortH, shortM, shortS)
-    // Cushioned layered athletic trainer
+    val shortsHem = hip.lerp(knee, 0.46f)
+    capsuleLimb(hip, shortsHem, s * 0.039f, s * 0.033f, shortH, shortM, shortS)
+    val sockTop = ankle.lerp(knee, 0.20f)
+    capsuleLimb(sockTop, ankle, s * 0.0155f, s * 0.0145f, sole, sole, shoeLight)
     drawTrainer(ankle, toe, s, facing, shoeLight, shoeDark, sole, tread)
-    // Visible spherical ball joints: hip, knee, ankle
-    drawBallJoint(hip, s * 0.024f, jH, jM, jD, jRing, minimal)
-    drawBallJoint(knee, s * 0.0215f, jH, jM, jD, jRing, minimal)
-    drawBallJoint(ankle, s * 0.015f, jH, jM, jD, jRing, minimal)
 }
 
 private fun DrawScope.drawTrainer(
@@ -775,15 +772,12 @@ private fun DrawScope.drawHead(
     facing: Float,
     pal: CoachPalette,
     zs: Float,
-    minimal: Boolean,
     pt: (Vec2) -> Offset,
 ) {
     val shL = pt(pose.shoulderL)
     val shR = pt(pose.shoulderR)
     val shMid = Offset((shL.x + shR.x) * 0.5f, (shL.y + shR.y) * 0.5f)
-    val neck = pt(pose.neck)
     val rawHead = pt(pose.head)
-    // Align head cleanly along the true cervical spine axis (shMid -> neck -> head) at refined natural spacing
     val spDx = rawHead.x - shMid.x
     val spDy = rawHead.y - shMid.y
     val spLen = hypot(spDx, spDy).coerceAtLeast(1f)
@@ -792,10 +786,7 @@ private fun DrawScope.drawHead(
     val head = shMid + Offset(ux * (zs * 0.092f), uy * (zs * 0.092f))
     val r = zs * 0.043f
 
-    // Smooth cylindrical neck from shoulder midpoint to base of skull
-    capsuleLimb(shMid, head - Offset(ux * (r * 0.45f), uy * (r * 0.45f)), zs * 0.019f, zs * 0.0165f, pal.limbLight, pal.limbMid, pal.limbShadow)
-    // Visible rounded neck pivot ball joint
-    drawBallJoint(neck.lerp(shMid, 0.25f), zs * 0.0155f, pal.jointLight, pal.jointMid, pal.jointDark, pal.jointRing, minimal)
+    capsuleLimb(shMid, head - Offset(ux * (r * 0.45f), uy * (r * 0.45f)), zs * 0.020f, zs * 0.017f, pal.limbLight, pal.limbMid, pal.limbShadow)
 
     // Smooth 3D spherical cranium
     drawCircle(

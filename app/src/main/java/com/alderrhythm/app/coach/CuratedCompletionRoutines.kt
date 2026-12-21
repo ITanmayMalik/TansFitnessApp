@@ -34,43 +34,66 @@ private fun hands(pose: CoachPose, left: Vec2, right: Vec2 = left): CoachPose = 
 )
 
 private fun curatedUpperBody(): List<CoachRoutine> = buildList {
-    // Symmetrical head-on bench view so both arms visibly open wide left and right in a true chest fly arc.
+    // Proper lying flat & 30-degree incline bench chest fly:
+    // Athlete lies supported on the bench, knees bent, feet planted on floor.
+    // Both arms arc perpendicular to the chest (above sternum down to chest/bench level) with a fixed soft elbow bend,
+    // staying centered over the chest line (never swinging behind the head or down toward the hips).
     fun flyPose(incline: Float, open: Float): CoachPose {
-        val hip = ep(.50f, if (incline > 0f) .62f else .60f)
-        val spine = 180f
+        val hip = ep(.56f, .63f)
+        val spine = 270f - incline
         val base = equipmentPose(
-            hip = hip, spine = spine, front = true,
-            kneeL = ep(.34f, .645f), ankleL = ep(.33f, .838f),
-            kneeR = ep(.66f, .645f), ankleR = ep(.67f, .838f),
+            hip = hip, spine = spine,
+            kneeL = ep(.71f, .67f), ankleL = ep(.71f, .838f),
+            kneeR = ep(.695f, .68f), ankleR = ep(.695f, .838f),
         )
-        // At open=0 (top): both arms reach up together above chest with softly bent elbows.
-        // At open=1 (wide): both arms arc symmetrically OUT to the left and right at shoulder height.
-        val upperDegL = -152f + 70f * open   // -152 (up-in) -> -82 (wide left horizontal)
-        val foreDegL = -194f + 102f * open   // soft elbow bend curving slightly inward at top
-        val upperDegR = 152f - 70f * open    // +152 (up-in) -> +82 (wide right horizontal)
-        val foreDegR = 194f - 102f * open
-        val elL = polar(base.shoulderL, BodyModel.UPPER_ARM, upperDegL)
-        val elR = polar(base.shoulderR, BodyModel.UPPER_ARM, upperDegR)
-        val haL = polar(elL, BodyModel.FOREARM, foreDegL)
-        val haR = polar(elR, BodyModel.FOREARM, foreDegR)
+        val rad = spine * PI / 180.0
+        val sx = sin(rad).toFloat()
+        val sy = cos(rad).toFloat()
+        val nx = -sy
+        val ny = sx
+        val thetaDeg = 8f + 76f * open
+        val theta = thetaDeg * PI / 180.0
+        val foreTheta = (thetaDeg - 26f).coerceAtLeast(0f) * PI / 180.0
+        val uN = cos(theta).toFloat() * BodyModel.UPPER_ARM
+        val uZ = sin(theta).toFloat() * BodyModel.UPPER_ARM
+        val fN = cos(foreTheta).toFloat() * BodyModel.FOREARM
+        val fZ = sin(foreTheta).toFloat() * BodyModel.FOREARM
+        fun projNear(vn: Float, vz: Float) = ep(nx * vn + 0.18f * vz, ny * vn + 0.24f * vz)
+        fun projFar(vn: Float, vz: Float) = ep(nx * vn - 0.16f * vz, ny * vn - 0.08f * vz)
+        val duL = projNear(uN, uZ)
+        val dfL = projNear(fN, fZ)
+        val duR = projFar(uN, uZ)
+        val dfR = projFar(fN, fZ)
+        val elbowL = base.shoulderL.offset(duL.x, duL.y)
+        val elbowR = base.shoulderR.offset(duR.x, duR.y)
+        val handL = elbowL.offset(dfL.x, dfL.y)
+        val handR = elbowR.offset(dfR.x, dfR.y)
         val wristTurn = if (incline > 0f) 90f * (1f - open) else 90f
         return base.copy(
-            elbowL = elL, handL = haL,
-            elbowR = elR, handR = haR,
-            thighProjectionL = 0.56f, thighProjectionR = 0.56f,
+            elbowL = elbowL, handL = handL,
+            elbowR = elbowR, handR = handR,
+            chestExpansion = 0.022f * open,
             gripAngleL = wristTurn, gripAngleR = -wristTurn,
+            upperArmProjectionL = (hypot(duL.x, duL.y) / BodyModel.UPPER_ARM).coerceIn(0.24f, 1f),
+            forearmProjectionL = (hypot(dfL.x, dfL.y) / BodyModel.FOREARM).coerceIn(0.24f, 1f),
+            upperArmProjectionR = (hypot(duR.x, duR.y) / BodyModel.UPPER_ARM).coerceIn(0.24f, 1f),
+            forearmProjectionR = (hypot(dfR.x, dfR.y) / BodyModel.FOREARM).coerceIn(0.24f, 1f),
+            projectedArms = true,
         )
     }
     listOf("Dumbbell_Flyes" to 0f, "Incline_Dumbbell_Flyes" to 30f).forEach { (id, incline) ->
+        val sampleHip = ep(.56f, .63f)
+        val sampleShoulder = polar(sampleHip, BodyModel.TORSO, 270f - incline)
+        val support = CoachSupport(sampleShoulder.offset(-.10f, .035f), sampleHip.offset(.06f, .035f))
         val cue = if (incline > 0f) {
-            "Open both arms wide symmetrically while keeping a soft elbow bend, then hug back up above your upper chest."
+            "Open both arms wide in a smooth arc at upper-chest height with softly bent elbows, then hug back up."
         } else {
-            "Open both arms out symmetrically in a wide arc with softly bent elbows, then hug the dumbbells back over your chest."
+            "Open both arms wide in a smooth arc at chest height with softly bent elbows, then hug the dumbbells back over your chest."
         }
         add(routine(
             id, smoothCycle(32) { flyPose(incline, it) },
-            "Lie supported on the bench with dumbbells held above your chest and elbows softly bent.",
-            cue, CoachEquipment.DUMBBELL_PAIR, CoachProp.BENCH, CoachView.FRONT, 6f,
+            "Lie supported on the bench with feet planted, dumbbells above your chest, and elbows softly bent.",
+            cue, CoachEquipment.DUMBBELL_PAIR, CoachProp.BENCH, CoachView.THREE_QUARTER, 6f, support,
         ))
     }
 
