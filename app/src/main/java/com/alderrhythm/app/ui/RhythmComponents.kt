@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,6 +54,8 @@ internal enum class RhythmSymbol {
     MARK,
     CLOCK,
     PIN,
+    CENTER,
+    EXPAND,
     PLAY,
     TROPHY,
     FLAME,
@@ -74,6 +78,18 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier, tin
             drawLine(tint, Offset(x, y), Offset(endX, endY), w, StrokeCap.Round)
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             when (symbol) {
+                RhythmSymbol.CENTER -> {
+                    drawCircle(tint, radius = 7f, center = Offset(12f, 12f), style = stroke)
+                    drawCircle(tint, radius = 2.5f, center = Offset(12f, 12f))
+                    line(12f, 1f, 12f, 5f); line(12f, 19f, 12f, 23f)
+                    line(1f, 12f, 5f, 12f); line(19f, 12f, 23f, 12f)
+                }
+                RhythmSymbol.EXPAND -> {
+                    line(3f, 9f, 3f, 3f); line(3f, 3f, 9f, 3f)
+                    line(15f, 3f, 21f, 3f); line(21f, 3f, 21f, 9f)
+                    line(21f, 15f, 21f, 21f); line(21f, 21f, 15f, 21f)
+                    line(9f, 21f, 3f, 21f); line(3f, 21f, 3f, 15f)
+                }
                 RhythmSymbol.CALENDAR -> {
                     drawRoundRect(tint, Offset(3.5f, 5f), Size(17f, 15.5f), CornerRadius(3.5f), style = stroke)
                     line(3.5f, 10f, 20.5f, 10f)
@@ -283,8 +299,8 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
         ) {
             for (tab in RhythmTab.entries) {
                 val selected = active == tab.route
-                val iconTint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                val textTint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                val iconTint by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "Tab icon")
+                val textTint by animateColorAsState(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, label = "Tab label")
                 val isCenter = tab == RhythmTab.LIBRARY
                 Column(
                     modifier = Modifier

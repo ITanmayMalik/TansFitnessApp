@@ -6,6 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -37,6 +40,7 @@ internal fun WorkoutScreen(
     engine: PlanEngine,
     history: List<Workout>,
     onSet: (Int, Int, Load, Int, Int?) -> Unit,
+    onLoadChanged: (Int, Load) -> Unit,
     onSubstitute: (Int, String) -> Unit,
     onSkip: (Int) -> Unit,
     onUnskip: (Int) -> Unit,
@@ -58,14 +62,16 @@ internal fun WorkoutScreen(
     val slotComplete = loggedCount >= rx.sets
     val slotSkipped = slot in w.skippedSlots
 
-    var chosenLoad by remember(rx.exercise.id, rx.load, rx.loadOptions) { mutableStateOf(rx.load) }
+    val chosenLoad = rx.load
     val targetAmount = rx.target()
     val isTimed = rx.exercise.targetUnit == TargetUnit.SECONDS
-    var running by rememberSaveable(w.id, slot, loggedCount) { mutableStateOf(false) }
+    var running by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id) { mutableStateOf(false) }
     var getReady by remember(slot, loggedCount) { mutableIntStateOf(3) }
     var timedLeft by remember(slot, loggedCount) { mutableIntStateOf(targetAmount) }
     var feedbackChoice by rememberSaveable { mutableStateOf<Int?>(null) }
-    var showSetEntry by rememberSaveable(w.id, slot, loggedCount) { mutableStateOf(false) }
+    var readyToExercise by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id) { mutableStateOf(false) }
+    var starting by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id) { mutableStateOf(false) }
+    val supportsLoad = rx.loadOptions.any { it.kind != LoadKind.BODYWEIGHT }
     var showSwapSheet by rememberSaveable { mutableStateOf(false) }
     var showForm by rememberSaveable(w.id, slot, rx.exercise.id) { mutableStateOf(false) }
     var showLoadPicker by rememberSaveable { mutableStateOf(false) }
@@ -223,13 +229,14 @@ internal fun WorkoutScreen(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Owned weights for ${rx.exercise.name}", style = MaterialTheme.typography.titleLarge)
+                Text("Choose your weight", style = MaterialTheme.typography.titleLarge)
+                Text("Your choice is saved for this exercise and compatible movements.", style = MaterialTheme.typography.bodySmall)
                 rx.loadOptions.forEach { option ->
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .clickable { chosenLoad = option; showLoadPicker = false },
+                            .clickable { onLoadChanged(slot, option); showLoadPicker = false },
                         shape = RoundedCornerShape(16.dp),
                         color = if (option == chosenLoad) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                     ) {
@@ -295,7 +302,7 @@ internal fun WorkoutScreen(
     val working = !slotComplete && !slotSkipped && !resting
 
     fun completeSet(amount: Int, effort: Int?) {
-        if (!working || busy) return
+        if (!working || !readyToExercise || busy) return
         onSet(slot, loggedCount, chosenLoad, amount, effort)
         val finishesSlot = loggedCount + 1 >= rx.sets
         val finishesWorkout = finishesSlot && exercises.indices.none { idx ->
@@ -303,25 +310,58 @@ internal fun WorkoutScreen(
         }
         if (!finishesWorkout) timer.start(rest)
     }
-    if (showSetEntry) {
-        LogSetDialog(
-            exerciseName = rx.exercise.name,
-            targetReps = targetAmount,
-            onDismiss = { showSetEntry = false },
-            onSave = { amount, effort ->
-                showSetEntry = false
-                completeSet(amount, effort)
-            },
-        )
-    }
     val latestComplete by rememberUpdatedState(::completeSet)
 
     // Timed moves count down on their own: 3 seconds to get ready, then the target time, then the set is logged.
-    LaunchedEffect(slot, loggedCount, working, running, busy) {
-        if (!isTimed || !working || !running || busy) return@LaunchedEffect
-        while (getReady > 0) { delay(1000L); getReady -= 1 }
+    LaunchedEffect(slot, loggedCount, working, running, busy, readyToExercise) {
+        if (!isTimed || !working || !running || !readyToExercise || busy) return@LaunchedEffect
         while (timedLeft > 0) { delay(1000L); timedLeft -= 1 }
         latestComplete(targetAmount, null)
+    }
+
+    LaunchedEffect(starting, slot, loggedCount) {
+        if (!starting) return@LaunchedEffect
+        getReady = 3
+        while (getReady > 0) { delay(1000); getReady-- }
+        readyToExercise = true
+        starting = false
+        running = true
+    }
+    if (working && !readyToExercise && !showLoadPicker && !showOverviewSheet) {
+        Dialog(onDismissRequest = { if (starting) starting = false else onBack() },
+            properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background.copy(alpha = 0.97f)) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
+                    Text(rx.exercise.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                    Text("Set ${loggedCount + 1} of ${rx.sets}  /  $targetAmount ${if (isTimed) "seconds" else "reps"}",
+                        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    if (supportsLoad) {
+                        Text("Use ${loadLabel(chosenLoad, p.unit)}", style = MaterialTheme.typography.titleMedium)
+                        if (rx.loadOptions.size > 1) TextButton(enabled = !starting && !busy,
+                            onClick = { showLoadPicker = true }) { Text("Go heavier / lighter") }
+                    }
+                    Button(enabled = !starting && !busy, onClick = { starting = true },
+                        shape = CircleShape, modifier = Modifier.size(176.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = MaterialTheme.colorScheme.primary,
+                            disabledContentColor = MaterialTheme.colorScheme.onPrimary),
+                        contentPadding = PaddingValues(12.dp)) {
+                        Text(if (starting) getReady.toString() else "START",
+                            style = if (starting) MaterialTheme.typography.displayLarge else MaterialTheme.typography.headlineMedium)
+                    }
+                    Text(if (starting) "Get ready" else "Tap to begin",
+                        style = MaterialTheme.typography.bodyLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { if (starting) starting = false else onBack() }) {
+                            Text(if (starting) "Cancel countdown" else "Back to plan")
+                        }
+                        TextButton(enabled = !starting, onClick = { showOverviewSheet = true }) { Text("Exercise list") }
+                    }
+                }
+            }
+        }
     }
 
     // When a rest ends after the last set of a move, go straight to the next move.
@@ -490,18 +530,13 @@ internal fun WorkoutScreen(
                             }
                         }
                     }
-                    if (!slotSkipped) {
-                        if (!compact && !isTimed && working) TextButton(
-                            enabled = !busy,
-                            onClick = { showSetEntry = true },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text("Log reps & effort") }
+                    if (!slotSkipped && supportsLoad) {
                         if (!compact && rx.loadOptions.size > 1 && !slotComplete) {
                             TextButton(onClick = { showLoadPicker = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("Weight: ${loadLabel(chosenLoad, p.unit)}  ▾", fontWeight = FontWeight.Bold)
+                                Text("Use ${loadLabel(chosenLoad, p.unit)} / Change", fontWeight = FontWeight.Bold)
                             }
                         } else {
-                            Text("Weight: ${loadLabel(chosenLoad, p.unit)}",
+                            Text("Use ${loadLabel(chosenLoad, p.unit)}",
                                 style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleMedium)
                         }
                         Text(
@@ -534,9 +569,7 @@ internal fun WorkoutScreen(
                         }
                         DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
                             DropdownMenuItem(text = { Text("Form cues") }, onClick = { showActions = false; showForm = true })
-                            if (!isTimed && working) DropdownMenuItem(text = { Text("Log reps & effort") },
-                                onClick = { showActions = false; showSetEntry = true })
-                            if (rx.loadOptions.size > 1 && !slotComplete) DropdownMenuItem(text = { Text("Change weight") },
+                            if (rx.loadOptions.size > 1 && !slotComplete) DropdownMenuItem(text = { Text("Go heavier / lighter") },
                                 onClick = { showActions = false; showLoadPicker = true })
                             if (loggedCount == 0) {
                                 DropdownMenuItem(text = { Text("Swap movement") },
@@ -631,7 +664,7 @@ internal fun WorkoutScreen(
                             val amount = if (isTimed) (targetAmount - timedLeft).coerceAtLeast(1) else targetAmount
                             completeSet(amount, null)
                         },
-                        enabled = !busy,
+                        enabled = !busy && readyToExercise,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     ) {
                         Text(
@@ -651,65 +684,6 @@ internal fun WorkoutScreen(
         }
         }
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LogSetDialog(
-    exerciseName: String,
-    targetReps: Int,
-    onDismiss: () -> Unit,
-    onSave: (Int, Int?) -> Unit,
-) {
-    var reps by rememberSaveable { mutableStateOf(targetReps.toString()) }
-    var effort by rememberSaveable { mutableStateOf<Int?>(null) }
-    val completed = reps.toIntOrNull()?.takeIf { it in 1..1000 }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Log set") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(exerciseName, style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(
-                    value = reps, onValueChange = { reps = it.filter(Char::isDigit).take(4) },
-                    label = { Text("Reps completed") },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                Text("Perceived effort (optional)", style = MaterialTheme.typography.titleSmall)
-                Text("1 is very easy. 10 means you could not do another rep.", style = MaterialTheme.typography.bodySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (1..10).forEach { score ->
-                        SelectionChip(
-                            selected = effort == score,
-                            onClick = { effort = if (effort == score) null else score },
-                            label = { Text(score.toString()) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { completed?.let { onSave(it, effort) } }, enabled = completed != null,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Save set") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
-        },
-    )
-}
-
-private fun shortLoadLabel(load: Load, unit: WeightUnit): String = when (load.kind) {
-    LoadKind.BODYWEIGHT -> "Bodyweight"
-    LoadKind.BAND -> load.band?.let { label(it) } ?: "Band"
-    LoadKind.MACHINE -> load.machine?.let { if (it == Machine.STATIONARY_BIKE) "Bike" else loadLabel(load, unit) } ?: "Machine"
-    else -> load.grams?.let { g ->
-        val w = unit.fromGrams(g)
-        val rounded = if (w % 1.0 == 0.0) w.toInt().toString() else "%.1f".format(w)
-        if (load.pieces > 1) "$rounded ${unit.suffix}×${load.pieces}" else "$rounded ${unit.suffix}"
-    } ?: loadLabel(load, unit)
 }
 
 internal fun formatClock(totalSeconds: Int): String {

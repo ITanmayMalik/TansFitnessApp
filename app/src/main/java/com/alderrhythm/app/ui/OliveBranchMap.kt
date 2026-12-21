@@ -64,7 +64,7 @@ internal fun OliveBranchMap(
     // Status and retry controls occupy their own space, never cover attribution.
     Column(modifier) {
         if (failed) {
-            Text("Map unavailable. Retry or use Route only.", Modifier.padding(horizontal = 12.dp),
+            Text("Map unavailable. Check your connection and retry.", Modifier.padding(horizontal = 12.dp),
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { failed = false; ready = false; attempt++ }) { Text("Retry map") }
         }
@@ -76,6 +76,11 @@ internal fun OliveBranchMap(
                         private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
                         private var downX = 0f
                         private var downY = 0f
+                        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                            if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN)
+                                parent?.requestDisallowInterceptTouchEvent(true)
+                            return super.dispatchTouchEvent(event)
+                        }
                         override fun onTouchEvent(event: MotionEvent): Boolean {
                             when (event.actionMasked) {
                                 MotionEvent.ACTION_DOWN -> {

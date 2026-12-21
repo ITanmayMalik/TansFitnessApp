@@ -112,6 +112,9 @@ internal fun validateProfile(profile: Profile) {
         (profile.trainingScore == null || profile.trainingScore in 0.0..10.0)) {
         "Check the profile details and try again."
     }
+    require(profile.preferredLoads.size <= 256 && profile.preferredLoads.all { (key, load) ->
+        key.length in 1..180 && validLoad(load)
+    }) { "The profile has an invalid saved weight." }
     val (reported, estimated) = profile.strength
     require(reported.all { (id, entry) ->
         ExerciseDifficultyCatalog.find(id)?.type == ScalingType.WEIGHTED &&
@@ -172,7 +175,8 @@ private fun validateWorkout(workout: Workout) {
             exercise.name.length <= 256 && exercise.directions.length <= 2_000 && (tempo?.length ?: 0) <= 256 &&
             sets in 1..12 && minimum <= maximum && validAmount(minimum, exercise.targetUnit) &&
             validAmount(maximum, exercise.targetUnit) && loads.size in 1..MAX_PRESCRIPTION_LOAD_OPTIONS &&
-            load in loads && loads.all(::validLoad)) {
+            load in loads && loads.all(::validLoad) &&
+            prescription.loadDifficultyAdjustment.isFinite() && prescription.loadDifficultyAdjustment in -3.0..3.0) {
             "The backup has an invalid exercise or load."
         }
     }

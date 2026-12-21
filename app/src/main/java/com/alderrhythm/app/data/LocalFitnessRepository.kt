@@ -1,5 +1,8 @@
 package com.alderrhythm.app.data
 
+import com.alderrhythm.app.engine.rememberLoad
+import com.alderrhythm.app.engine.withPreferredLoad
+
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -257,6 +260,32 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         database.withTransaction { putWorkout(workout) }
     }
 
+    override suspend fun updateWorkoutLoad(workoutId: String, slot: Int, expectedExerciseId: String, load: Load) {
+        database.withTransaction {
+            val current = records.snapshot().toFitnessState()
+            val workout = current.activeWorkout(workoutId)
+            val rx = requireNotNull(workout.plan.exercises.getOrNull(slot))
+            require(rx.exercise.id == expectedExerciseId && load in rx.loadOptions) {
+                "Choose one of the available weights for this exercise."
+            }
+            val profile = requireNotNull(current.profile).rememberLoad(rx.exercise.id, rx.load, load)
+            validateProfile(profile)
+            val guided = guidedQuickWorkouts.firstOrNull { it.id == workout.plan.guidedId }
+            val refreshed = if (guided != null) engine.buildGuidedSession(guided, profile, current.history)
+                else engine.session(profile, workout.plan.dayIndex, workout.checkIn, current.history)
+            val revised = workout.plan.exercises.mapIndexed { index, existing ->
+                if (index < slot || workout.sets.any { it.slot == index }) {
+                    if (index == slot) existing.withPreferredLoad(profile) else existing
+                } else {
+                    val updated = if (index > slot) refreshed?.exercises?.firstOrNull { it.exercise.id == existing.exercise.id } else null
+                    (updated ?: existing).withPreferredLoad(profile)
+                }
+            }
+            records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile)))
+            putWorkout(workout.copy(plan = workout.plan.copy(exercises = revised)))
+        }
+    }
+
     override suspend fun recordSet(
         workoutId: String,
         slot: Int,
@@ -283,10 +312,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
                 slot, prescription.exercise, load, amount, effort ?: 5,
                 maxOf(workout.startedAt, System.currentTimeMillis()),
                 effortReported = effort != null,
-                effectiveDifficulty = current.profile?.exerciseDifficulty(
-                    prescription.exercise.id, load, amount, prescription.exercise.targetUnit, effort,
-                    slowEccentric = prescription.hasSlowEccentric(),
-                ),
+                effectiveDifficulty = current.profile?.exerciseDifficulty(prescription.copy(load = load, minimum = amount, maximum = amount)),
             )
             putWorkout(workout.copy(sets = workout.sets + log, skippedSlots = workout.skippedSlots - slot))
         }

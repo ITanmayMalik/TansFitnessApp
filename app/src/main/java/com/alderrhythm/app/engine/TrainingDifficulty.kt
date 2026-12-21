@@ -103,10 +103,10 @@ private fun Profile.intendedEffort(): Int = when {
 internal fun Profile.planningDifficulty(exerciseId: String, load: Load): Double =
     exerciseDifficulty(exerciseId, load, effort = intendedEffort())
 
-internal fun Profile.exerciseDifficulty(rx: Prescription): Double = exerciseDifficulty(
+internal fun Profile.exerciseDifficulty(rx: Prescription): Double = (exerciseDifficulty(
     rx.exercise.id, rx.load, rx.target(), rx.exercise.targetUnit,
     effort = intendedEffort(), slowEccentric = rx.hasSlowEccentric(),
-)
+) + rx.loadDifficultyAdjustment).coerceIn(0.0, 10.0)
 
 /** Set-weighted average of work, independent of time spent warming up or cooling down. */
 internal fun SessionPlan.averageDifficulty(profile: Profile = Profile()): Double {

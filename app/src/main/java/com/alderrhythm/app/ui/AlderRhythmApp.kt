@@ -9,6 +9,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -446,6 +448,13 @@ private fun AlderNavigation(
                         timer = timer,
                         engine = engine,
                         history = current.history,
+                        onLoadChanged = { slot, load ->
+                            submit {
+                                val exerciseId = workout.plan.exercises[slot].exercise.id
+                                repository.updateWorkoutLoad(workout.id, slot, exerciseId, load)
+                                null
+                            }
+                        },
                         onSet = { slot, count, load, amount, effort ->
                             submit {
                                 repository.recordSet(workout.id, slot, workout.plan.exercises[slot].exercise.id, count, load, amount, effort)
@@ -514,10 +523,10 @@ private fun AlderNavigation(
             navController = controller,
             graph = graph,
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
-            enterTransition = { fadeIn(tween(180)) },
-            exitTransition = { fadeOut(tween(130)) },
-            popEnterTransition = { fadeIn(tween(160)) },
-            popExitTransition = { fadeOut(tween(120)) },
+            enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 16 } },
+            exitTransition = { fadeOut(tween(140)) },
+            popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 16 } },
+            popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(220)) { it / 16 } },
         )
     }
 }

@@ -52,6 +52,8 @@ interface FitnessRepository {
 
     suspend fun logQuickActivity(title: String, exercise: Exercise, seconds: Int)
 
+    suspend fun updateWorkoutLoad(workoutId: String, slot: Int, expectedExerciseId: String, load: Load)
+
     suspend fun recordSet(
         workoutId: String,
         slot: Int,

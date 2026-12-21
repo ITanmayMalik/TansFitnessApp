@@ -23,6 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -73,9 +75,8 @@ internal fun GpsTrackScreen(
     var recenterRequest by rememberSaveable { mutableIntStateOf(0) }
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
-    var showBasemap by rememberSaveable { mutableStateOf(true) }
     val hasMapToken = isMapboxToken(buildToken)
-    val showMap = showBasemap && hasMapToken
+    val showMap = hasMapToken
     val statusText = when (draft.status) {
         GpsStatus.READY -> "Ready to track your ride or walk"
         GpsStatus.STARTING -> "Starting GPS…"
@@ -149,6 +150,15 @@ internal fun GpsTrackScreen(
         }
     }
 
+    fun recenter() {
+        if (hasPreciseLocation(context)) previewRequested = true else {
+            locatingOnly = true
+            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+        follow = true
+        recenterRequest++
+    }
+
     val gpsButtonLabel = when {
         recording -> "Pause"
         draft.startedAtMs > 0 -> "Resume GPS"
@@ -166,12 +176,10 @@ internal fun GpsTrackScreen(
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         SectionBack("Track") { fullScreen = false }
-                        if (livePosition != null || recording) SelectionChip(
-                            selected = follow,
-                            onClick = { follow = !follow; recenterRequest++ },
-                            label = { Text("Follow") },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        )
+                        FilledTonalIconButton(onClick = ::recenter,
+                            modifier = Modifier.size(48.dp).semantics { contentDescription = "Recenter map" }) {
+                            RhythmIcon(RhythmSymbol.CENTER)
+                        }
                     }
                     TrackingMap(points, showMap, follow, Modifier.weight(1f).fillMaxWidth(), interactive = true,
                         livePosition = livePosition, accuracyMeters = liveAccuracy,
@@ -206,33 +214,21 @@ internal fun GpsTrackScreen(
             Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = {
-                    if (hasPreciseLocation(context)) previewRequested = true
-                    else {
-                        locatingOnly = true
-                        permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                    }
-                    follow = true
-                    recenterRequest++
-                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Locate me") }
-
-                FilledTonalButton(onClick = { fullScreen = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Full-screen map")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FilledTonalIconButton(onClick = ::recenter,
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Recenter map" }) {
+                    RhythmIcon(RhythmSymbol.CENTER)
                 }
-                if (hasMapToken) SelectionChip(
-                    selected = !showMap, onClick = { showBasemap = !showBasemap },
-                    label = { Text("Route only") }, modifier = Modifier.heightIn(min = 48.dp),
-                )
-                if (recording || livePosition != null || points.isNotEmpty()) SelectionChip(
-                    selected = follow, onClick = { follow = !follow; recenterRequest++ }, label = { Text("Follow") },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                )
+                Spacer(Modifier.width(12.dp))
+                FilledTonalIconButton(onClick = { fullScreen = true },
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Full-screen map" }) {
+                    RhythmIcon(RhythmSymbol.EXPAND)
+                }
             }
             // Activity labels keep their natural width and wrap as whole buttons.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GpsActivityKind.entries.forEach { option ->
+                listOf(GpsActivityKind.WALK, GpsActivityKind.BIKE, GpsActivityKind.CUSTOM).forEach { option ->
                     SelectionChip(
                         selected = kind == option,
                         onClick = { tracker.select(option) },
@@ -242,7 +238,7 @@ internal fun GpsTrackScreen(
                                 when (option) {
                                     GpsActivityKind.BIKE -> "Bike"
                                     GpsActivityKind.WALK -> "Walk"
-                                    GpsActivityKind.INTERVAL_WALK -> "Intervals"
+                                    else -> "Custom"
                                 },
                             )
                         },
@@ -250,6 +246,12 @@ internal fun GpsTrackScreen(
                     )
                 }
             }
+
+            if (kind == GpsActivityKind.CUSTOM) OutlinedTextField(
+                draft.customTitle, tracker::setCustomTitle, modifier = Modifier.fillMaxWidth(),
+                label = { Text("What are you doing?") }, placeholder = { Text("For example, hiking") },
+                enabled = !recording && draft.startedAtMs == 0L, singleLine = true,
+            )
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -311,7 +313,7 @@ internal fun GpsTrackScreen(
                                     val session = GpsSession(
                                         id = UUID.randomUUID().toString(),
                                         kind = paused.kind,
-                                        title = paused.kind.label,
+                                        title = paused.customTitle.trim().takeIf { paused.kind == GpsActivityKind.CUSTOM && it.isNotBlank() } ?: paused.kind.label,
                                         startedAt = paused.startedAtMs,
                                         durationSeconds = paused.elapsedSeconds().coerceAtLeast(1),
                                         distanceMeters = GamificationEngine.totalRouteMeters(paused.points),

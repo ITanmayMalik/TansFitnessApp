@@ -29,6 +29,7 @@ internal enum class GpsStatus { READY, STARTING, SEARCHING, RECORDING, PAUSED, S
 
 internal data class GpsDraft(
     val kind: GpsActivityKind = GpsActivityKind.BIKE,
+    val customTitle: String = "",
     val status: GpsStatus = GpsStatus.READY,
     val startedAtMs: Long = 0,
     val elapsedMs: Long = 0,
@@ -52,6 +53,10 @@ internal class GpsRecording(private val context: Context) {
 
     fun select(kind: GpsActivityKind) {
         if (!draft.value.active && draft.value.startedAtMs == 0L) draft.value = draft.value.copy(kind = kind)
+    }
+
+    fun setCustomTitle(title: String) {
+        if (!draft.value.active && draft.value.startedAtMs == 0L) draft.value = draft.value.copy(customTitle = title.take(60))
     }
 
     fun start() {

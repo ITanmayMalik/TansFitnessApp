@@ -3,6 +3,9 @@ package com.alderrhythm.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -156,6 +159,7 @@ internal fun OnboardingScreen(
         personal = initial.personal.copy(name = personName.trim(), ageYears = personAge.toIntOrNull(),
             heightCm = personHeight.toIntOrNull(), bodyWeightGrams = strengthSetup.bodyWeightGrams()),
         strength = strengthSetup.strengthProfile(initial.strength),
+        preferredLoads = initial.preferredLoads,
         minutesPerSession = minutes.coerceIn(5, 120),
         unit = unit,
         health = HealthFlags(
@@ -222,7 +226,11 @@ internal fun OnboardingScreen(
 
         AnimatedContent(
             targetState = step,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                (fadeIn(tween(240)) + slideInHorizontally(tween(260)) { direction * it / 10 }) togetherWith
+                    (fadeOut(tween(140)) + slideOutHorizontally(tween(220)) { -direction * it / 10 })
+            },
             label = "Onboarding step",
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) { current ->
@@ -233,12 +241,11 @@ internal fun OnboardingScreen(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    RhythmIcon(current.symbol, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
+                OnboardingArtwork(current.symbol, when (current) {
+                    Step.EQUIPMENT, Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.STRENGTH -> "Strength, your way" to "overhead-press"
+                    Step.DAYS, Step.DAY_PICKER, Step.MINUTES -> "Make time for you" to "arm-circles"
+                    else -> "Move at your pace" to "dumbbell-row"
+                })
                 Text(current.question, style = MaterialTheme.typography.headlineLarge)
                 Text(
                     current.hint,

@@ -240,7 +240,7 @@ class AlderPlanEngine : PlanEngine {
     }
 
     private fun SessionPlan.withPersonalSetup(profile: Profile): SessionPlan =
-        copy(exercises = exercises.map { it.withPersonalSetup(profile) })
+        copy(exercises = exercises.map { it.withPreferredLoad(profile).withPersonalSetup(profile) })
 
     private fun Prescription.withPersonalSetup(profile: Profile): Prescription {
         val height = profile.personal.heightCm ?: return this

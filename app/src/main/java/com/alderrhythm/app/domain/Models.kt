@@ -95,6 +95,7 @@ data class Profile(
     val trainingScore: Double? = null,
     val personal: PersonalDetails = PersonalDetails(),
     val strength: StrengthProfile = StrengthProfile(),
+    val preferredLoads: Map<String, Load> = emptyMap(),
 )
 
 @Serializable
@@ -154,6 +155,7 @@ data class Prescription(
     val minimum: Int,
     val maximum: Int,
     val tempo: String? = null,
+    val loadDifficultyAdjustment: Double = 0.0,
 )
 
 @Serializable
@@ -220,6 +222,7 @@ enum class GpsActivityKind(val label: String, val met: Double) {
     WALK("Outdoor walk", 3.8),
     BIKE("Bike ride", 6.0),
     INTERVAL_WALK("Brisk interval walk", 4.6),
+    CUSTOM("Outdoor activity", 3.8),
 }
 
 @Serializable

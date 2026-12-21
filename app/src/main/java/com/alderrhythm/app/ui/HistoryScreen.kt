@@ -47,7 +47,7 @@ internal fun HistoryScreen(
             Text("${points.totalPoints} points", style = MaterialTheme.typography.headlineMedium)
             val days = GamificationEngine.lastSevenDays(state)
             Text("Past 7 days · ${days.sumOf { it.minutes }} active min · ${days.sumOf { it.steps }} steps")
-            MonthlyCalendar(state)
+            TrainingCalendar(state)
             if (state.gpsSessions.isNotEmpty()) {
                 Text("Routes", style = MaterialTheme.typography.titleLarge)
                 state.gpsSessions.take(10).forEach { route ->
@@ -80,55 +80,6 @@ internal fun HistoryScreen(
 }
 
 @Composable
-private fun MonthlyCalendar(state: FitnessState) {
-    var offset by rememberSaveable { mutableIntStateOf(0) }
-    val today = LocalDate.now()
-    val month = YearMonth.from(today).plusMonths(offset.toLong())
-    val training = state.profile?.let(WeekSchedule::effectiveDays).orEmpty()
-    val completed = state.history.mapNotNull { it.finishedAt }.map {
-        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
-    }.toSet() + state.gpsSessions.map {
-        Instant.ofEpochMilli(it.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { offset-- }, modifier = Modifier.heightIn(min = 48.dp)) { Text("‹") }
-            Text("${month.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${month.year}", style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = { offset++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("›") }
-        }
-        Row { listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, Modifier.weight(1f)) } }
-        val blank = month.atDay(1).dayOfWeek.value - 1
-        val slots = (List(blank) { 0 } + (1..month.lengthOfMonth()).toList()).toMutableList()
-        while (slots.size % 7 != 0) slots.add(0)
-        slots.chunked(7).forEach { week ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                week.forEach { day ->
-                    val date = if (day == 0) null else month.atDay(day)
-                    val done = date in completed
-                    val planned = date?.dayOfWeek?.value in training
-                    Surface(Modifier.weight(1f).heightIn(min = 54.dp), shape = MaterialTheme.shapes.small,
-                        color = when {
-                            done -> MaterialTheme.colorScheme.primary
-                            planned -> MaterialTheme.colorScheme.primaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceContainer
-                        },
-                        contentColor = if (done) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            if (date != null) {
-                                Text(day.toString())
-                                Text(if (done) "✓" else if (planned) "•" else "–")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Text("✓ Completed   • Workout   – Rest", style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
 private fun TieredBadges(state: FitnessState) {
     val zone = ZoneId.systemDefault()
     val activeDates = (state.history.mapNotNull { it.finishedAt } + state.gpsSessions.map { it.startedAt })
@@ -146,18 +97,5 @@ private fun TieredBadges(state: FitnessState) {
         Triple("Step goal days", state.dailyLogs.values.count { it.steps >= it.stepGoal }, listOf(1, 7, 30, 90, 180)),
         Triple("Three-day weeks", activeDates.groupBy { it.with(java.time.DayOfWeek.MONDAY) }.count { it.value.size >= 3 }, listOf(1, 4, 12, 26, 52)),
     )
-    val tiers = listOf("Bronze", "Silver", "Gold", "Diamond", "Platinum")
-    records.forEach { (name, count, thresholds) ->
-        val achieved = thresholds.count { count >= it }
-        val next = thresholds.getOrNull(achieved)
-        Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(name, style = MaterialTheme.typography.titleMedium)
-                Text(if (achieved == 0) "Working toward Bronze" else tiers[achieved - 1])
-                Text(if (next == null) "Platinum earned · $count" else "$count / $next · Next ${tiers[achieved]}")
-                LinearProgressIndicator(progress = { if (next == null) 1f else (count.toFloat() / next).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth())
-            }
-        }
-    }
+    BadgeGrid(records)
 }
