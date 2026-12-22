@@ -290,7 +290,13 @@ internal fun AnimatedCoachCard(
         Surface(
             modifier = modifier
                 .fillMaxWidth()
-                .then(if (fillAvailableSpace) Modifier.fillMaxSize() else Modifier.aspectRatio(1.0f))
+                .then(
+                    when {
+                        fillAvailableSpace -> Modifier.fillMaxSize()
+                        videoActive -> Modifier.aspectRatio(16f / 9f)
+                        else -> Modifier.aspectRatio(1.0f)
+                    },
+                )
                 .onGloballyPositioned { coords ->
                     val bounds = coords.boundsInWindow()
                     visible.value = bounds.bottom > 0 && bounds.top < coords.findRootCoordinates().size.height

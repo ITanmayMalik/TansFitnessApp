@@ -32,8 +32,11 @@ class VideoDemoCatalogTest {
             assertNotNull("Unknown title for $id", expectedTitle)
             assertEquals(id, expectedTitle, demo.title)
             assertTrue("Loop too short for $id: ${demo.startSec}..${demo.endSec}", demo.endSec - demo.startSec >= 5)
+            assertTrue("Clip window too long for $id: ${demo.startSec}..${demo.endSec}", demo.endSec - demo.startSec <= 14)
             assertTrue("Blank channel for $id", demo.channel.isNotBlank())
             assertTrue("Blank videoTitle for $id", demo.videoTitle.isNotBlank())
         }
+        val uniqueIds = expectedIds.map { catalog.find(it)!!.videoId }.toSet()
+        assertTrue("Too many duplicate videos: ${uniqueIds.size}/200", uniqueIds.size >= 195)
     }
 }

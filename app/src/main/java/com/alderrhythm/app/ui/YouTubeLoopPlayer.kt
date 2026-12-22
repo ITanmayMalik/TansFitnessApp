@@ -17,14 +17,19 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,16 +38,23 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -192,6 +204,13 @@ internal fun YouTubeThumbnailImage(
 
 private const val EMBED_ORIGIN = "https://alderrhythm.app"
 
+private fun formatClipSeconds(totalSeconds: Int): String {
+    val safe = totalSeconds.coerceAtLeast(0)
+    val mins = safe / 60
+    val secs = safe % 60
+    return "$mins:${secs.toString().padStart(2, '0')}"
+}
+
 private fun buildYouTubeLoopHtml(demo: ExerciseVideoDemo): String {
     val safeId = demo.videoId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
     val start = demo.startSec.coerceAtLeast(0)
@@ -204,7 +223,7 @@ private fun buildYouTubeLoopHtml(demo: ExerciseVideoDemo): String {
           <meta name="referrer" content="strict-origin-when-cross-origin" />
           <style>
             html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #111318; overflow: hidden; }
-            #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+            #player, #player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
           </style>
         </head>
         <body>
@@ -218,6 +237,44 @@ private fun buildYouTubeLoopHtml(demo: ExerciseVideoDemo): String {
             var loopTimer = null;
             var startSec = $start;
             var endSec = $end;
+            var clipLen = Math.max(1, endSec - startSec);
+
+            function reportProgress(playing) {
+              if (!window.AndroidBridge || !window.AndroidBridge.onProgress) return;
+              var cur = startSec;
+              try {
+                if (ytPlayer && ytPlayer.getCurrentTime) cur = ytPlayer.getCurrentTime();
+              } catch (err) {}
+              var elapsed = Math.max(0, Math.min(clipLen, cur - startSec));
+              window.AndroidBridge.onProgress(Math.round(elapsed * 1000), Math.round(clipLen * 1000), !!playing);
+            }
+
+            window.toggleLoopPlay = function() {
+              if (!ytPlayer || !ytPlayer.getPlayerState) return;
+              try {
+                var st = ytPlayer.getPlayerState();
+                if (st === YT.PlayerState.PLAYING) {
+                  ytPlayer.pauseVideo();
+                  reportProgress(false);
+                } else {
+                  var cur = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : startSec;
+                  if (cur >= endSec - 0.3 || cur < startSec - 0.4) {
+                    ytPlayer.seekTo(startSec, true);
+                  }
+                  ytPlayer.playVideo();
+                  reportProgress(true);
+                }
+              } catch (err) {}
+            };
+
+            window.restartLoop = function() {
+              if (!ytPlayer || !ytPlayer.seekTo) return;
+              try {
+                ytPlayer.seekTo(startSec, true);
+                ytPlayer.playVideo();
+                reportProgress(true);
+              } catch (err) {}
+            };
 
             function startLoopGuard() {
               if (loopTimer) clearInterval(loopTimer);
@@ -225,14 +282,16 @@ private fun buildYouTubeLoopHtml(demo: ExerciseVideoDemo): String {
                 if (!ytPlayer || !ytPlayer.getPlayerState || !ytPlayer.getCurrentTime) return;
                 try {
                   var st = ytPlayer.getPlayerState();
-                  if (st === YT.PlayerState.PLAYING) {
+                  var isPlaying = (st === YT.PlayerState.PLAYING);
+                  if (isPlaying) {
                     var t = ytPlayer.getCurrentTime();
-                    if (t >= endSec - 0.25 || t < startSec - 0.5) {
+                    if (t >= endSec - 0.22 || t < startSec - 0.5) {
                       ytPlayer.seekTo(startSec, true);
                     }
                   }
+                  reportProgress(isPlaying);
                 } catch (err) {}
-              }, 220);
+              }, 100);
             }
 
             function onYouTubeIframeAPIReady() {
@@ -240,14 +299,17 @@ private fun buildYouTubeLoopHtml(demo: ExerciseVideoDemo): String {
                 videoId: '$safeId',
                 playerVars: {
                   start: startSec,
+                  end: endSec,
                   autoplay: 1,
                   mute: 1,
-                  controls: 1,
+                  controls: 0,
+                  disablekb: 1,
                   playsinline: 1,
                   modestbranding: 1,
                   rel: 0,
                   fs: 0,
                   iv_load_policy: 3,
+                  cc_load_policy: 0,
                   origin: '$EMBED_ORIGIN',
                   widget_referrer: '$EMBED_ORIGIN'
                 },
@@ -256,12 +318,18 @@ private fun buildYouTubeLoopHtml(demo: ExerciseVideoDemo): String {
                     e.target.mute();
                     e.target.seekTo(startSec, true);
                     e.target.playVideo();
+                    reportProgress(true);
                     startLoopGuard();
                   },
                   onStateChange: function(e) {
                     if (e.data === YT.PlayerState.ENDED) {
                       e.target.seekTo(startSec, true);
                       e.target.playVideo();
+                      reportProgress(true);
+                    } else if (e.data === YT.PlayerState.PLAYING) {
+                      reportProgress(true);
+                    } else if (e.data === YT.PlayerState.PAUSED) {
+                      reportProgress(false);
                     }
                   },
                   onError: function(e) {
@@ -278,14 +346,22 @@ private fun buildYouTubeLoopHtml(demo: ExerciseVideoDemo): String {
     """.trimIndent()
 }
 
-private class YouTubeErrorBridge(private val onError: (Int) -> Unit) {
+private class YouTubePlayerBridge(
+    private val onError: (Int) -> Unit,
+    private val onProgressUpdate: (elapsedMs: Int, durationMs: Int, playing: Boolean) -> Unit,
+) {
     @android.webkit.JavascriptInterface
     fun onVideoError(code: Int) {
         onError(code)
     }
+
+    @android.webkit.JavascriptInterface
+    fun onProgress(elapsedMs: Int, durationMs: Int, playing: Boolean) {
+        onProgressUpdate(elapsedMs, durationMs, playing)
+    }
 }
 
-/** Official YouTube IFrame API loop embed constrained to [startSec, endSec]. */
+/** Official YouTube IFrame API loop embed strictly clipped to [startSec, endSec] with custom progress bar. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun YouTubeLoopPlayer(
@@ -294,9 +370,14 @@ internal fun YouTubeLoopPlayer(
     onUnavailable: () -> Unit = {},
 ) {
     val owner = LocalLifecycleOwner.current
-    val webViewHolder = remember(demo.videoId) { arrayOfNulls<WebView>(1) }
+    val clipDurationSec = (demo.endSec - demo.startSec).coerceAtLeast(1)
+    val webViewHolder = remember(demo.videoId, demo.startSec, demo.endSec) { arrayOfNulls<WebView>(1) }
+    var elapsedMs by remember(demo.videoId, demo.startSec, demo.endSec) { mutableIntStateOf(0) }
+    var totalMs by remember(demo.videoId, demo.startSec, demo.endSec) { mutableIntStateOf(clipDurationSec * 1000) }
+    var isPlaying by remember(demo.videoId, demo.startSec, demo.endSec) { mutableStateOf(true) }
+    var userPaused by remember(demo.videoId, demo.startSec, demo.endSec) { mutableStateOf(false) }
 
-    DisposableEffect(owner, demo.videoId) {
+    DisposableEffect(owner, demo.videoId, demo.startSec, demo.endSec) {
         val observer = LifecycleEventObserver { _, event ->
             val wv = webViewHolder[0] ?: return@LifecycleEventObserver
             when (event) {
@@ -327,6 +408,9 @@ internal fun YouTubeLoopPlayer(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                     )
                     setBackgroundColor(android.graphics.Color.parseColor("#111318"))
+                    isClickable = false
+                    isFocusable = false
+                    isFocusableInTouchMode = false
                     webChromeClient = WebChromeClient()
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     settings.apply {
@@ -340,10 +424,20 @@ internal fun YouTubeLoopPlayer(
                         userAgentString = userAgentString.replace("; wv", "")
                     }
                     addJavascriptInterface(
-                        YouTubeErrorBridge { code ->
-                            android.util.Log.w("YouTubeLoopPlayer", "Embed error $code for ${demo.videoId}")
-                            post(onUnavailable)
-                        },
+                        YouTubePlayerBridge(
+                            onError = { code ->
+                                android.util.Log.w("YouTubeLoopPlayer", "Embed error $code for ${demo.videoId}")
+                                post(onUnavailable)
+                            },
+                            onProgressUpdate = { eMs, dMs, playing ->
+                                post {
+                                    totalMs = dMs.coerceAtLeast(1000)
+                                    elapsedMs = eMs.coerceIn(0, totalMs)
+                                    isPlaying = playing
+                                    if (playing) userPaused = false
+                                }
+                            },
+                        ),
                         "AndroidBridge",
                     )
                     webViewClient = object : WebViewClient() {
@@ -381,24 +475,86 @@ internal fun YouTubeLoopPlayer(
             },
             update = { /* Keep loaded player alive without reloading */ },
         )
-        Surface(
-            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-            shape = RoundedCornerShape(999.dp),
-            color = Color(0xCC111318),
+
+        // Transparent Compose tap overlay prevents waking YouTube's full-length scrub bar.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (isPlaying) "Pause video clip" else "Play video clip",
+                ) {
+                    userPaused = isPlaying
+                    webViewHolder[0]?.evaluateJavascript("window.toggleLoopPlay && window.toggleLoopPlay()", null)
+                }
+                .semantics {
+                    contentDescription = if (isPlaying) "Pause ${demo.title} clip" else "Play ${demo.title} clip"
+                },
+        )
+
+        if (userPaused) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color(0x99111318)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    modifier = Modifier.size(56.dp),
+                    shape = CircleShape,
+                    color = Color(0xD9111318),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        RhythmIcon(RhythmSymbol.PLAY, Modifier.size(26.dp), tint = Color.White)
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEB111318), Color(0xF5111318))))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
-                Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RhythmIcon(
+                        if (isPlaying) RhythmSymbol.PAUSE else RhythmSymbol.PLAY,
+                        Modifier.size(12.dp),
+                        tint = Color.White,
+                    )
+                    Text(
+                        "${formatClipSeconds(elapsedMs / 1000)} / ${formatClipSeconds(totalMs / 1000)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                    )
+                }
                 Text(
-                    "YouTube demo · ${demo.channel} (${demo.startSec}s-${demo.endSec}s loop)",
+                    "Clip · ${demo.channel}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
+                    color = Color(0xE0FFFFFF),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 12.dp),
                 )
             }
+            LinearProgressIndicator(
+                progress = { (elapsedMs.toFloat() / totalMs.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(99.dp)),
+                color = Color.White,
+                trackColor = Color(0x55FFFFFF),
+            )
         }
     }
 }
