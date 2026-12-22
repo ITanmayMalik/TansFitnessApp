@@ -52,9 +52,15 @@ internal fun ProfileAvatar(photo: String?, modifier: Modifier = Modifier) {
         }
     }
     val display = image
-    val shape = modifier.clip(CircleShape).background(Brush.linearGradient(listOf(PumpInkSurface, PumpCoralDeep)))
-    if (display != null) Image(display, "Profile picture", shape, contentScale = ContentScale.Crop)
-    else Image(painterResource(R.drawable.ic_tans_mark), null, shape, contentScale = ContentScale.Crop)
+    val shape = modifier.clip(CircleShape)
+    if (display != null) {
+        Image(display, "Profile picture", shape, contentScale = ContentScale.Crop)
+    } else {
+        androidx.compose.foundation.layout.Box(shape) {
+            Image(painterResource(R.drawable.ic_tans_bg), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            Image(painterResource(R.drawable.ic_tans_mark), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        }
+    }
 }
 
 internal suspend fun importProfilePhoto(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {

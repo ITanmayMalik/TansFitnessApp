@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean monochrome silhouette for Android themed icons -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.86"
+        android:scaleY="0.86"
+        android:translateY="-0.8">
+        <path
+            android:fillColor="#000000"
+            android:pathData="M27,31H81L74,44H61V72L47,79V44H27Z" />
+    </group>
+</vector>

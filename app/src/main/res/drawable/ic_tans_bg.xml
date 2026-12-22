@@ -7,32 +7,14 @@
     <path android:pathData="M0,0H108V108H0Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:startX="12"
-                android:startY="8"
-                android:endX="98"
-                android:endY="102"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108"
                 android:type="linear">
-                <item android:color="#19192D" android:offset="0.0" />
-                <item android:color="#0D0D1A" android:offset="1.0" />
+                <item android:color="#FFFDFB" android:offset="0.0" />
+                <item android:color="#EFE8E2" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Energetic athletic crimson-coral corner sweep -->
-    <path android:pathData="M0,74 C30,52 66,46 108,32 V108 H0 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="14"
-                android:startY="104"
-                android:endX="102"
-                android:endY="36"
-                android:type="linear">
-                <item android:color="#C81D4E" android:offset="0.0" />
-                <item android:color="#FF6079" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Subtle top highlight arc -->
-    <path
-        android:fillColor="#18FFFFFF"
-        android:pathData="M0,0 H108 V32 C74,20 38,24 0,44 Z" />
 </vector>

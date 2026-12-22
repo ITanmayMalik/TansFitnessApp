@@ -1,28 +1,53 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Scaled cleanly inside the 66dp adaptive icon safe zone -->
+    <!-- Concept #46: Sculpted Origami T, scaled cleanly inside the 66dp adaptive safe zone -->
     <group
         android:pivotX="54"
         android:pivotY="54"
-        android:scaleX="0.78"
-        android:scaleY="0.78">
-        <!-- Bold geometric athletic 'T' crest -->
+        android:scaleX="0.86"
+        android:scaleY="0.86"
+        android:translateY="-0.8">
+        <!-- Top crossbar ribbon -->
+        <path android:pathData="M27,31H81L74,44H27Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="27"
+                    android:startY="31"
+                    android:endX="81"
+                    android:endY="44"
+                    android:type="linear">
+                    <item android:color="#FF8270" android:offset="0.0" />
+                    <item android:color="#DE1E50" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Vertical stem fold -->
+        <path android:pathData="M47,44H61V72L47,79Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="54"
+                    android:startY="44"
+                    android:endX="54"
+                    android:endY="79"
+                    android:type="linear">
+                    <item android:color="#A3113A" android:offset="0.0" />
+                    <item android:color="#6E0B29" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- Origami fold crease shadow -->
         <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M30,32 H78 Q81,32 81,35 V42 Q81,45 78,45 H61 V75 Q61,78 58,78 H50 Q47,78 47,75 V45 H30 Q27,45 27,42 V35 Q27,32 30,32 Z" />
-        <!-- Dynamic flanking dumbbell wing plates -->
+            android:fillColor="#4A071C"
+            android:fillAlpha="0.45"
+            android:pathData="M47,44H61L47,55Z" />
+        <!-- Right underside highlight facet -->
         <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M29,54 Q29,51.5 31.5,51.5 H37.5 Q40,51.5 40,54 V66 Q40,68.5 37.5,68.5 H31.5 Q29,68.5 29,66 Z" />
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M68,54 Q68,51.5 70.5,51.5 H76.5 Q79,51.5 79,54 V66 Q79,68.5 76.5,68.5 H70.5 Q68,68.5 68,66 Z" />
-        <!-- Crisp spark dot accent above right shoulder -->
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M78,24m-3.6,0a3.6,3.6 0,1 0,7.2 0a3.6,3.6 0,1 0,-7.2 0" />
+            android:fillColor="#FFAA96"
+            android:fillAlpha="0.45"
+            android:pathData="M61,44H74L61,54Z" />
     </group>
 </vector>
