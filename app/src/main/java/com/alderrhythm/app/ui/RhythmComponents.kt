@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -318,18 +319,22 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier, tin
 
 @Composable
 internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
+    val iconsOnly = isShortLandscape()
+    // Five labels share one row, so their text stops growing before "Workouts" would be cut off.
+    val labelSize = (12f * minOf(1f, 1.1f / LocalDensity.current.fontScale)).sp
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         shadowElevation = 14.dp,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
     ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Row(
             Modifier
+                .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(horizontal = 4.dp, vertical = if (iconsOnly) 2.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (tab in RhythmTab.entries) {
@@ -350,7 +355,7 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 66.dp)
+                        .heightIn(min = if (iconsOnly) 48.dp else 66.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -359,7 +364,7 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
                             onClick = { onTab(tab.route) },
                         )
                         .semantics { contentDescription = tab.title }
-                        .padding(vertical = 4.dp),
+                        .padding(vertical = if (iconsOnly) 2.dp else 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
@@ -393,10 +398,10 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
                             RhythmIcon(tab.symbol, modifier = Modifier.size(24.dp), tint = iconTint)
                         }
                     }
-                    Text(
+                    if (!iconsOnly) Text(
                         tab.title,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 12.sp,
+                            fontSize = labelSize,
                             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                         ),
                         color = textTint,
@@ -405,6 +410,7 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
                     )
                 }
             }
+        }
         }
     }
 }

@@ -503,15 +503,20 @@ private fun AlderNavigation(
             }
         },
     ) { padding ->
-        NavHost(
-            navController = controller,
-            graph = graph,
-            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
-            enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 16 } },
-            exitTransition = { fadeOut(tween(140)) },
-            popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 16 } },
-            popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(220)) { it / 16 } },
-        )
+        Box(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            NavHost(
+                navController = controller,
+                graph = graph,
+                modifier = Modifier.widthIn(max = maxContentWidth()).fillMaxSize(),
+                enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 16 } },
+                exitTransition = { fadeOut(tween(140)) },
+                popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 16 } },
+                popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(220)) { it / 16 } },
+            )
+        }
     }
 }
 
@@ -622,7 +627,9 @@ private fun PreviewScreen(
                 Button(
                     onClick = onStart,
                     enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 54.dp),
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = if (isShortLandscape()) 6.dp else 12.dp)
+                        .heightIn(min = if (isShortLandscape()) 48.dp else 54.dp),
                 ) { Text(if (busy) "Starting…" else "Start workout", fontWeight = FontWeight.Bold) }
             }
         }

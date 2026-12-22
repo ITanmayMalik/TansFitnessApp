@@ -330,7 +330,7 @@ internal fun TodayScreen(
                                     "${sessionPhase(rx.exercise).title} · ${targetMusclesLabel(rx.exercise)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text("${index + 1}. ${rx.exercise.name}", style = MaterialTheme.typography.titleMedium)

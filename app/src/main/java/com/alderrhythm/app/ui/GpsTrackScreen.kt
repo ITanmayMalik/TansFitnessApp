@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
 import android.Manifest
 import android.content.Context
 import android.location.LocationManager
@@ -75,7 +76,7 @@ internal fun GpsTrackScreen(
     val recording = draft.active
     var hasLocationPermission by remember { mutableStateOf(hasAnyLocation(context)) }
     var previewRequested by rememberSaveable { mutableStateOf(hasLocationPermission) }
-    var locatingOnly by remember { mutableStateOf(false) }
+    var locatingOnly by rememberSaveable { mutableStateOf(false) }
     var preview by remember {
         mutableStateOf(
             if (hasLocationPermission) {
@@ -281,13 +282,8 @@ internal fun GpsTrackScreen(
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        Box(Modifier.fillMaxWidth().height(310.dp)) {
+    val mapPane: @Composable (Modifier) -> Unit = { modifier ->
+        Box(modifier) {
             TrackingMap(
                 points, showMap && !fullScreen, follow,
                 Modifier.fillMaxSize(), interactive = true,
@@ -301,20 +297,16 @@ internal fun GpsTrackScreen(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 42.dp),
             )
         }
-
+    }
+    val controls: @Composable () -> Unit = {
         // Controls and status are below the map, outside the map attribution and gestures.
         Column(
             Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                FilledTonalIconButton(onClick = { fullScreen = true },
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Full-screen map" }) {
-                    RhythmIcon(RhythmSymbol.EXPAND)
-                }
-            }
             // Activity labels keep their natural width and wrap as whole buttons.
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(GpsActivityKind.WALK, GpsActivityKind.BIKE, GpsActivityKind.CUSTOM).forEach { option ->
                     SelectionChip(
@@ -330,8 +322,13 @@ internal fun GpsTrackScreen(
                                 },
                             )
                         },
-                        modifier = Modifier.widthIn(min = 80.dp).heightIn(min = 48.dp),
+                        modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 48.dp),
                     )
+                }
+            }
+                FilledTonalIconButton(onClick = { fullScreen = true },
+                    modifier = Modifier.padding(start = 8.dp).size(48.dp).semantics { contentDescription = "Full-screen map" }) {
+                    RhythmIcon(RhythmSymbol.EXPAND)
                 }
             }
 
@@ -395,6 +392,24 @@ internal fun GpsTrackScreen(
             }
 
             Spacer(Modifier.height(10.dp))
+        }
+    }
+
+    if (isSideBySide()) {
+        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            mapPane(Modifier.weight(1f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { controls() }
+        }
+    } else {
+        val mapHeight = (LocalConfiguration.current.screenHeightDp * 0.38f).coerceIn(200f, 360f).dp
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            mapPane(Modifier.fillMaxWidth().height(mapHeight))
+            controls()
         }
     }
 }

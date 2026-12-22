@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import androidx.compose.ui.text.TextStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -219,34 +220,20 @@ internal fun OnboardingScreen(
     }
 
     BackHandler(enabled = index > 0) { step = steps[index - 1] }
+    val short = isShortScreen()
+    val sideways = isShortLandscape()
 
     if (showGuidance) {
         GuidanceBottomSheet(onDismiss = { showGuidance = false })
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (index > 0) {
-                    IconButton(
-                        onClick = { step = steps[index - 1] },
-                        modifier = Modifier.semantics { contentDescription = "Back" },
-                    ) { RhythmIcon(RhythmSymbol.BACK) }
-                }
-                Spacer(Modifier.weight(1f))
-                if (!isRevisit && index == 0) {
-                    TextButton(onClick = onImport, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import backup") }
-                }
-                if (onCancel != null) {
-                    TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
-                }
-            }
-            // Measured against every possible question so follow-ups never move the bar backwards.
-            val progress by animateFloatAsState((step.ordinal + 1f) / (Step.entries.size + 1), label = "Onboarding progress")
+        // Measured against every possible question so follow-ups never move the bar backwards.
+        val progress by animateFloatAsState((step.ordinal + 1f) / (Step.entries.size + 1), label = "Onboarding progress")
+        val progressBar: @Composable (Modifier) -> Unit = { modifier ->
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
+                modifier = modifier
                     .padding(horizontal = 8.dp)
                     .height(8.dp)
                     .clip(CircleShape)
@@ -254,6 +241,24 @@ internal fun OnboardingScreen(
                 color = PumpCoral,
                 trackColor = MaterialTheme.colorScheme.primaryContainer,
             )
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (short) 0.dp else 8.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = if (short) 48.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (index > 0) {
+                    IconButton(
+                        onClick = { step = steps[index - 1] },
+                        modifier = Modifier.semantics { contentDescription = "Back" },
+                    ) { RhythmIcon(RhythmSymbol.BACK) }
+                }
+                if (sideways) progressBar(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                if (!isRevisit && index == 0) {
+                    TextButton(onClick = onImport, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import backup") }
+                }
+                if (onCancel != null) {
+                    TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+                }
+            }
+            if (!sideways) progressBar(Modifier.fillMaxWidth())
         }
 
         AnimatedContent(
@@ -270,15 +275,15 @@ internal fun OnboardingScreen(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 24.dp, vertical = if (short) 8.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 12.dp),
             ) {
-                if (current !in Step.NAME..Step.BODY_WEIGHT) OnboardingArtwork(current.symbol, when (current) {
+                if (!short && current !in Step.NAME..Step.BODY_WEIGHT) OnboardingArtwork(current.symbol, when (current) {
                     Step.EQUIPMENT, Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.EQUIPMENT_PREFERENCE, Step.STRENGTH -> "Strength, your way" to "overhead-press"
                     Step.DAYS, Step.DAY_PICKER, Step.MINUTES -> "Make time for you" to "arm-circles"
                     else -> "Move at your pace" to "dumbbell-row"
                 })
-                Text(current.question, style = MaterialTheme.typography.headlineLarge)
+                Text(current.question, style = if (short) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge)
                 Text(
                     current.hint,
                     style = MaterialTheme.typography.bodyLarge,
@@ -499,7 +504,7 @@ internal fun OnboardingScreen(
 
         if (!WindowInsets.isImeVisible) Row(
             Modifier.fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp, vertical = if (short) 6.dp else 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -512,7 +517,7 @@ internal fun OnboardingScreen(
                     (step != Step.DAY_PICKER || dayCountOk) &&
                     (step != Step.STRENGTH || strengthSetup.valid(includeBodyWeight = false)),
                 onClick = { advance() },
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                modifier = Modifier.weight(1f).heightIn(min = if (short) 48.dp else 56.dp),
             ) {
                 Text(
                     when {
@@ -565,6 +570,7 @@ private fun Tile(
     selected: Boolean,
     modifier: Modifier = Modifier,
     multi: Boolean = false,
+    titleStyle: TextStyle? = null,
     onClick: () -> Unit,
 ) {
     AnswerSurface(selected, multi, modifier, onClick) {
@@ -573,7 +579,11 @@ private fun Tile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(title, style = if (caption == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium)
+            Text(
+                title,
+                style = titleStyle
+                    ?: if (caption == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
+            )
             caption?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -629,20 +639,32 @@ private fun WeightPicker(
     if (showPairToggle) {
         SegmentedPillBar(listOf("Pairs", "Single"), if (pair) 0 else 1, { pair = it == 0 })
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        choices.forEach { grams ->
-            val owned = stock.firstOrNull { it.grams == grams }
-            val weight = "${format.format(unit.fromGrams(grams))} ${unit.suffix}"
-            Tile(
-                title = if (owned != null && owned.quantity > 1) "$weight ×${owned.quantity}" else weight,
-                caption = owned?.let { if (it.quantity == 2) "Pair owned" else "Single owned" },
-                selected = owned != null && owned.quantity == (if (pair) 2 else 1),
-                modifier = Modifier.width(104.dp),
-                multi = true,
-            ) {
-                val count = if (pair) 2 else 1
-                onChange(if (owned?.quantity == count) stock - owned
-                    else stock.filterNot { it.grams == grams } + WeightStock(grams, count))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // At least three per row, each row filled edge to edge.
+        val columns = ((maxWidth + 10.dp) / 114.dp).toInt().coerceAtLeast(3)
+        val tileWidth = (maxWidth - 10.dp * (columns - 1)) / columns - 0.5.dp
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            choices.forEach { grams ->
+                val owned = stock.firstOrNull { it.grams == grams }
+                val weight = "${format.format(unit.fromGrams(grams))} ${unit.suffix}"
+                Tile(
+                    title = weight,
+                    caption = owned?.let {
+                        when (it.quantity) {
+                            1 -> "Single owned"
+                            2 -> "Pair owned"
+                            else -> "${it.quantity} owned"
+                        }
+                    },
+                    titleStyle = MaterialTheme.typography.titleMedium,
+                    selected = owned != null && owned.quantity == (if (pair) 2 else 1),
+                    modifier = Modifier.width(tileWidth),
+                    multi = true,
+                ) {
+                    val count = if (pair) 2 else 1
+                    onChange(if (owned?.quantity == count) stock - owned
+                        else stock.filterNot { it.grams == grams } + WeightStock(grams, count))
+                }
             }
         }
     }

@@ -73,6 +73,7 @@ internal fun WorkoutScreen(
 ) {
     val configuration = LocalConfiguration.current
     val compact = configuration.screenHeightDp < 740 || configuration.screenWidthDp < 360 || configuration.fontScale > 1.15f
+    val sideways = isShortLandscape()
     var showActions by remember { mutableStateOf(false) }
     val exercises = w.plan.exercises
     val firstOpenSlot = exercises.indices.firstOrNull { slot ->
@@ -447,7 +448,8 @@ internal fun WorkoutScreen(
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Column(
-                    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
+                    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+                        .padding(if (sideways) 8.dp else 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
                 ) {
@@ -457,9 +459,9 @@ internal fun WorkoutScreen(
                         shadowElevation = 10.dp,
                     ) {
                         Column(
-                            Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+                            Modifier.padding(horizontal = 24.dp, vertical = if (sideways) 12.dp else 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (sideways) 6.dp else 14.dp),
                         ) {
                             Text(rx.exercise.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                             Text(
@@ -478,12 +480,12 @@ internal fun WorkoutScreen(
                                 enabled = !busy,
                                 onClick = { starting = true },
                                 shape = CircleShape,
-                                modifier = Modifier.size(164.dp),
+                                modifier = Modifier.size(if (sideways) 104.dp else 164.dp),
                                 contentPadding = PaddingValues(12.dp),
                             ) {
                                 Text("START", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                             }
-                            Text("Tap to begin", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (!sideways) Text("Tap to begin", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                                 TextButton(enabled = !busy, onClick = onBack) { Text("Back to plan") }
                                 TextButton(enabled = !busy, onClick = { showOverviewSheet = true }) { Text("Exercise list") }
@@ -569,18 +571,19 @@ internal fun WorkoutScreen(
             val upNext = exercises[upNextSlot]
             val upNextSet = if (slotComplete) 1 else loggedCount + 1
             Column(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text("REST", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 Text(
                     formatClock(restRemaining),
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 84.sp),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = if (sideways) 56.sp else 84.sp),
                     fontWeight = FontWeight.ExtraBold,
                 )
-                Text("Breathe, shake it out, sip some water.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(28.dp))
+                Text("Breathe, shake it out, sip some water.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(if (sideways) 8.dp else 28.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
@@ -614,25 +617,22 @@ internal fun WorkoutScreen(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedButton(onClick = { timer.start(restRemaining + 15) }, modifier = Modifier.weight(1f).heightIn(min = 54.dp)) { Text("+15 sec") }
+                    OutlinedButton(onClick = { timer.start(restRemaining + 15) }, modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp)) { Text("+15 sec", maxLines = 1) }
                     Button(onClick = { timer.cancel() }, modifier = Modifier.weight(2f).heightIn(min = 54.dp)) { Text("Skip rest", fontWeight = FontWeight.ExtraBold) }
                 }
             }
         } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(
-                    rx.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                )
+            val moveName: @Composable () -> Unit = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (sideways) 0.dp else 8.dp)) {
+                    Text(
+                        rx.exercise.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
-
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+            val setCard: @Composable () -> Unit = {
             // What to do, in plain numbers: sets, one target, weight, rest.
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -640,7 +640,7 @@ internal fun WorkoutScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
             ) {
                 Column(
-                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
+                    Modifier.padding(horizontal = 16.dp, vertical = if (sideways) 4.dp else 12.dp).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -683,16 +683,8 @@ internal fun WorkoutScreen(
                     }
                 }
             }
-
-            AnimatedCoachCard(
-                exerciseId = rx.exercise.id,
-                exerciseName = rx.exercise.name,
-                reducedMotion = reducedMotion,
-                modifier = Modifier.weight(1f),
-                fillAvailableSpace = true,
-                paused = !readyToExercise,
-            )
-
+            }
+            val moveActions: @Composable () -> Unit = {
             if (compact) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isTimed && readyToExercise && working && timedLeft > 0) {
@@ -780,16 +772,15 @@ internal fun WorkoutScreen(
                 onDismissRequest = { showForm = false }, title = { Text(rx.exercise.name) },
                 text = { Text(rx.exercise.directions) },
                 confirmButton = { TextButton(onClick = { showForm = false }) { Text("Close") } })
-
-        }
-
+            }
+            val primaryAction: @Composable () -> Unit = {
         // Fixed Primary Bottom CTA
         Surface(tonalElevation = 4.dp, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                    .padding(horizontal = 20.dp, vertical = if (sideways) 4.dp else 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 when {
@@ -824,7 +815,46 @@ internal fun WorkoutScreen(
                     ) { Text("End & save workout") }
                 }
             }
-        }
+            }
+            }
+            val demo: @Composable (Modifier) -> Unit = { modifier ->
+                AnimatedCoachCard(
+                    exerciseId = rx.exercise.id,
+                    exerciseName = rx.exercise.name,
+                    reducedMotion = reducedMotion,
+                    modifier = modifier,
+                    fillAvailableSpace = true,
+                    paused = !readyToExercise,
+                )
+            }
+            if (isSideBySide()) {
+                // Held sideways: the demo keeps the full height and the controls scroll beside it.
+                Row(Modifier.weight(1f).fillMaxWidth().padding(top = 4.dp)) {
+                    demo(Modifier.weight(1.1f).fillMaxHeight().padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Column(
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            moveName()
+                            setCard()
+                            moveActions()
+                        }
+                        primaryAction()
+                    }
+                }
+            } else {
+                moveName()
+                Column(
+                    Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    setCard()
+                    demo(Modifier.weight(1f))
+                    moveActions()
+                }
+                primaryAction()
+            }
         }
     }
 
@@ -914,8 +944,10 @@ internal fun WorkoutScreen(
                 Surface(
                     onClick = { starting = false },
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .offset(y = 148.dp),
+                        // Below the ring when there is height for it, beside it when there is not.
+                        .align(if (sideways) Alignment.CenterEnd else Alignment.Center)
+                        .padding(end = if (sideways) 40.dp else 0.dp)
+                        .offset(y = if (sideways) 0.dp else 148.dp),
                     shape = RoundedCornerShape(999.dp),
                     color = Color(0xE012101D),
                 ) {
