@@ -67,6 +67,8 @@ internal fun ProfileScreen(
     var days by rememberSaveable(initial.daysPerWeek) { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS)) }
     var trainDays by rememberSaveable(initial.daysPerWeek, initial.trainingDays) { mutableStateOf(WeekSchedule.effectiveDays(initial).toList()) }
     var difficulty by rememberSaveable(initial.difficulty, initial.experience) { mutableIntStateOf(initial.level()) }
+    var workoutStyle by rememberSaveable(initial.workoutStyle) { mutableStateOf(initial.workoutStyle) }
+    var equipmentPreference by rememberSaveable(initial.equipmentPreference) { mutableStateOf(initial.equipmentPreference) }
     var minutes by rememberSaveable(initial.minutesPerSession) { mutableIntStateOf(initial.minutesPerSession.coerceIn(5, 120)) }
     var customMinText by rememberSaveable(initial.minutesPerSession) { mutableStateOf(initial.minutesPerSession.toString()) }
     var rest by rememberSaveable(initialRest) { mutableIntStateOf(initialRest.coerceIn(15, 120)) }
@@ -83,6 +85,7 @@ internal fun ProfileScreen(
     var kettlebells by remember(initial.equipment.kettlebells) { mutableStateOf(initial.equipment.kettlebells) }
     var bands by rememberSaveable(initial.equipment.bands) { mutableStateOf(initial.equipment.bands.toList()) }
     var bench by rememberSaveable(initial.equipment.bench) { mutableStateOf(initial.equipment.bench) }
+    var hasBarbell by rememberSaveable(initial.equipment.barbellGrams) { mutableStateOf(initial.equipment.barbellGrams != null) }
     var bike by rememberSaveable(initial.equipment.machines) { mutableStateOf(Machine.STATIONARY_BIKE in initial.equipment.machines) }
 
     var newWeightText by rememberSaveable { mutableStateOf("") }
@@ -173,9 +176,9 @@ internal fun ProfileScreen(
             SectionBack("Profile") { section = null }
             Text("Settings", style = MaterialTheme.typography.headlineLarge)
             ProfilePanel("Training", compact = true) {
-                ProfileMenuRow("Schedule & daily goals", "Training days, session length, rest & steps") { section = "Schedule & daily goals" }
+                ProfileMenuRow("Schedule & daily goals", "Workout style, days, session length & goals") { section = "Schedule & daily goals" }
                 HorizontalDivider()
-                ProfileMenuRow("Equipment & weights", "Manage the equipment you own") { section = "Owned equipment & weights" }
+                ProfileMenuRow("Equipment & weights", "Weights, barbell & equipment preference") { section = "Owned equipment & weights" }
                 HorizontalDivider()
                 ProfileMenuRow("Strength baseline", "Starting weights & one-rep max") { section = "Strength baseline" }
                 HorizontalDivider()
@@ -273,6 +276,18 @@ internal fun ProfileScreen(
                         },
                         enabled = !busy,
                         label = { Text(name) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Text("Workout style", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                WorkoutStyle.entries.forEach { style ->
+                    SelectionChip(
+                        selected = workoutStyle == style,
+                        onClick = { workoutStyle = style },
+                        enabled = !busy,
+                        label = { Text(label(style)) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )
                 }
@@ -399,6 +414,36 @@ internal fun ProfileScreen(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text("+ Add weight") }
             }
+            Text("Quick add ${if (addAsKb) "kettlebell" else "dumbbell"}", style = MaterialTheme.typography.labelLarge)
+            val quickPresets = if (unit == WeightUnit.LB) listOf(5, 10, 15, 20, 25, 30) else listOf(2, 5, 8, 10, 12, 16)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                quickPresets.forEach { preset ->
+                    val grams = unit.toGrams(preset.toDouble())
+                    val list = if (addAsKb) kettlebells else dumbbells
+                    val owned = list.any { it.grams == grams }
+                    SelectionChip(
+                        selected = owned,
+                        onClick = {
+                            val qty = if (addAsKb) 1 else 2
+                            val next = if (owned) list.filterNot { it.grams == grams } else list + WeightStock(grams, qty)
+                            if (addAsKb) kettlebells = next else dumbbells = next
+                        },
+                        label = { Text("$preset ${unit.suffix}") },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            Text("Equipment preference", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                EquipmentPreference.entries.forEach { pref ->
+                    SelectionChip(
+                        selected = equipmentPreference == pref,
+                        onClick = { equipmentPreference = pref },
+                        label = { Text(label(pref)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
             Text("Resistance bands", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BandStrength.entries.forEach { band ->
@@ -411,6 +456,7 @@ internal fun ProfileScreen(
                     )
                 }
             }
+            Toggle("Home barbell", hasBarbell) { hasBarbell = it }
             Toggle("Sturdy bench", bench) { bench = it }
             Toggle("Stationary bike", bike) { bike = it }
         }
@@ -507,6 +553,8 @@ internal fun ProfileScreen(
                     daysPerWeek = days.coerceIn(1, WeekSchedule.MAX_SESSIONS),
                     trainingDays = trainDays.toSet(),
                     difficulty = difficulty,
+                    workoutStyle = workoutStyle,
+                    equipmentPreference = equipmentPreference,
                     trainingScore = if (difficulty != initial.level() || experience != initial.experience)
                         difficultyPreset(difficulty) else initial.trainingScore,
                     tweak = if (difficulty != initial.level()) 0 else initial.tweak,
@@ -523,6 +571,9 @@ internal fun ProfileScreen(
                     equipment = initial.equipment.copy(
                         dumbbells = dumbbells,
                         kettlebells = kettlebells,
+                        barbellGrams = if (hasBarbell) {
+                            initial.equipment.barbellGrams ?: unit.toGrams(if (unit == WeightUnit.LB) 45.0 else 20.0)
+                        } else null,
                         bands = bands.toSet(),
                         bench = bench,
                         machines = (initial.equipment.machines - Machine.STATIONARY_BIKE) +

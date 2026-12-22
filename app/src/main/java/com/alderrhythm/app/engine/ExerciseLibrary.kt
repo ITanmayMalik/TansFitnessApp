@@ -209,11 +209,48 @@ private val targetedMovements = listOf(
 
 internal val movements: List<Movement> = baseMovements + progressiveMovements + activeDrills + targetedMovements
 
+/** Extra curated cool-down stretches reused from the 200-movement catalog so longer sessions get 2 cool-downs. */
+internal val extraCoolDownMovements: List<Movement> = listOf(
+    movement("Childs_Pose", "Child's Pose", Focus.MOBILITY,
+        "Kneel with toes together and hips back toward your heels. Reach arms forward gently and take slow breaths to release your back and shoulders.",
+        Joint.KNEE, Joint.HIP, Joint.SHOULDER,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Shoulder_Stretch", "Shoulder Stretch", Focus.MOBILITY,
+        "Draw one arm gently across your chest while keeping your shoulder relaxed down. Hold with steady breaths, then switch sides halfway.",
+        Joint.SHOULDER,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Hamstring_Stretch", "Hamstring Stretch", Focus.MOBILITY,
+        "Extend one leg slightly forward with toes up and hinge gently at the hips with a long spine. Switch sides halfway.",
+        Joint.BACK, Joint.HIP, Joint.KNEE,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+)
+
+/** Extra curated kettlebell exercises reused from the 200-movement catalog for gear-focused plans. */
+internal val extraEquipmentMovements: List<Movement> = listOf(
+    movement("Kettlebell_Halo", "Kettlebell Halo", Focus.PUSH,
+        "Hold the kettlebell by the horns in front of your chest. Slowly circle it close around your head while keeping your ribs down, alternating directions.",
+        *upper, gear = Gear.KETTLEBELL, rank = 1, added = true),
+    movement("One-Arm_Kettlebell_Floor_Press", "One-Arm Kettlebell Floor Press", Focus.PUSH,
+        "Lie on your back with knees bent and one kettlebell racked above your shoulder. Press straight up, then lower until your upper arm rests gently on the floor.",
+        *upper, Joint.BACK, gear = Gear.KETTLEBELL, rank = 2, added = true),
+    movement("Two-Arm_Kettlebell_Military_Press", "Two-Arm Kettlebell Military Press", Focus.PUSH,
+        "Stand tall with kettlebells racked at your shoulders and ribs down. Press both weights overhead smoothly, then lower with control.",
+        *upper, Joint.BACK, gear = Gear.KETTLEBELL, pieces = 2, rank = 2, added = true),
+    movement("One-Arm_Kettlebell_Row", "One-Arm Kettlebell Row", Focus.PULL,
+        "Support your free hand on a sturdy surface or thigh with a long spine. Pull the kettlebell elbow toward your ribs, then lower smoothly. The target is per side.",
+        *upper, Joint.BACK, gear = Gear.KETTLEBELL, rank = 2, added = true),
+)
+
 internal fun movementById(id: String): Movement? = movements.firstOrNull { it.exercise.id == id }
+
+internal fun plannableMovementById(id: String): Movement? =
+    movementById(id)
+        ?: extraCoolDownMovements.firstOrNull { it.exercise.id == id }
+        ?: extraEquipmentMovements.firstOrNull { it.exercise.id == id }
 
 internal fun sessionPhase(exercise: Exercise): SessionPhase = when (exercise.id) {
     "warmup-march", "arm-circles", "glute-bridge" -> SessionPhase.WARM_UP
-    "cooldown-stretch" -> SessionPhase.COOL_DOWN
+    "cooldown-stretch", "Childs_Pose", "Shoulder_Stretch", "Hamstring_Stretch" -> SessionPhase.COOL_DOWN
     else -> when (exercise.focus) {
         Focus.LOWER_BODY, Focus.PUSH, Focus.PULL -> SessionPhase.STRENGTH
         Focus.CARDIO -> SessionPhase.CARDIO
@@ -229,7 +266,10 @@ internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id)
     "glute-bridge", "dumbbell-rdl" -> "Glutes, Hamstrings & Hips"
     "standing-calf-raise", "standing-ankle-rock" -> "Calves & Ankles"
     "dumbbell-bench", "dumbbell-floor", "wall-press", "incline-push", "band-press" -> "Chest, Shoulders & Arms"
-    "overhead-press" -> "Shoulders & Triceps"
+    "overhead-press", "Two-Arm_Kettlebell_Military_Press" -> "Shoulders & Triceps"
+    "Kettlebell_Halo" -> "Shoulders, Upper Back & Core"
+    "One-Arm_Kettlebell_Floor_Press" -> "Chest, Shoulders & Triceps"
+    "One-Arm_Kettlebell_Row" -> "Upper Back, Lats & Biceps"
     "band-pull", "band-row", "dumbbell-row", "one-arm-standing-row" -> "Upper Back & Posture"
     "barbell-curl" -> "Biceps & Forearms"
     "tandem", "single-leg-reach" -> "Core, Hips & Balance"
@@ -241,6 +281,9 @@ internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id)
     "superman" -> "Back, Glutes & Posture"
     "plank", "bird-dog" -> "Core & Stability"
     "cooldown-stretch" -> "Calves, Chest & Recovery"
+    "Childs_Pose" -> "Back, Hips & Shoulders"
+    "Shoulder_Stretch" -> "Shoulders & Upper Back"
+    "Hamstring_Stretch" -> "Hamstrings & Lower Back"
     "bike", "walk" -> "Heart & Endurance"
     else -> when (exercise.focus) {
         Focus.LOWER_BODY -> "Glutes, Quads & Hips"

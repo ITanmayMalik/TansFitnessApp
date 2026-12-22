@@ -296,11 +296,15 @@ function createServiceDotElement(saved) {
   return wrap;
 }
 
-window.oliveResizeTo = function (height) {
-  if (!height || height === lastResizeHeight) return;
+window.oliveResizeTo = function (height, force) {
+  if (!height) return;
+  if (!force && height === lastResizeHeight) return;
   lastResizeHeight = height;
   mapEl.style.height = height + 'px';
-  if (mbMap) mbMap.resize();
+  if (mbMap) {
+    mbMap.resize();
+    if (mbMap.triggerRepaint) mbMap.triggerRepaint();
+  }
 };
 
 window.oliveReportMapCenter = function () {
@@ -669,11 +673,13 @@ function startMap() {
 
   function onUserCameraGesture(ev) {
     if (!ev || !ev.originalEvent) return;
-    if (followEnabled || headingUp) {
+    const wasFitnessFollowing = typeof fitnessFollow !== 'undefined' && fitnessFollow === true;
+    if (followEnabled || headingUp || wasFitnessFollowing) {
       followEnabled = false;
       followCloseMode = false;
       followFocusPending = false;
       headingUp = false;
+      if (typeof fitnessFollow !== 'undefined') fitnessFollow = false;
       stopHeadingCameraLoop();
       window.OliveMapCamera?.onUserGesture();
     }

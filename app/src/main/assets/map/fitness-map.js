@@ -2,11 +2,10 @@
 let fitnessPending = null;
 let fitnessFollow = null;
 let fitnessRecenter = null;
-let fitnessAlwaysCenter = false;
 let fitnessFitted = false;
 let fitnessHadPosition = false;
 let fitnessLastCentered = null;
-let fitnessZoomListenerBound = false;
+let fitnessGestureBound = false;
 
 function fitnessRouteGeometry(route) {
   const segments = [];
@@ -23,43 +22,27 @@ function fitnessRouteGeometry(route) {
   };
 }
 
-function fitnessSnapToCenter(lat, lon, smooth) {
-  if (!mbMap) return;
-  const targetZoom = Math.max(15.5, mbMap.getZoom());
-  if (smooth) {
-    mbMap.easeTo({ center: [lon, lat], zoom: targetZoom, duration: 350 });
-  } else {
-    mbMap.jumpTo({ center: [lon, lat] });
-  }
-  fitnessLastCentered = [lat, lon];
-}
-
-function fitnessBindAlwaysCenterZoom() {
-  if (!mbMap || fitnessZoomListenerBound) return;
-  fitnessZoomListenerBound = true;
-  mbMap.on('zoomend', function() {
-    if (fitnessAlwaysCenter && fitnessLastCentered) {
-      mbMap.jumpTo({ center: [fitnessLastCentered[1], fitnessLastCentered[0]] });
+function fitnessBindGestures() {
+  if (!mbMap || fitnessGestureBound) return;
+  fitnessGestureBound = true;
+  const stopFollow = function(ev) {
+    if (ev && ev.originalEvent) {
+      fitnessFollow = false;
     }
-  });
+  };
+  mbMap.on('dragstart', stopFollow);
+  mbMap.on('rotatestart', stopFollow);
 }
 
-window.fitnessUpdate = function(route, position, following, recenter, alwaysCenter) {
-  fitnessPending = [route, position, following, recenter, !!alwaysCenter];
+window.fitnessUpdate = function(route, position, following, recenter) {
+  fitnessPending = [route, position, following, recenter];
   if (!mbMap || !styleLoaded) return;
-  fitnessBindAlwaysCenterZoom();
-  const lockCenter = !!alwaysCenter;
+  fitnessBindGestures();
+  mbMap.dragPan.enable();
+
   const current = position || route[route.length - 1];
   const firstPosition = !!current && !fitnessHadPosition;
   fitnessHadPosition = !!current;
-  fitnessAlwaysCenter = lockCenter;
-
-  // When location permission is granted, keep the user locked dead-center while allowing pinch-to-zoom.
-  if (lockCenter && current) {
-    mbMap.dragPan.disable();
-  } else {
-    mbMap.dragPan.enable();
-  }
 
   window.oliveSetPoints(current ? [{
     uid: 'fitness-self', name: 'Your position', label: 'Your position',
@@ -70,35 +53,42 @@ window.fitnessUpdate = function(route, position, following, recenter, alwaysCent
   const source = mbMap.getSource('olive-route-source');
   if (source) source.setData(fitnessRouteGeometry(route));
 
-  if (lockCenter && current) {
-    window.oliveSetFollow(true, 'fitness-self', false);
-    const moved = !fitnessLastCentered
-      ? Infinity
-      : haversineMeters(fitnessLastCentered[0], fitnessLastCentered[1], current[0], current[1]);
-    if (firstPosition || fitnessRecenter !== recenter || moved > 2) {
-      fitnessSnapToCenter(current[0], current[1], firstPosition || fitnessRecenter !== recenter || moved > 8);
+  if (following && current) {
+    const recenterTriggered = firstPosition || fitnessRecenter !== recenter || fitnessFollow !== true;
+    if (recenterTriggered) {
+      window.oliveSetFollow(true, 'fitness-self', false);
+      mbMap.easeTo({
+        center: [current[1], current[0]],
+        zoom: Math.max(15.5, mbMap.getZoom()),
+        duration: 350
+      });
+      fitnessLastCentered = [current[0], current[1]];
     } else {
-      const c = mbMap.getCenter();
-      if (haversineMeters(c.lat, c.lng, current[0], current[1]) > 1.5) {
-        mbMap.jumpTo({ center: [current[1], current[0]] });
+      const moved = !fitnessLastCentered
+        ? Infinity
+        : haversineMeters(fitnessLastCentered[0], fitnessLastCentered[1], current[0], current[1]);
+      if (moved > 1.5) {
+        if (moved > 8) {
+          mbMap.easeTo({ center: [current[1], current[0]], duration: 300 });
+        } else {
+          mbMap.jumpTo({ center: [current[1], current[0]] });
+        }
+        fitnessLastCentered = [current[0], current[1]];
       }
     }
-    fitnessFollow = true;
-    fitnessRecenter = recenter;
   } else {
-    if (fitnessFollow !== following || fitnessRecenter !== recenter || firstPosition) {
-      window.oliveSetFollow(following, 'fitness-self', false);
-      if (following && current) {
-        fitnessSnapToCenter(current[0], current[1], true);
-      }
-      fitnessFollow = following;
-      fitnessRecenter = recenter;
+    if (fitnessFollow !== false) {
+      window.oliveSetFollow(false, 'fitness-self', false);
     }
-    if (!following && !fitnessFitted && (route.length || current)) {
-      fitLngLatPoints(route.length ? route.map(p => [p[1], p[0]]) : [[current[1], current[0]]], 16, 36);
+    if (!fitnessFitted && !firstPosition && !hasInitialCenter && route.length) {
+      fitLngLatPoints(route.map(p => [p[1], p[0]]), 16, 36);
       fitnessFitted = true;
     }
   }
+
+  fitnessFollow = !!following;
+  fitnessRecenter = recenter;
+
   if (!route.length && !current) {
     fitnessFitted = false;
     fitnessLastCentered = null;
@@ -108,6 +98,6 @@ window.fitnessUpdate = function(route, position, following, recenter, alwaysCent
 if (mbMap) mbMap.on('style.load', function() {
   fitnessFitted = false;
   fitnessFollow = null;
-  fitnessBindAlwaysCenterZoom();
+  fitnessBindGestures();
   if (fitnessPending) window.fitnessUpdate(...fitnessPending);
 });

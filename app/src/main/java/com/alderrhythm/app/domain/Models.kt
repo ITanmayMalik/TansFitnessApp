@@ -86,6 +86,25 @@ data class ExercisePreference(
 )
 
 @Serializable
+enum class WorkoutStyle {
+    BALANCED,
+    STRENGTH,
+    FULL_BODY,
+    UPPER_LOWER,
+    CORE_MOBILITY,
+    CARDIO_CONDITIONING,
+}
+
+@Serializable
+enum class EquipmentPreference {
+    BALANCED,
+    MORE_EQUIPMENT,
+    MORE_DUMBBELLS,
+    MORE_KETTLEBELLS,
+    MOSTLY_BODYWEIGHT,
+}
+
+@Serializable
 data class Profile(
     val stage: MenopauseStage = MenopauseStage.UNSURE,
     val age: AgeRange = AgeRange.PREFER_NOT_TO_SAY,
@@ -107,6 +126,8 @@ data class Profile(
     val strength: StrengthProfile = StrengthProfile(),
     val preferredLoads: Map<String, Load> = emptyMap(),
     val exercisePreferences: Map<String, ExercisePreference> = emptyMap(),
+    val workoutStyle: WorkoutStyle = WorkoutStyle.BALANCED,
+    val equipmentPreference: EquipmentPreference = EquipmentPreference.BALANCED,
 )
 
 @Serializable

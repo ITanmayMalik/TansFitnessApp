@@ -57,6 +57,7 @@ private enum class Step(val question: String, val hint: String, val symbol: Rhyt
     DAY_PICKER("Which days do you want to train?", "The days you leave out are your days off.", RhythmSymbol.CALENDAR),
     MINUTES("How long should a session be?", "Short sessions count too.", RhythmSymbol.CLOCK),
     DIFFICULTY("How hard should workouts be?", "You can change this any time, and we adjust after each workout.", RhythmSymbol.BOLT),
+    WORKOUT_STYLE("What kind of workouts do you want?", "Your weekly plan will be built around this focus.", RhythmSymbol.FLAME),
     HEALTH("Anything we should work around?", "Select all that apply.", RhythmSymbol.HEART),
     BONE_CLEARANCE("Has a clinician cleared you for light impact?", "Until then, plans stay low impact.", RhythmSymbol.CHECK),
     HEART_CLEARANCE("Has a clinician cleared you to exercise?", "Workouts stay locked until you have clearance.", RhythmSymbol.HEART),
@@ -66,6 +67,7 @@ private enum class Step(val question: String, val hint: String, val symbol: Rhyt
     DUMBBELL_WEIGHTS("Which dumbbells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     KETTLEBELL_WEIGHTS("Which kettlebells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     BAND_STRENGTHS("Which band strengths do you own?", "Select all that apply.", RhythmSymbol.CHECK),
+    EQUIPMENT_PREFERENCE("How much do you want to use equipment?", "Tell us if you want more dumbbells, more kettlebells, more equipment overall, or a balanced mix.", RhythmSymbol.STAR),
     NAME("What should we call you?", "Choose the name that appears on your profile.", RhythmSymbol.PERSON),
     AGE("How old are you?", "Spin the wheel to choose your age.", RhythmSymbol.CALENDAR),
     HEIGHT("How tall are you?", "Choose your units, then spin the wheel.", RhythmSymbol.PERSON),
@@ -111,6 +113,8 @@ internal fun OnboardingScreen(
     }
     var difficultyChoice by rememberSaveable { mutableIntStateOf(initial.difficulty ?: -1) }
     val difficulty = if (difficultyChoice >= 0) difficultyChoice else experience.suggestedLevel()
+    var workoutStyle by rememberSaveable { mutableStateOf(initial.workoutStyle) }
+    var equipmentPreference by rememberSaveable { mutableStateOf(initial.equipmentPreference) }
     val dayCountOk = trainDays.size in WeekSchedule.minDaysFor(days)..minOf(days, 7)
     var minutes by rememberSaveable { mutableIntStateOf(initial.minutesPerSession.coerceIn(5, 120)) }
     val presetMinutes = listOf(5, 10, 15, 20, 25, 30, 45, 60)
@@ -174,6 +178,8 @@ internal fun OnboardingScreen(
         strength = strengthSetup.strengthProfile(initial.strength),
         preferredLoads = initial.preferredLoads,
         exercisePreferences = initial.exercisePreferences,
+        workoutStyle = workoutStyle,
+        equipmentPreference = equipmentPreference,
         minutesPerSession = minutes.coerceIn(5, 120),
         unit = unit,
         health = HealthFlags(
@@ -268,7 +274,7 @@ internal fun OnboardingScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (current !in Step.NAME..Step.BODY_WEIGHT) OnboardingArtwork(current.symbol, when (current) {
-                    Step.EQUIPMENT, Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.STRENGTH -> "Strength, your way" to "overhead-press"
+                    Step.EQUIPMENT, Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.EQUIPMENT_PREFERENCE, Step.STRENGTH -> "Strength, your way" to "overhead-press"
                     Step.DAYS, Step.DAY_PICKER, Step.MINUTES -> "Make time for you" to "arm-circles"
                     else -> "Move at your pace" to "dumbbell-row"
                 })
@@ -336,6 +342,15 @@ internal fun OnboardingScreen(
                         Option("Steady", "A mix of bodyweight and light-to-moderate weights", difficulty == 1) { difficultyChoice = 1 }
                         Option("Challenging", "Gym-style lifts, 3 sets, heavier owned weights", difficulty == 2) { difficultyChoice = 2 }
                         Option("Advanced", "Barbell and heavy compound lifts, 4 sets", difficulty == 3) { difficultyChoice = 3 }
+                    }
+
+                    Step.WORKOUT_STYLE -> {
+                        Option("Balanced mix", "Well-rounded mix of strength, core, balance and mobility", workoutStyle == WorkoutStyle.BALANCED) { workoutStyle = WorkoutStyle.BALANCED }
+                        Option("Strength focus", "Prioritize compound pushing, pulling and leg strength", workoutStyle == WorkoutStyle.STRENGTH) { workoutStyle = WorkoutStyle.STRENGTH }
+                        Option("Full body", "Train lower body, push, pull and core every session", workoutStyle == WorkoutStyle.FULL_BODY) { workoutStyle = WorkoutStyle.FULL_BODY }
+                        Option("Upper & lower split", "Alternate focused upper body and lower body days", workoutStyle == WorkoutStyle.UPPER_LOWER) { workoutStyle = WorkoutStyle.UPPER_LOWER }
+                        Option("Core & mobility", "Extra focus on core control, balance and joint ease", workoutStyle == WorkoutStyle.CORE_MOBILITY) { workoutStyle = WorkoutStyle.CORE_MOBILITY }
+                        Option("Cardio & conditioning", "Blend steady cardio with strength and core work", workoutStyle == WorkoutStyle.CARDIO_CONDITIONING) { workoutStyle = WorkoutStyle.CARDIO_CONDITIONING }
                     }
 
                     Step.MINUTES -> {
@@ -419,13 +434,35 @@ internal fun OnboardingScreen(
                         Option(label(u), null, unit == u) { unit = u }
                     }
 
-                    Step.DUMBBELL_WEIGHTS -> WeightPicker(unit, dumbbells, pairs = true) { dumbbells = it }
+                    Step.DUMBBELL_WEIGHTS -> WeightPicker(unit, dumbbells, showPairToggle = true, defaultPair = true) { dumbbells = it }
 
-                    Step.KETTLEBELL_WEIGHTS -> WeightPicker(unit, kettlebells, pairs = false) { kettlebells = it }
+                    Step.KETTLEBELL_WEIGHTS -> WeightPicker(unit, kettlebells, showPairToggle = true, defaultPair = false) { kettlebells = it }
 
                     Step.BAND_STRENGTHS -> BandStrength.entries.forEach { band ->
                         Option(label(band), null, band in bands, multi = true) {
                             bands = if (band in bands) bands - band else bands + band
+                        }
+                    }
+
+                    Step.EQUIPMENT_PREFERENCE -> {
+                        Option("Balanced mix", "Blend bodyweight and your owned equipment", equipmentPreference == EquipmentPreference.BALANCED) { equipmentPreference = EquipmentPreference.BALANCED }
+                        Option("More equipment", "Favor dumbbells, kettlebells, bands and barbell whenever available", equipmentPreference == EquipmentPreference.MORE_EQUIPMENT) { equipmentPreference = EquipmentPreference.MORE_EQUIPMENT }
+                        Option("More dumbbells", "Build more of your session around dumbbells", equipmentPreference == EquipmentPreference.MORE_DUMBBELLS) { equipmentPreference = EquipmentPreference.MORE_DUMBBELLS }
+                        Option("More kettlebells", "Build more of your session around kettlebells", equipmentPreference == EquipmentPreference.MORE_KETTLEBELLS) { equipmentPreference = EquipmentPreference.MORE_KETTLEBELLS }
+                        Option("Mostly bodyweight", "Keep most moves equipment-free even if you own gear", equipmentPreference == EquipmentPreference.MOSTLY_BODYWEIGHT) { equipmentPreference = EquipmentPreference.MOSTLY_BODYWEIGHT }
+                        if (equipmentPreference == EquipmentPreference.MORE_DUMBBELLS && EquipKind.DUMBBELLS !in selectedEquip) {
+                            Text(
+                                "Go back to select dumbbells, or add them later in Profile to unlock more dumbbell moves.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (equipmentPreference == EquipmentPreference.MORE_KETTLEBELLS && EquipKind.KETTLEBELLS !in selectedEquip) {
+                            Text(
+                                "Go back to select kettlebells, or add them later in Profile to unlock more kettlebell moves.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                     Step.NAME -> OnboardingNameCard(personName) { personName = it.take(80) }
@@ -573,16 +610,23 @@ private fun AnswerSurface(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WeightPicker(unit: WeightUnit, stock: List<WeightStock>, pairs: Boolean, onChange: (List<WeightStock>) -> Unit) {
-    var pair by rememberSaveable { mutableStateOf(pairs) }
+private fun WeightPicker(
+    unit: WeightUnit,
+    stock: List<WeightStock>,
+    showPairToggle: Boolean,
+    defaultPair: Boolean,
+    onChange: (List<WeightStock>) -> Unit,
+) {
+    var pair by rememberSaveable { mutableStateOf(defaultPair) }
     var text by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val format = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
-    val presets = if (unit == WeightUnit.LB) listOf(2, 3, 5, 8, 10, 12, 15, 20, 25) else listOf(1, 2, 3, 4, 5, 6, 8, 10, 12)
+    val presets = if (unit == WeightUnit.LB) listOf(2, 3, 5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50)
+        else listOf(1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24)
     // Owned weights outside the presets stay visible so they can be removed.
     val choices = (presets.map { unit.toGrams(it.toDouble()) } + stock.map { it.grams }).distinct().sorted()
 
-    if (pairs) {
+    if (showPairToggle) {
         SegmentedPillBar(listOf("Pairs", "Single"), if (pair) 0 else 1, { pair = it == 0 })
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

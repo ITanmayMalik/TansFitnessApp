@@ -65,6 +65,7 @@ private class FitnessMapGesture(private val onGesture: () -> Unit) {
 private object OliveMapSession {
     var webView: WebView? = null
     var contextWrapper: MutableContextWrapper? = null
+    var activeOwner: Any? = null
     var token: String? = null
     var ready: Boolean = false
     var failed: Boolean = false
@@ -72,6 +73,32 @@ private object OliveMapSession {
     var onFailedChange: ((Boolean) -> Unit)? = null
     var onUserGesture: (() -> Unit)? = null
     var latestCommand: String = ""
+
+    fun attachOwner(
+        owner: Any,
+        hostContext: Context,
+        onReady: (Boolean) -> Unit,
+        onFailed: (Boolean) -> Unit,
+        onGesture: () -> Unit,
+        command: String,
+    ) {
+        activeOwner = owner
+        latestCommand = command
+        onReadyChange = onReady
+        onFailedChange = onFailed
+        onUserGesture = onGesture
+        contextWrapper?.baseContext = hostContext
+    }
+
+    fun releaseOwner(owner: Any, appContext: Context) {
+        if (activeOwner !== owner) return
+        activeOwner = null
+        onReadyChange = null
+        onFailedChange = null
+        onUserGesture = null
+        contextWrapper?.baseContext = appContext
+        (webView?.parent as? ViewGroup)?.removeView(webView)
+    }
 
     fun destroy() {
         webView?.let { wv ->
@@ -82,6 +109,7 @@ private object OliveMapSession {
         }
         webView = null
         contextWrapper = null
+        activeOwner = null
         token = null
         ready = false
         failed = false
@@ -89,14 +117,18 @@ private object OliveMapSession {
 
     @SuppressLint("SetJavaScriptEnabled")
     fun obtain(
+        owner: Any,
         hostContext: Context,
         mapboxToken: String,
         initialCenter: GpsPoint?,
     ): WebView {
+        activeOwner = owner
         val existing = webView
         if (existing != null && token == mapboxToken && !failed) {
             contextWrapper?.baseContext = hostContext
             (existing.parent as? ViewGroup)?.removeView(existing)
+            existing.onResume()
+            existing.resumeTimers()
             return existing
         }
         destroy()
@@ -231,10 +263,10 @@ internal fun OliveBranchMap(
     livePosition: GpsPoint? = null,
     accuracyMeters: Float? = null,
     recenterRequest: Int = 0,
-    alwaysCenter: Boolean = false,
     onUserGesture: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val owner = remember { Any() }
     var failed by remember { mutableStateOf(OliveMapSession.token == token && OliveMapSession.failed) }
     var ready by remember { mutableStateOf(OliveMapSession.token == token && OliveMapSession.ready) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -248,13 +280,17 @@ internal fun OliveBranchMap(
             JSONArray().put(it.lat).put(it.lon).put(accuracyMeters?.toDouble() ?: org.json.JSONObject.NULL).toString()
         } ?: "null"
     }
-    val command = "window.fitnessUpdate&&window.fitnessUpdate($route,$position,$follow,$recenterRequest,$alwaysCenter);"
+    val command = "window.fitnessUpdate&&window.fitnessUpdate($route,$position,$follow,$recenterRequest);"
 
     SideEffect {
-        OliveMapSession.latestCommand = command
-        OliveMapSession.onReadyChange = { ready = it }
-        OliveMapSession.onFailedChange = { failed = it }
-        OliveMapSession.onUserGesture = { currentGesture() }
+        OliveMapSession.attachOwner(
+            owner = owner,
+            hostContext = context,
+            onReady = { ready = it },
+            onFailed = { failed = it },
+            onGesture = { currentGesture() },
+            command = command,
+        )
     }
 
     LaunchedEffect(attempt) {
@@ -266,13 +302,9 @@ internal fun OliveBranchMap(
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(owner) {
         onDispose {
-            OliveMapSession.onReadyChange = null
-            OliveMapSession.onFailedChange = null
-            OliveMapSession.onUserGesture = null
-            OliveMapSession.contextWrapper?.baseContext = context.applicationContext
-            (OliveMapSession.webView?.parent as? ViewGroup)?.removeView(OliveMapSession.webView)
+            OliveMapSession.releaseOwner(owner, context.applicationContext)
         }
     }
 
@@ -281,11 +313,18 @@ internal fun OliveBranchMap(
             AndroidView(
                 modifier = Modifier.matchParentSize(),
                 factory = { ctx ->
-                    OliveMapSession.obtain(ctx, token, livePosition ?: points.lastOrNull()).also { wv ->
+                    OliveMapSession.obtain(owner, ctx, token, livePosition ?: points.lastOrNull()).also { wv ->
+                        ready = OliveMapSession.ready
+                        failed = OliveMapSession.failed
+                        wv.visibility = android.view.View.VISIBLE
+                        wv.onResume()
+                        wv.requestLayout()
                         wv.post {
                             val cssHeight = (wv.height / wv.resources.displayMetrics.density).toInt().coerceAtLeast(1)
-                            wv.evaluateJavascript("window.oliveResizeTo&&window.oliveResizeTo($cssHeight);", null)
-                            wv.evaluateJavascript(command, null)
+                            wv.evaluateJavascript("window.oliveResizeTo&&window.oliveResizeTo($cssHeight,true);", null)
+                            val latest = OliveMapSession.latestCommand
+                            if (latest.isNotEmpty()) wv.evaluateJavascript(latest, null)
+                            wv.invalidate()
                         }
                     }
                 },

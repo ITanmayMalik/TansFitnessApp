@@ -473,6 +473,17 @@ internal fun label(value: Any): String = when (value) {
     AgeRange.AGE_70_PLUS -> "70+"
     WeightUnit.LB -> "Pounds (lb)"
     WeightUnit.KG -> "Kilograms (kg)"
+    WorkoutStyle.BALANCED -> "Balanced mix"
+    WorkoutStyle.STRENGTH -> "Strength focus"
+    WorkoutStyle.FULL_BODY -> "Full body"
+    WorkoutStyle.UPPER_LOWER -> "Upper & lower split"
+    WorkoutStyle.CORE_MOBILITY -> "Core & mobility"
+    WorkoutStyle.CARDIO_CONDITIONING -> "Cardio & conditioning"
+    EquipmentPreference.BALANCED -> "Balanced mix"
+    EquipmentPreference.MORE_EQUIPMENT -> "More equipment"
+    EquipmentPreference.MORE_DUMBBELLS -> "More dumbbells"
+    EquipmentPreference.MORE_KETTLEBELLS -> "More kettlebells"
+    EquipmentPreference.MOSTLY_BODYWEIGHT -> "Mostly bodyweight"
     else -> value.toString().lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
 

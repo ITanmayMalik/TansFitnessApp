@@ -66,12 +66,14 @@ class AlderPlanEngine : PlanEngine {
         val lighter = checkIn.needsLighterSession(profile)
         val constraints = trainingConstraints(profile, lighter || checkIn.jointPain == Severity.MODERATE)
         val adjusted = profile.withWorkoutExerciseReactions(history).forLighterSession(lighter)
-        if (adjusted.sessionTarget() >= 3.5 && !lighter) {
-            return progressiveSession(adjusted, dayIndex, constraints, history)?.withPersonalSetup(adjusted)
+        if ((adjusted.sessionTarget() >= 3.5 && !lighter) || adjusted.workoutStyle != WorkoutStyle.BALANCED) {
+            return structuredSession(adjusted, dayIndex, constraints, history, lighter)?.withPersonalSetup(adjusted)
         }
-        val warmUp = candidates(adjusted, Focus.MOBILITY, constraints, history, MovementRole.WARM_UP)
-            .let { options -> pickWithPreferences(adjusted, options, options.getOrNull(dayIndex % 2) ?: options.firstOrNull(), dayIndex) }
-            ?.let { prescribeTimedRole(it, if (lighter) 30 to 45 else 45 to 60) }
+        val minutes = profile.minutesPerSession.coerceIn(5, 120)
+        val warmUps = pickRoleMovements(
+            adjusted, MovementRole.WARM_UP, warmUpCount(minutes, lighter),
+            constraints, history, dayIndex, if (lighter) 30 to 45 else 45 to 60,
+        )
         val mainExercises = Focus.entries.mapNotNull { focus ->
             val candidates = candidates(adjusted, focus, constraints, history, MovementRole.MAIN)
             val chosen = if (focus in strength && candidates.size > 2) {
@@ -86,16 +88,12 @@ class AlderPlanEngine : PlanEngine {
             pickWithPreferences(adjusted, candidates, chosen, dayIndex + focus.ordinal)
                 ?.let { prescribe(adjusted, it, lighter) }
         }
-        val coolDownStretch = candidates(adjusted, Focus.MOBILITY, constraints, history, MovementRole.COOL_DOWN)
-            .let { pickWithPreferences(adjusted, it, it.firstOrNull(), dayIndex) }
-            ?.let { prescribeTimedRole(it, if (lighter) 20 to 30 else 25 to 35) }
-        val exercises = buildList {
-            warmUp?.let(::add)
-            addAll(mainExercises)
-            coolDownStretch?.let(::add)
-        }
+        val coolDowns = pickRoleMovements(
+            adjusted, MovementRole.COOL_DOWN, coolDownCount(minutes, lighter),
+            constraints, history, dayIndex, if (lighter) 20 to 30 else 25 to 35,
+        )
+        val exercises = warmUps + mainExercises + coolDowns
         if (exercises.isEmpty()) return null
-        val minutes = profile.minutesPerSession.coerceIn(5, 120)
         return SessionPlan(
             dayIndex,
             if (lighter) "Lighter session" else "Strength & movement ${dayIndex + 1}",
@@ -105,41 +103,147 @@ class AlderPlanEngine : PlanEngine {
         ).withPersonalSetup(adjusted)
     }
 
-    /** A proper gym-style session: a split by day, several strength movements, core work and a finisher. */
-    private fun progressiveSession(profile: Profile, dayIndex: Int, constrained: Boolean, history: List<Workout>): SessionPlan? {
-        val minutes = profile.minutesPerSession.coerceIn(5, 120)
-        val (title, template) = when (dayIndex % 4) {
-            0 -> "Lower body & core" to listOf(Focus.LOWER_BODY, Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.CORE)
-            1 -> "Upper body & core" to listOf(Focus.PUSH, Focus.PULL, Focus.PUSH, Focus.PULL, Focus.CORE, Focus.LOWER_BODY)
-            2 -> "Full body" to listOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.LOWER_BODY, Focus.CORE, Focus.PUSH)
-            else -> "Back, legs & core" to listOf(Focus.PULL, Focus.LOWER_BODY, Focus.CORE, Focus.PULL, Focus.LOWER_BODY, Focus.PUSH)
+    private fun warmUpCount(minutes: Int, lighter: Boolean): Int =
+        if (!lighter && minutes >= 30) 2 else 1
+
+    private fun coolDownCount(minutes: Int, lighter: Boolean): Int =
+        if (!lighter && minutes >= 30) 2 else 1
+
+    private fun mainCount(minutes: Int, lighter: Boolean): Int = when {
+        lighter -> 3
+        minutes <= 10 -> 3
+        minutes < 35 -> 4
+        else -> 5
+    }
+
+    private fun pickRoleMovements(
+        profile: Profile,
+        role: MovementRole,
+        count: Int,
+        constrained: Boolean,
+        history: List<Workout>,
+        dayIndex: Int,
+        range: Pair<Int, Int>,
+        preferredFirstId: String? = null,
+    ): List<Prescription> {
+        val pool = candidates(profile, Focus.MOBILITY, constrained, history, role)
+        if (pool.isEmpty() || count <= 0) return emptyList()
+        val chosenIds = mutableSetOf<String>()
+        val result = mutableListOf<Prescription>()
+        repeat(count) { idx ->
+            val available = pool.filter { it.movement.exercise.id !in chosenIds }
+            if (available.isEmpty()) return@repeat
+            val usual = if (idx == 0 && preferredFirstId != null) {
+                available.firstOrNull { it.movement.exercise.id == preferredFirstId } ?: available.first()
+            } else {
+                available[(dayIndex + idx) % available.size]
+            }
+            val picked = pickWithPreferences(profile, available, usual, dayIndex + idx) ?: return@repeat
+            chosenIds += picked.movement.exercise.id
+            result += prescribeTimedRole(picked, range)
         }
-        val slots = template.take(if (minutes <= 15) 3 else if (minutes <= 25) 4 else if (minutes <= 40) 5 else 6)
-        val warmUp = candidates(profile, Focus.MOBILITY, constrained, history, MovementRole.WARM_UP)
-            .let { pickWithPreferences(profile, it, it.getOrNull(dayIndex % it.size.coerceAtLeast(1)), dayIndex) }
-            ?.let { prescribeTimedRole(it, 45 to 60) }
+        return result
+    }
+
+    private fun styleTemplate(style: WorkoutStyle, dayIndex: Int): Pair<String, List<Focus>> = when (style) {
+        WorkoutStyle.BALANCED -> when (dayIndex % 4) {
+            0 -> "Lower body & core" to listOf(Focus.LOWER_BODY, Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.CORE)
+            1 -> "Upper body & core" to listOf(Focus.PUSH, Focus.PULL, Focus.PUSH, Focus.PULL, Focus.CORE)
+            2 -> "Full body" to listOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.CORE, Focus.BALANCE)
+            else -> "Back, legs & core" to listOf(Focus.PULL, Focus.LOWER_BODY, Focus.CORE, Focus.PUSH, Focus.BALANCE)
+        }
+        WorkoutStyle.STRENGTH -> when (dayIndex % 4) {
+            0 -> "Lower body strength" to listOf(Focus.LOWER_BODY, Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.CORE)
+            1 -> "Upper body strength" to listOf(Focus.PUSH, Focus.PULL, Focus.PUSH, Focus.PULL, Focus.LOWER_BODY)
+            2 -> "Full body strength" to listOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.LOWER_BODY, Focus.CORE)
+            else -> "Pull & legs strength" to listOf(Focus.PULL, Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.LOWER_BODY)
+        }
+        WorkoutStyle.FULL_BODY -> when (dayIndex % 4) {
+            0 -> "Full body A" to listOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.CORE, Focus.LOWER_BODY)
+            1 -> "Full body B" to listOf(Focus.PUSH, Focus.LOWER_BODY, Focus.PULL, Focus.CORE, Focus.BALANCE)
+            2 -> "Full body C" to listOf(Focus.PULL, Focus.LOWER_BODY, Focus.PUSH, Focus.CORE, Focus.MOBILITY)
+            else -> "Full body D" to listOf(Focus.LOWER_BODY, Focus.PULL, Focus.PUSH, Focus.CORE, Focus.CARDIO)
+        }
+        WorkoutStyle.UPPER_LOWER -> if (dayIndex % 2 == 0) {
+            "Upper body" to listOf(Focus.PUSH, Focus.PULL, Focus.PUSH, Focus.PULL, Focus.CORE)
+        } else {
+            "Lower body" to listOf(Focus.LOWER_BODY, Focus.LOWER_BODY, Focus.LOWER_BODY, Focus.CORE, Focus.BALANCE)
+        }
+        WorkoutStyle.CORE_MOBILITY -> when (dayIndex % 3) {
+            0 -> "Core & stability" to listOf(Focus.CORE, Focus.BALANCE, Focus.MOBILITY, Focus.LOWER_BODY, Focus.CORE)
+            1 -> "Mobility & posture" to listOf(Focus.MOBILITY, Focus.PULL, Focus.CORE, Focus.BALANCE, Focus.PUSH)
+            else -> "Core, balance & flow" to listOf(Focus.CORE, Focus.BALANCE, Focus.PULL, Focus.MOBILITY, Focus.LOWER_BODY)
+        }
+        WorkoutStyle.CARDIO_CONDITIONING -> when (dayIndex % 3) {
+            0 -> "Cardio & full body" to listOf(Focus.CARDIO, Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.CORE)
+            1 -> "Endurance & legs" to listOf(Focus.CARDIO, Focus.LOWER_BODY, Focus.CORE, Focus.LOWER_BODY, Focus.BALANCE)
+            else -> "Conditioning mix" to listOf(Focus.CARDIO, Focus.PUSH, Focus.PULL, Focus.LOWER_BODY, Focus.CORE)
+        }
+    }
+
+    /** Structured session: 1-2 warm-ups, 4-5 main exercises (3 if ultra-short/lighter), and 1-2 cool-downs. */
+    private fun structuredSession(
+        profile: Profile,
+        dayIndex: Int,
+        constrained: Boolean,
+        history: List<Workout>,
+        lighter: Boolean,
+    ): SessionPlan? {
+        val minutes = profile.minutesPerSession.coerceIn(5, 120)
+        val (baseTitle, template) = styleTemplate(profile.workoutStyle, dayIndex)
+        val title = if (lighter) "Lighter $baseTitle" else baseTitle
+        val targetMain = mainCount(minutes, lighter)
+        val slots = template.take(targetMain)
+        val warmUps = pickRoleMovements(
+            profile, MovementRole.WARM_UP, warmUpCount(minutes, lighter),
+            constrained, history, dayIndex, if (lighter) 30 to 45 else 45 to 60,
+        )
+        val fallbackOrder = listOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.CORE, Focus.BALANCE, Focus.CARDIO, Focus.MOBILITY)
         val used = mutableSetOf<String>()
         val round = dayIndex / 4
-        val main = slots.mapIndexedNotNull { slotIndex, focus ->
-            val options = candidates(profile, focus, constrained, history, MovementRole.MAIN)
+        val main = mutableListOf<Prescription>()
+        for ((slotIndex, focus) in slots.withIndex()) {
+            val chosenFocusOptions = candidates(profile, focus, constrained, history, MovementRole.MAIN)
                 .filter { it.movement.exercise.id !in used }
-            if (options.isEmpty()) return@mapIndexedNotNull null
+            val options = if (chosenFocusOptions.isNotEmpty()) chosenFocusOptions else {
+                fallbackOrder.asSequence()
+                    .flatMap { fb -> candidates(profile, fb, constrained, history, MovementRole.MAIN).asSequence() }
+                    .filter { it.movement.exercise.id !in used }
+                    .toList()
+            }
+            if (options.isEmpty()) continue
             val ranked = options.sortedBy { distanceToTarget(profile, it) }
             val top = ranked.takeWhile { distanceToTarget(profile, it) <= distanceToTarget(profile, ranked.first()) + 0.35 }
             val rotation = round + slotIndex + dayIndex
-            val pick = pickWithPreferences(profile, options, top[rotation % top.size], rotation)
-                ?: return@mapIndexedNotNull null
+            val pick = pickWithPreferences(profile, options, top[rotation % top.size], rotation) ?: continue
             used += pick.movement.exercise.id
-            prescribe(profile, pick, false)
+            main += prescribe(profile, pick, lighter)
         }
-        if (main.isEmpty()) return null
-        val finisher = if (minutes >= 30 || profile.health.cardiovascularConcern) candidates(profile, Focus.CARDIO, constrained, history, MovementRole.MAIN)
-            .let { pickWithPreferences(profile, it, it.getOrNull(dayIndex % it.size.coerceAtLeast(1)), dayIndex) }
-            ?.let { prescribe(profile, it, false) } else null
-        val coolDown = candidates(profile, Focus.MOBILITY, constrained, history, MovementRole.COOL_DOWN)
-            .let { pickWithPreferences(profile, it, it.firstOrNull(), dayIndex) }?.let { prescribeTimedRole(it, 25 to 35) }
-        val exercises = listOfNotNull(warmUp) + main + listOfNotNull(finisher, coolDown)
-        return SessionPlan(dayIndex, title, minutes, exercises, lighter = false)
+        if (profile.health.cardiovascularConcern && main.none { it.exercise.focus == Focus.CARDIO } && minutes >= 20) {
+            val cardio = candidates(profile, Focus.CARDIO, constrained, history, MovementRole.MAIN)
+                .firstOrNull { it.movement.exercise.id !in used }
+                ?.let { prescribe(profile, it, lighter) }
+            if (cardio != null) {
+                if (main.size >= targetMain && main.isNotEmpty()) {
+                    main[main.lastIndex] = cardio
+                } else {
+                    main += cardio
+                }
+            }
+        }
+        val coolDowns = pickRoleMovements(
+            profile, MovementRole.COOL_DOWN, coolDownCount(minutes, lighter),
+            constrained, history, dayIndex, if (lighter) 20 to 30 else 25 to 35,
+        )
+        val exercises = warmUps + main + coolDowns
+        if (exercises.isEmpty()) return null
+        return SessionPlan(
+            dayIndex,
+            title,
+            if (lighter) (minutes * 2 / 3).coerceAtLeast(5) else minutes,
+            exercises,
+            lighter = lighter,
+        )
     }
 
     override fun alternatives(profile: Profile, workout: Workout, slot: Int, history: List<Workout>): List<Prescription> {
@@ -147,7 +251,7 @@ class AlderPlanEngine : PlanEngine {
         if (workout.checkIn.jointPain == Severity.HIGH) return emptyList()
         val current = workout.plan.exercises.getOrNull(slot) ?: return emptyList()
         val lighter = workout.plan.lighter || workout.checkIn.needsLighterSession(profile)
-        val role = movementById(current.exercise.id)?.role ?: MovementRole.MAIN
+        val role = plannableMovementById(current.exercise.id)?.role ?: MovementRole.MAIN
         val adjusted = profile.withWorkoutExerciseReactions(history).forLighterSession(lighter)
         val currentDifficulty = profile.exerciseDifficulty(current)
         return candidates(adjusted, current.exercise.focus, trainingConstraints(profile, lighter), history, role)
@@ -225,17 +329,17 @@ class AlderPlanEngine : PlanEngine {
             }
         }
         if (main.isEmpty()) return null
-        val prep = candidates(profile, Focus.MOBILITY, constrained, history, MovementRole.WARM_UP)
         val warmupId = if (quick.category == "Legs") "glute-bridge" else "arm-circles"
-        val warmUp = pickWithPreferences(profile, prep,
-            prep.firstOrNull { it.movement.exercise.id == warmupId } ?: prep.firstOrNull(), rotation = null)
-        val coolDown = candidates(profile, Focus.MOBILITY, constrained, history, MovementRole.COOL_DOWN)
-            .let { pickWithPreferences(profile, it, it.firstOrNull(), rotation = null) }
-        return SessionPlan(0, quick.title, quick.minutes, buildList {
-            warmUp?.let { add(prescribeTimedRole(it, 35 to 45)) }
-            addAll(main)
-            coolDown?.let { add(prescribeTimedRole(it, 25 to 35)) }
-        }, guidedId = quick.id).withPersonalSetup(profile)
+        val warmUps = pickRoleMovements(
+            profile, MovementRole.WARM_UP, warmUpCount(quick.minutes, false),
+            constrained, history, dayIndex = 0, range = 35 to 45, preferredFirstId = warmupId,
+        )
+        val coolDowns = pickRoleMovements(
+            profile, MovementRole.COOL_DOWN, coolDownCount(quick.minutes, false),
+            constrained, history, dayIndex = 0, range = 25 to 35,
+        )
+        return SessionPlan(0, quick.title, quick.minutes, warmUps + main + coolDowns, guidedId = quick.id)
+            .withPersonalSetup(profile)
     }
 
     /** Preference ranks exercises only after the slot, equipment and safety filters have run. */
@@ -261,10 +365,37 @@ class AlderPlanEngine : PlanEngine {
             .minByOrNull { distanceToTarget(profile, it) } ?: usual
     }
 
+    private fun equipmentPreferenceRank(pref: EquipmentPreference, gear: Gear): Int = when (pref) {
+        EquipmentPreference.BALANCED -> 0
+        EquipmentPreference.MORE_DUMBBELLS -> when {
+            gear == Gear.DUMBBELL -> 0
+            gear != Gear.NONE -> 1
+            else -> 2
+        }
+        EquipmentPreference.MORE_KETTLEBELLS -> when {
+            gear == Gear.KETTLEBELL -> 0
+            gear != Gear.NONE -> 1
+            else -> 2
+        }
+        EquipmentPreference.MORE_EQUIPMENT -> if (gear != Gear.NONE) 0 else 1
+        EquipmentPreference.MOSTLY_BODYWEIGHT -> when (gear) {
+            Gear.NONE -> 0
+            Gear.BAND -> 1
+            else -> 2
+        }
+    }
+
     private fun distanceToTarget(profile: Profile, candidate: Candidate): Double {
         val score = profile.planningDifficulty(candidate.movement.exercise.id, preferredLoad(profile, candidate))
         val target = profile.sessionTarget()
-        return kotlin.math.abs(score - target) + (score - target).coerceAtLeast(0.0) * 0.5
+        val base = kotlin.math.abs(score - target) + (score - target).coerceAtLeast(0.0) * 0.5
+        if (profile.equipmentPreference == EquipmentPreference.BALANCED || trainingConstraints(profile, false)) return base
+        val bonus = when (equipmentPreferenceRank(profile.equipmentPreference, candidate.movement.gear)) {
+            0 -> 1.2
+            1 -> 0.4
+            else -> 0.0
+        }
+        return base - bonus
     }
 
     private fun preferredLoad(profile: Profile, candidate: Candidate): Load {
@@ -306,7 +437,13 @@ class AlderPlanEngine : PlanEngine {
                 .firstOrNull { it.exercise.focus == focus && it.load.kind != LoadKind.BODYWEIGHT }
                 ?.load
         } else null
-        return movements.asSequence()
+        val pool = when {
+            role == MovementRole.COOL_DOWN -> movements + extraCoolDownMovements
+            role == MovementRole.MAIN && profile.equipmentPreference in setOf(EquipmentPreference.MORE_KETTLEBELLS, EquipmentPreference.MORE_EQUIPMENT) ->
+                movements + extraEquipmentMovements
+            else -> movements
+        }
+        return pool.asSequence()
             .filter { it.role == role }
             .filter { HomeTraining.canPlan(it.exercise.id) }
             .filter { it.exercise.focus == focus }
@@ -355,7 +492,12 @@ class AlderPlanEngine : PlanEngine {
                 Candidate(movement, filteredLoads, exposures)
             }
             .sortedBy { (movement, _, _) ->
-                if (constrained && focus in strength && movement.gear != Gear.NONE) 1 else 0
+                when {
+                    constrained && focus in strength && movement.gear != Gear.NONE -> 1
+                    !constrained && focus in strength && profile.equipmentPreference != EquipmentPreference.BALANCED ->
+                        equipmentPreferenceRank(profile.equipmentPreference, movement.gear)
+                    else -> 0
+                }
             }
             .toList()
     }

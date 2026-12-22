@@ -9,6 +9,12 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -99,17 +105,17 @@ internal fun GpsTrackScreen(
     var recenterRequest by rememberSaveable { mutableIntStateOf(0) }
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
-    val alwaysCenter = hasLocationPermission
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                val wasGranted = hasLocationPermission
                 val granted = hasAnyLocation(context)
                 hasLocationPermission = granted
                 if (granted) {
                     previewRequested = true
-                    follow = true
+                    if (!wasGranted) follow = true
                 }
             }
         }
@@ -247,15 +253,18 @@ internal fun GpsTrackScreen(
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         SectionBack("Track") { fullScreen = false }
-                        FilledTonalIconButton(onClick = ::recenter,
-                            modifier = Modifier.size(48.dp).semantics { contentDescription = "Recenter map" }) {
-                            RhythmIcon(RhythmSymbol.CENTER)
-                        }
                     }
-                    TrackingMap(points, showMap, follow, Modifier.weight(1f).fillMaxWidth(), interactive = true,
-                        livePosition = livePosition, accuracyMeters = liveAccuracy,
-                        recenterRequest = recenterRequest, alwaysCenter = alwaysCenter,
-                        onUserGesture = { if (!alwaysCenter) follow = false })
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        TrackingMap(points, showMap, follow, Modifier.fillMaxSize(), interactive = true,
+                            livePosition = livePosition, accuracyMeters = liveAccuracy,
+                            recenterRequest = recenterRequest,
+                            onUserGesture = { follow = false })
+                        FloatingRecenterButton(
+                            visible = !follow || (!hasLocationPermission && livePosition == null),
+                            onClick = ::recenter,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 42.dp),
+                        )
+                    }
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(locationMessage ?: statusText, style = MaterialTheme.typography.bodyMedium)
                         Button(
@@ -278,13 +287,20 @@ internal fun GpsTrackScreen(
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState()),
     ) {
-        TrackingMap(
-            points, showMap && !fullScreen, follow,
-            Modifier.fillMaxWidth().height(310.dp), interactive = true,
-            livePosition = livePosition, accuracyMeters = liveAccuracy,
-            recenterRequest = recenterRequest, alwaysCenter = alwaysCenter,
-            onUserGesture = { if (!alwaysCenter) follow = false },
-        )
+        Box(Modifier.fillMaxWidth().height(310.dp)) {
+            TrackingMap(
+                points, showMap && !fullScreen, follow,
+                Modifier.fillMaxSize(), interactive = true,
+                livePosition = livePosition, accuracyMeters = liveAccuracy,
+                recenterRequest = recenterRequest,
+                onUserGesture = { follow = false },
+            )
+            FloatingRecenterButton(
+                visible = !follow || (!hasLocationPermission && livePosition == null),
+                onClick = ::recenter,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 42.dp),
+            )
+        }
 
         // Controls and status are below the map, outside the map attribution and gestures.
         Column(
@@ -292,11 +308,6 @@ internal fun GpsTrackScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                FilledTonalIconButton(onClick = ::recenter,
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Recenter map" }) {
-                    RhythmIcon(RhythmSymbol.CENTER)
-                }
-                Spacer(Modifier.width(12.dp))
                 FilledTonalIconButton(onClick = { fullScreen = true },
                     modifier = Modifier.size(48.dp).semantics { contentDescription = "Full-screen map" }) {
                     RhythmIcon(RhythmSymbol.EXPAND)
@@ -391,6 +402,43 @@ internal fun GpsTrackScreen(
 private fun isMapboxToken(token: String) = token.matches(Regex("pk[.][A-Za-z0-9._-]+"))
 
 @Composable
+private fun FloatingRecenterButton(
+    visible: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + scaleIn(initialScale = 0.88f),
+        exit = fadeOut() + scaleOut(targetScale = 0.88f),
+        modifier = modifier,
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.primary,
+            shadowElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.heightIn(min = 42.dp).semantics { contentDescription = "Recenter map" },
+        ) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RhythmIcon(RhythmSymbol.CENTER, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    "Recenter",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun TrackingMap(
     points: List<GpsPoint>,
     showBasemap: Boolean,
@@ -400,7 +448,6 @@ internal fun TrackingMap(
     livePosition: GpsPoint? = null,
     accuracyMeters: Float? = null,
     recenterRequest: Int = 0,
-    alwaysCenter: Boolean = false,
     onUserGesture: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -408,7 +455,7 @@ internal fun TrackingMap(
     if (showBasemap && isMapboxToken(token)) {
         OliveBranchMap(token = token, points = points, follow = follow, modifier = modifier,
             livePosition = livePosition, accuracyMeters = accuracyMeters,
-            recenterRequest = recenterRequest, alwaysCenter = alwaysCenter, onUserGesture = onUserGesture)
+            recenterRequest = recenterRequest, onUserGesture = onUserGesture)
     } else {
         OfflineFadedRouteMap(points.ifEmpty { listOfNotNull(livePosition) }, modifier, interactive = interactive, follow = follow)
     }
