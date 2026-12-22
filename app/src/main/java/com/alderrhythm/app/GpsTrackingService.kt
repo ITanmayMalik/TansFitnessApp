@@ -243,3 +243,24 @@ internal fun LocationManager.liveProviders(): List<String> =
     listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { provider ->
         runCatching { isProviderEnabled(provider) }.getOrDefault(false)
     }
+
+internal fun hasAnyLocation(context: Context): Boolean =
+    hasPreciseLocation(context) ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+@SuppressLint("MissingPermission")
+internal fun LocationManager.bestLastKnownLocation(maxAgeMs: Long = 86_400_000L): Location? {
+    val providers = buildList {
+        if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
+        add(LocationManager.GPS_PROVIDER)
+        add(LocationManager.NETWORK_PROVIDER)
+        add(LocationManager.PASSIVE_PROVIDER)
+    }
+    val nowElapsed = SystemClock.elapsedRealtime()
+    return providers.mapNotNull { provider ->
+        runCatching { getLastKnownLocation(provider) }.getOrNull()
+    }.filter { loc ->
+        val age = nowElapsed - loc.elapsedRealtimeNanos / 1_000_000L
+        age in 0L..maxAgeMs
+    }.maxByOrNull { it.time }
+}

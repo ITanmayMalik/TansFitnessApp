@@ -73,7 +73,12 @@ import kotlinx.coroutines.withContext
 @Volatile
 private var cachedVideoCatalog: VideoDemoCatalog? = null
 private val videoCatalogLock = Any()
-private val ytThumbCache = LruCache<String, ImageBitmap>(96)
+private val ytThumbCache = LruCache<String, ImageBitmap>(128)
+private val ytThumbInFlight = mutableMapOf<String, Any>()
+
+internal fun preloadVideoDemoCatalog(context: Context) {
+    loadVideoCatalogSync(context)
+}
 
 private fun loadVideoCatalogSync(context: Context): VideoDemoCatalog? {
     cachedVideoCatalog?.let { return it }
@@ -130,34 +135,40 @@ private fun fetchYouTubeThumb(context: Context, videoId: String): ImageBitmap? {
     synchronized(ytThumbCache) {
         ytThumbCache.get(videoId)?.let { return it }
     }
-    val safeId = videoId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
-    val dir = File(context.cacheDir, "yt_thumbs")
-    if (!dir.exists()) dir.mkdirs()
-    val diskFile = File(dir, "$safeId.jpg")
-    if (diskFile.isFile && diskFile.length() > 512) {
-        decodeSampled(diskFile)?.let { bmp ->
-            synchronized(ytThumbCache) { ytThumbCache.put(videoId, bmp) }
-            return bmp
+    val keyLock = synchronized(ytThumbInFlight) { ytThumbInFlight.getOrPut(videoId) { Any() } }
+    return synchronized(keyLock) {
+        synchronized(ytThumbCache) {
+            ytThumbCache.get(videoId)?.let { return@synchronized it }
         }
-    }
-    return try {
-        val conn = (URL("https://i.ytimg.com/vi/$safeId/mqdefault.jpg").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 6000
-            readTimeout = 6000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Mozilla/5.0")
+        val safeId = videoId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
+        val dir = File(context.cacheDir, "yt_thumbs")
+        if (!dir.exists()) dir.mkdirs()
+        val diskFile = File(dir, "$safeId.jpg")
+        if (diskFile.isFile && diskFile.length() > 512) {
+            decodeSampled(diskFile)?.let { bmp ->
+                synchronized(ytThumbCache) { ytThumbCache.put(videoId, bmp) }
+                return@synchronized bmp
+            }
         }
-        conn.inputStream.use { input ->
-            val bytes = input.readBytes()
-            if (bytes.size > 512) {
-                diskFile.writeBytes(bytes)
-                decodeSampled(diskFile)?.also { bmp ->
-                    synchronized(ytThumbCache) { ytThumbCache.put(videoId, bmp) }
-                }
-            } else null
+        try {
+            val conn = (URL("https://i.ytimg.com/vi/$safeId/mqdefault.jpg").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 6000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Mozilla/5.0")
+            }
+            conn.inputStream.use { input ->
+                val bytes = input.readBytes()
+                if (bytes.size > 512) {
+                    diskFile.writeBytes(bytes)
+                    decodeSampled(diskFile)?.also { bmp ->
+                        synchronized(ytThumbCache) { ytThumbCache.put(videoId, bmp) }
+                    }
+                } else null
+            }
+        } catch (_: Exception) {
+            null
         }
-    } catch (_: Exception) {
-        null
     }
 }
 

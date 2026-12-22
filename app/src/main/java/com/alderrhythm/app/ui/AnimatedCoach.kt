@@ -246,6 +246,7 @@ internal fun AnimatedCoachCard(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
     fillAvailableSpace: Boolean = false,
+    paused: Boolean = false,
 ) {
     val context = LocalContext.current
     val videoCatalog by rememberVideoDemoCatalog()
@@ -266,7 +267,7 @@ internal fun AnimatedCoachCard(
 
         var playing by remember { mutableStateOf(!reducedMotion) }
         val (phase, visible) = if (routine != null) {
-            rememberCoachClock(routine, playing && !videoActive, 1f, 0f)
+            rememberCoachClock(routine, playing && !videoActive && !paused, 1f, 0f)
         } else {
             remember { mutableFloatStateOf(0f) } to remember { mutableStateOf(true) }
         }
@@ -305,7 +306,7 @@ internal fun AnimatedCoachCard(
             color = if (videoActive) Color(0xFF111318) else palette.wallEdge,
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (videoActive) {
+                if (videoActive && !paused) {
                     YouTubeLoopPlayer(
                         demo = requireNotNull(videoDemo),
                         modifier = Modifier.fillMaxSize(),
@@ -314,6 +315,14 @@ internal fun AnimatedCoachCard(
                             showVideo = false
                         },
                     )
+                } else if (videoActive && paused) {
+                    Box(Modifier.fillMaxSize().background(Color(0xFF111318))) {
+                        YouTubeThumbnailImage(
+                            demo = requireNotNull(videoDemo),
+                            exerciseName = exerciseName,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 } else if (routine != null) {
                     Canvas(
                         Modifier.fillMaxSize()

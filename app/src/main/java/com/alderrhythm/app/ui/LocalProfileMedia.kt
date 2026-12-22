@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +52,7 @@ internal fun ProfileAvatar(photo: String?, modifier: Modifier = Modifier) {
         }
     }
     val display = image
-    val shape = modifier.clip(CircleShape).background(PumpCoral)
+    val shape = modifier.clip(CircleShape).background(Brush.linearGradient(listOf(PumpInkSurface, PumpCoralDeep)))
     if (display != null) Image(display, "Profile picture", shape, contentScale = ContentScale.Crop)
     else Image(painterResource(R.drawable.ic_tans_mark), null, shape, contentScale = ContentScale.Crop)
 }

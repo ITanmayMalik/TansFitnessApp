@@ -1,6 +1,10 @@
 // Safe-app users and safe contacts: Google-Maps-style native 60fps Mapbox GL v3 map engine.
 const mapEl = document.getElementById('map');
-const token = new URLSearchParams(location.hash.slice(1)).get('mapbox');
+const hashParams = new URLSearchParams(location.hash.slice(1));
+const token = hashParams.get('mapbox');
+const initialLat = parseFloat(hashParams.get('lat'));
+const initialLon = parseFloat(hashParams.get('lon'));
+const hasInitialCenter = Number.isFinite(initialLat) && Number.isFinite(initialLon) && Math.abs(initialLat) <= 90 && Math.abs(initialLon) <= 180;
 const EARTH_RADIUS_M = 6371000;
 
 let mbMap = null;
@@ -638,8 +642,8 @@ function startMap() {
       container: 'map',
       accessToken: token,
       style: 'mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl',
-      center: [-113.4938, 53.5461],
-      zoom: 12,
+      center: hasInitialCenter ? [initialLon, initialLat] : [-113.4938, 53.5461],
+      zoom: hasInitialCenter ? 15.5 : 12,
       minZoom: 1,
       maxZoom: 19,
       projection: 'mercator',
@@ -649,6 +653,9 @@ function startMap() {
       touchPitch: true,
       pitchWithRotate: true,
       maxPitch: 60,
+      fadeDuration: 0,
+      localIdeographFontFamily: 'sans-serif',
+      collectResourceTiming: false,
       attributionControl: true,
       performanceMetricsCollection: false
     });
@@ -761,8 +768,7 @@ function startMap() {
   }
 
   function revealRenderedMap() {
-    // Continuous location updates can delay idle even after the basemap has rendered.
-    if (styleLoaded && mbMap.areTilesLoaded()) revealMap();
+    if (styleLoaded) revealMap();
   }
 
   mbMap.on('render', revealRenderedMap);

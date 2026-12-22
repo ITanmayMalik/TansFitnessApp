@@ -5,6 +5,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -232,27 +233,52 @@ internal fun TodayScreen(
         // Weekly plan
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Your week", style = MaterialTheme.typography.titleLarge)
+            val dark = LocalIsDark.current
+            val restCardFill = if (dark) Color(0xFF1A202E) else Color(0xFFEEF3F8)
+            val restCardBorder = if (dark) Color(0xFF333D54) else Color(0xFFCBD6E4)
+            val restAccent = if (dark) Color(0xFF93A3BD) else Color(0xFF53637C)
             week.forEachIndexed { index, day ->
                 val isToday = index == 0
+                val isRest = day.isRest
                 Surface(
                     Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    color = if (isToday) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shadowElevation = if (isToday) 0.dp else 1.dp,
+                    color = when {
+                        isToday -> MaterialTheme.colorScheme.primaryContainer
+                        isRest -> restCardFill
+                        else -> MaterialTheme.colorScheme.surfaceContainerLowest
+                    },
+                    border = if (!isToday && isRest) BorderStroke(1.dp, restCardBorder) else null,
+                    shadowElevation = if (isToday || isRest) 0.dp else 1.dp,
                 ) {
                     Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.width(54.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = if (!isToday && isRest) restAccent else MaterialTheme.colorScheme.primary,
                             )
-                            Text("${day.date.dayOfMonth}", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "${day.date.dayOfMonth}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = if (!isToday && isRest) restAccent else MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (day.isRest) {
-                                Text("Rest day", style = MaterialTheme.typography.titleMedium)
-                                Text("Walk, stretch or just recover.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (isRest) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Rest day", style = MaterialTheme.typography.titleMedium, color = if (isToday) MaterialTheme.colorScheme.onPrimaryContainer else restAccent)
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (dark) Color(0xFF252E42) else Color(0xFFDFE8F2),
+                                    ) {
+                                        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            RhythmIcon(RhythmSymbol.MOON, Modifier.size(11.dp), tint = restAccent)
+                                            Text("Rest", style = MaterialTheme.typography.labelSmall, color = restAccent)
+                                        }
+                                    }
+                                }
+                                Text("Walk, stretch or just recover.", style = MaterialTheme.typography.bodySmall, color = if (isToday) MaterialTheme.colorScheme.onSurfaceVariant else restAccent)
                             } else {
                                 day.sessions.forEachIndexed { sIndex, session ->
                                     val done = isToday && session.dayIndex in doneToday

@@ -20,8 +20,11 @@ internal fun HistoryScreen(
     onRateWorkout: (String, ExerciseReaction?) -> Unit,
 ) {
     var view by rememberSaveable { mutableStateOf("Summary") }
-    val points = GamificationEngine.pointsSummary(state)
-    val awards = GamificationEngine.activityAwards(state).values.associate { it.key to it.points }
+    val points = remember(state) { GamificationEngine.pointsSummary(state) }
+    val awards = remember(state) { GamificationEngine.activityAwards(state).values.associate { it.key to it.points } }
+    val days = remember(state) { GamificationEngine.lastSevenDays(state) }
+    val recentMinutes = remember(days) { days.sumOf { it.minutes } }
+    val recentSteps = remember(days) { days.sumOf { it.steps } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Activity", style = MaterialTheme.typography.headlineLarge)
@@ -34,8 +37,7 @@ internal fun HistoryScreen(
             TieredBadges(state)
         } else {
             Text("${points.totalPoints} points", style = MaterialTheme.typography.headlineMedium)
-            val days = GamificationEngine.lastSevenDays(state)
-            Text("Past 7 days · ${days.sumOf { it.minutes }} active min · ${days.sumOf { it.steps }} steps")
+            Text("Past 7 days · $recentMinutes active min · $recentSteps steps")
             TrainingCalendar(state)
             if (state.gpsSessions.isNotEmpty()) {
                 Text("Outdoor workouts", style = MaterialTheme.typography.titleLarge)
@@ -71,21 +73,23 @@ internal fun HistoryScreen(
 
 @Composable
 private fun TieredBadges(state: FitnessState) {
-    val zone = ZoneId.systemDefault()
-    val activeDates = (state.history.mapNotNull { it.finishedAt } + state.gpsSessions.map { it.startedAt })
-        .map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.distinct()
-    val records = listOf(
-        Triple("Active days", activeDates.size, listOf(7, 14, 30, 60, 90)),
-        Triple("Training sessions", state.history.size, listOf(1, 10, 30, 75, 150)),
-        Triple("Strength sets", state.history.sumOf { it.sets.size }, listOf(20, 100, 300, 750, 1500)),
-        Triple("Points", GamificationEngine.pointsSummary(state).totalPoints, listOf(1000, 5000, 10000, 25000, 50000)),
-        Triple("Routes", state.gpsSessions.size, listOf(1, 10, 30, 75, 150)),
-        Triple("Distance (km)", (state.gpsSessions.sumOf { it.distanceMeters } / 1000).toInt(), listOf(5, 25, 100, 250, 1000)),
-        Triple("Steps", state.dailyLogs.values.sumOf { it.steps }, listOf(10000, 50000, 150000, 500000, 1000000)),
-        Triple("Active minutes", state.history.sumOf { it.activeMinutes() } + state.gpsSessions.sumOf { it.durationSeconds / 60 },
-            listOf(30, 150, 500, 1500, 5000)),
-        Triple("Step goal days", state.dailyLogs.values.count { it.steps >= it.stepGoal }, listOf(1, 7, 30, 90, 180)),
-        Triple("Three-day weeks", activeDates.groupBy { it.with(java.time.DayOfWeek.MONDAY) }.count { it.value.size >= 3 }, listOf(1, 4, 12, 26, 52)),
-    )
+    val records = remember(state.history, state.gpsSessions, state.dailyLogs) {
+        val zone = ZoneId.systemDefault()
+        val activeDates = (state.history.mapNotNull { it.finishedAt } + state.gpsSessions.map { it.startedAt })
+            .map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }.distinct()
+        listOf(
+            Triple("Active days", activeDates.size, listOf(7, 14, 30, 60, 90)),
+            Triple("Training sessions", state.history.size, listOf(1, 10, 30, 75, 150)),
+            Triple("Strength sets", state.history.sumOf { it.sets.size }, listOf(20, 100, 300, 750, 1500)),
+            Triple("Points", GamificationEngine.pointsSummary(state).totalPoints, listOf(1000, 5000, 10000, 25000, 50000)),
+            Triple("Routes", state.gpsSessions.size, listOf(1, 10, 30, 75, 150)),
+            Triple("Distance (km)", (state.gpsSessions.sumOf { it.distanceMeters } / 1000).toInt(), listOf(5, 25, 100, 250, 1000)),
+            Triple("Steps", state.dailyLogs.values.sumOf { it.steps }, listOf(10000, 50000, 150000, 500000, 1000000)),
+            Triple("Active minutes", state.history.sumOf { it.activeMinutes() } + state.gpsSessions.sumOf { it.durationSeconds / 60 },
+                listOf(30, 150, 500, 1500, 5000)),
+            Triple("Step goal days", state.dailyLogs.values.count { it.steps >= it.stepGoal }, listOf(1, 7, 30, 90, 180)),
+            Triple("Three-day weeks", activeDates.groupBy { it.with(java.time.DayOfWeek.MONDAY) }.count { it.value.size >= 3 }, listOf(1, 4, 12, 26, 52)),
+        )
+    }
     BadgeGrid(records)
 }

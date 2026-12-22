@@ -2,7 +2,11 @@ package com.alderrhythm.app.ui
 
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -38,6 +47,7 @@ import com.alderrhythm.app.engine.withWorkoutExerciseReactions
 import com.alderrhythm.app.engine.sessionPhase
 import com.alderrhythm.app.engine.targetMusclesLabel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -361,63 +371,122 @@ internal fun WorkoutScreen(
 
     val haptics = LocalHapticFeedback.current
     val countdownScale = remember { Animatable(1f) }
+    val countdownAlpha = remember { Animatable(1f) }
+    val flashAlpha = remember { Animatable(0f) }
+    val ringScale = remember { Animatable(0.55f) }
+    val ringAlpha = remember { Animatable(0f) }
+    var countdownText by remember(w.id) { mutableStateOf("3") }
+    var isGoBeat by remember(w.id) { mutableStateOf(false) }
+
     LaunchedEffect(starting) {
         if (!starting) return@LaunchedEffect
-        for (number in 3 downTo 1) {
-            getReady = number
+        val beats = listOf("3" to false, "2" to false, "1" to false, "START!" to true)
+        for ((label, isGo) in beats) {
+            countdownText = label
+            isGoBeat = isGo
+            getReady = label.toIntOrNull() ?: 0
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (isGo) {
+                launch {
+                    delay(110)
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+            }
             if (!reducedMotion) {
-                countdownScale.snapTo(1.2f)
-                countdownScale.animateTo(1f, tween(300))
-                delay(700)
-            } else delay(1000)
+                countdownScale.snapTo(if (isGo) 0.42f else 0.35f)
+                countdownAlpha.snapTo(1f)
+                flashAlpha.snapTo(if (isGo) 0.44f else 0.28f)
+                ringScale.snapTo(0.5f)
+                ringAlpha.snapTo(0.92f)
+
+                val popJob = launch {
+                    countdownScale.animateTo(
+                        targetValue = 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = if (isGo) Spring.StiffnessMediumLow else Spring.StiffnessMedium,
+                        ),
+                    )
+                }
+                val flashJob = launch {
+                    flashAlpha.animateTo(0f, tween(durationMillis = if (isGo) 420 else 300, easing = FastOutSlowInEasing))
+                }
+                val ringScaleJob = launch {
+                    ringScale.animateTo(if (isGo) 2.6f else 2.2f, tween(durationMillis = if (isGo) 460 else 560, easing = FastOutSlowInEasing))
+                }
+                val ringFadeJob = launch {
+                    ringAlpha.animateTo(0f, tween(durationMillis = if (isGo) 460 else 560, easing = FastOutSlowInEasing))
+                }
+                delay(if (isGo) 520L else 820L)
+                if (!isGo) {
+                    countdownAlpha.animateTo(0f, tween(110))
+                }
+                popJob.cancel(); flashJob.cancel(); ringScaleJob.cancel(); ringFadeJob.cancel()
+            } else {
+                countdownScale.snapTo(1f)
+                countdownAlpha.snapTo(1f)
+                flashAlpha.snapTo(0f)
+                ringAlpha.snapTo(0f)
+                delay(if (isGo) 550L else 900L)
+            }
         }
         onBegin()
         starting = false
     }
-    val showStart = !readyToExercise && working && !showLoadPicker && !showOverviewSheet && !showExercisePreferences
-    if (showStart) {
-        Dialog(onDismissRequest = { if (starting) starting = false else if (!busy) onBack() },
-            properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.24f),
-                contentColor = MaterialTheme.colorScheme.onSurface) {
-                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
+
+    // Dismiss the start prompt immediately once countdown begins so 3-2-1-START pops right on the workout screen.
+    val showStartPrompt = !readyToExercise && !starting && working && !showLoadPicker && !showOverviewSheet && !showExercisePreferences
+    if (showStartPrompt) {
+        Dialog(
+            onDismissRequest = { if (!busy) onBack() },
+            properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+        ) {
+            Surface(
+                Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.14f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(
+                    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
-                    Surface(shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
-                        Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        shadowElevation = 10.dp,
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
                             Text(rx.exercise.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-                            Text("Set ${loggedCount + 1} of ${rx.sets}  /  $targetAmount ${if (isTimed) "seconds" else "reps"}",
-                                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                            Text(
+                                "Set ${loggedCount + 1} of ${rx.sets} · $targetAmount ${if (isTimed) "seconds" else "reps"}",
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center,
+                            )
                             if (supportsLoad) {
                                 Text("Use ${loadLabel(chosenLoad, p.unit)}", style = MaterialTheme.typography.titleMedium)
-                                if (rx.loadOptions.size > 1) TextButton(enabled = !starting && !busy,
-                                    onClick = { showLoadPicker = true }) { Text("Go heavier / lighter") }
+                                if (rx.loadOptions.size > 1) TextButton(
+                                    enabled = !busy,
+                                    onClick = { showLoadPicker = true },
+                                ) { Text("Go heavier / lighter") }
                             }
-                            Button(enabled = !starting && !busy, onClick = { starting = true },
-                                shape = CircleShape, modifier = Modifier.size(176.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    disabledContainerColor = MaterialTheme.colorScheme.primary,
-                                    disabledContentColor = MaterialTheme.colorScheme.onPrimary),
-                                contentPadding = PaddingValues(12.dp)) {
-                                Text(if (starting) getReady.toString() else "START",
-                                    modifier = Modifier.graphicsLayer {
-                                        val scale = if (starting) countdownScale.value else 1f
-                                        scaleX = scale; scaleY = scale
-                                    }.semantics { liveRegion = LiveRegionMode.Polite },
-                                    style = if (starting) MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp)
-                                        else MaterialTheme.typography.headlineMedium)
+                            Button(
+                                enabled = !busy,
+                                onClick = { starting = true },
+                                shape = CircleShape,
+                                modifier = Modifier.size(164.dp),
+                                contentPadding = PaddingValues(12.dp),
+                            ) {
+                                Text("START", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                             }
-                            Text(if (starting) "Get ready" else "Tap to begin",
-                                style = MaterialTheme.typography.bodyLarge)
+                            Text("Tap to begin", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                                TextButton(enabled = !busy, onClick = { if (starting) starting = false else onBack() }) {
-                                    Text(if (starting) "Cancel countdown" else "Back to plan")
-                                }
-                                TextButton(enabled = !starting && !busy, onClick = { showOverviewSheet = true }) { Text("Exercise list") }
+                                TextButton(enabled = !busy, onClick = onBack) { Text("Back to plan") }
+                                TextButton(enabled = !busy, onClick = { showOverviewSheet = true }) { Text("Exercise list") }
                             }
                         }
                     }
@@ -437,9 +506,12 @@ internal fun WorkoutScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize()
-        .then(if (showStart) Modifier.blur(14.dp) else Modifier)
-        .background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(
+        Modifier.fillMaxSize()
+            .then(if (showStartPrompt) Modifier.blur(3.dp) else Modifier)
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         // Controls wrap independently on narrow screens and at larger text sizes.
         FlowRow(
             Modifier
@@ -618,6 +690,7 @@ internal fun WorkoutScreen(
                 reducedMotion = reducedMotion,
                 modifier = Modifier.weight(1f),
                 fillAvailableSpace = true,
+                paused = !readyToExercise,
             )
 
             if (compact) {
@@ -753,6 +826,109 @@ internal fun WorkoutScreen(
             }
         }
         }
+    }
+
+    // Energetic popping and flashing 3-2-1-START overlay directly on the actual workout screen.
+    if (starting) {
+        val pulseColor = if (isGoBeat) PumpCoral else PumpCoralDeep
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x4A0C0B16)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (flashAlpha.value > 0.005f) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    pulseColor.copy(alpha = flashAlpha.value),
+                                    pulseColor.copy(alpha = flashAlpha.value * 0.35f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        ),
+                )
+            }
+            if (ringAlpha.value > 0.01f) {
+                Canvas(
+                    Modifier
+                        .size(220.dp)
+                        .graphicsLayer {
+                            scaleX = ringScale.value
+                            scaleY = ringScale.value
+                            alpha = ringAlpha.value
+                        },
+                ) {
+                    drawCircle(
+                        color = if (isGoBeat) Color.White else PumpCoral,
+                        radius = size.minDimension * 0.44f,
+                        style = Stroke(width = if (isGoBeat) 12.dp.toPx() else 9.dp.toPx()),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = countdownScale.value
+                        scaleY = countdownScale.value
+                        alpha = countdownAlpha.value
+                    }
+                    .size(if (isGoBeat) 232.dp else 204.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = if (isGoBeat) listOf(PumpCoral, PumpCoralDeep)
+                            else listOf(Color(0xF01C162A), Color(0xD80E0C1A)),
+                        ),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = if (isGoBeat) Color.White.copy(alpha = 0.85f) else PumpCoral.copy(alpha = 0.9f),
+                        radius = size.minDimension / 2f - 4.dp.toPx(),
+                        style = Stroke(width = 4.5.dp.toPx()),
+                    )
+                }
+                Text(
+                    text = countdownText,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = if (isGoBeat) 56.sp else 118.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = if (isGoBeat) 2.sp else (-3).sp,
+                        shadow = Shadow(
+                            color = Color(0x99000000),
+                            offset = Offset(0f, 6f),
+                            blurRadius = 18f,
+                        ),
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                )
+            }
+            if (!isGoBeat) {
+                Surface(
+                    onClick = { starting = false },
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset(y = 148.dp),
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xE012101D),
+                ) {
+                    Text(
+                        "Cancel",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        }
+    }
     }
 }
 

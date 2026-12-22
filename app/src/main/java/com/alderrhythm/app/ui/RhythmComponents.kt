@@ -1,6 +1,7 @@
 package com.alderrhythm.app.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.alderrhythm.app.Routes
 import com.alderrhythm.app.domain.*
 import java.text.NumberFormat
@@ -71,13 +73,14 @@ internal enum class RhythmSymbol {
     PLUS,
     SWAP,
     PAUSE,
+    MOON,
 }
 
 @Composable
 internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
     Canvas(modifier.size(22.dp)) {
-        val stroke = Stroke(1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        fun line(x: Float, y: Float, endX: Float, endY: Float, w: Float = 1.9f) =
+        val stroke = Stroke(2.05f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun line(x: Float, y: Float, endX: Float, endY: Float, w: Float = 2.05f) =
             drawLine(tint, Offset(x, y), Offset(endX, endY), w, StrokeCap.Round)
         scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) {
             when (symbol) {
@@ -296,6 +299,18 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier, tin
                     line(8.5f, 5.5f, 8.5f, 18.5f, 2.6f)
                     line(15.5f, 5.5f, 15.5f, 18.5f, 2.6f)
                 }
+                RhythmSymbol.MOON -> {
+                    val moon = Path().apply {
+                        moveTo(15.6f, 4.2f)
+                        cubicTo(10.5f, 4.4f, 6.4f, 8.6f, 6.4f, 13.7f)
+                        cubicTo(6.4f, 17.5f, 9.5f, 20.5f, 13.4f, 20.5f)
+                        cubicTo(16.7f, 20.5f, 19.5f, 18.4f, 20.4f, 15.4f)
+                        cubicTo(16.7f, 16.0f, 13.3f, 13.0f, 13.5f, 9.2f)
+                        cubicTo(13.6f, 7.2f, 14.4f, 5.5f, 15.6f, 4.2f)
+                        close()
+                    }
+                    drawPath(moon, tint, style = stroke)
+                }
             }
         }
     }
@@ -303,25 +318,40 @@ internal fun RhythmIcon(symbol: RhythmSymbol, modifier: Modifier = Modifier, tin
 
 @Composable
 internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
-    Surface(shadowElevation = 10.dp, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+    Surface(
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shadowElevation = 14.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (tab in RhythmTab.entries) {
                 val selected = active == tab.route
-                val iconTint by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "Tab icon")
-                val textTint by animateColorAsState(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, label = "Tab label")
+                val iconTint by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "Tab icon",
+                )
+                val pillColor by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                    label = "Tab pill",
+                )
+                val textTint by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "Tab label",
+                )
                 val isCenter = tab == RhythmTab.LIBRARY
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .heightIn(min = 66.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = rippleOrNull(),
@@ -331,42 +361,48 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
                         .semantics { contentDescription = tab.title }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
                     if (isCenter) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) PumpCoral else MaterialTheme.colorScheme.secondary),
+                                .width(56.dp)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .then(
+                                    if (selected) Modifier.background(pumpHeroGradient())
+                                    else Modifier.background(MaterialTheme.colorScheme.secondary),
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             RhythmIcon(
                                 tab.symbol,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(21.dp),
                                 tint = if (selected) Color.White else MaterialTheme.colorScheme.onSecondary,
                             )
                         }
                     } else {
-                        RhythmIcon(tab.symbol, modifier = Modifier.size(21.dp), tint = iconTint)
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            tab.title,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            ),
-                            color = textTint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(2.dp))
                         Box(
-                            Modifier
-                                .size(4.5.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) PumpCoral else Color.Transparent),
-                        )
+                            modifier = Modifier
+                                .width(56.dp)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(pillColor),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            RhythmIcon(tab.symbol, modifier = Modifier.size(24.dp), tint = iconTint)
+                        }
                     }
+                    Text(
+                        tab.title,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        ),
+                        color = textTint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

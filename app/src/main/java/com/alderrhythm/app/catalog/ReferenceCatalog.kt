@@ -1,5 +1,6 @@
 package com.alderrhythm.app.catalog
 
+import android.content.Context
 import java.io.InputStream
 import java.text.Normalizer
 import java.util.Locale
@@ -85,6 +86,19 @@ internal class ReferenceCatalog private constructor(private val exercises: List<
         // The bundled asset contains the reviewed home exercises used by every catalog view.
         const val ASSET_PATH = "catalog/exercises.json.gzip"
         const val SOURCE_URL = "https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1"
+
+        @Volatile
+        private var cachedCatalog: ReferenceCatalog? = null
+        private val cacheLock = Any()
+
+        /** Process-wide cached catalog so exercises.json.gzip is parsed once off the UI thread. */
+        fun loadCached(context: Context): ReferenceCatalog {
+            cachedCatalog?.let { return it }
+            return synchronized(cacheLock) {
+                cachedCatalog ?: context.applicationContext.assets.open(ASSET_PATH).use(::read)
+                    .also { cachedCatalog = it }
+            }
+        }
 
         fun read(compressed: InputStream): ReferenceCatalog {
             val data = compressed.use { input ->

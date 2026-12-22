@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -40,6 +43,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.alderrhythm.app.AlderRhythmApplication
 import com.alderrhythm.app.GpsStatus
 import com.alderrhythm.app.R
+import com.alderrhythm.app.bestLastKnownLocation
+import com.alderrhythm.app.hasAnyLocation
 import com.alderrhythm.app.hasPreciseLocation
 import com.alderrhythm.app.liveProviders
 import com.alderrhythm.app.domain.*
@@ -62,10 +67,31 @@ internal fun GpsTrackScreen(
     val kind = draft.kind
     val points = draft.points
     val recording = draft.active
-    var previewRequested by rememberSaveable { mutableStateOf(hasPreciseLocation(context)) }
+    var hasLocationPermission by remember { mutableStateOf(hasAnyLocation(context)) }
+    var previewRequested by rememberSaveable { mutableStateOf(hasLocationPermission) }
     var locatingOnly by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<GpsPoint?>(null) }
-    var previewAccuracy by remember { mutableStateOf<Float?>(null) }
+    var preview by remember {
+        mutableStateOf(
+            if (hasLocationPermission) {
+                runCatching {
+                    (context.getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+                        .bestLastKnownLocation()
+                        ?.let { GpsPoint(it.latitude, it.longitude, it.time) }
+                }.getOrNull()
+            } else null,
+        )
+    }
+    var previewAccuracy by remember {
+        mutableStateOf(
+            if (hasLocationPermission) {
+                runCatching {
+                    (context.getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+                        .bestLastKnownLocation()
+                        ?.takeIf { it.hasAccuracy() }?.accuracy
+                }.getOrNull()
+            } else null,
+        )
+    }
     var locationMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(recording) { if (recording) locationMessage = null }
     val livePosition = listOfNotNull(draft.livePosition, preview).maxByOrNull { it.timestampMs }
@@ -73,6 +99,23 @@ internal fun GpsTrackScreen(
     var recenterRequest by rememberSaveable { mutableIntStateOf(0) }
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     var follow by rememberSaveable { mutableStateOf(true) }
+    val alwaysCenter = hasLocationPermission
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted = hasAnyLocation(context)
+                hasLocationPermission = granted
+                if (granted) {
+                    previewRequested = true
+                    follow = true
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val hasMapToken = isMapboxToken(buildToken)
     val showMap = hasMapToken
     val statusText = when (draft.status) {
@@ -101,34 +144,42 @@ internal fun GpsTrackScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
+        val granted = hasAnyLocation(context)
+        hasLocationPermission = granted
+        if (granted) {
+            previewRequested = true
+            follow = true
+        }
         if (locatingOnly) {
-            previewRequested = hasPreciseLocation(context)
-            if (!previewRequested) locationMessage = "Allow precise location to find your position."
+            if (!granted) locationMessage = "Allow location access to find your position."
             locatingOnly = false
-        } else tracker.start()
+        } else if (hasPreciseLocation(context)) {
+            tracker.start()
+        }
     }
 
-    DisposableEffect(previewRequested, recording) {
+    DisposableEffect(previewRequested, recording, hasLocationPermission) {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = LocationListener { fix ->
             preview = GpsPoint(fix.latitude, fix.longitude, fix.time)
-            previewAccuracy = fix.accuracy
+            previewAccuracy = fix.accuracy.takeIf { fix.hasAccuracy() }
             locationMessage = null
         }
-        if (previewRequested && !recording && hasPreciseLocation(context)) {
+        if ((previewRequested || hasLocationPermission) && !recording && hasLocationPermission) {
             try {
+                // Immediately center using the freshest cached fix while waiting for live GPS.
+                manager.bestLastKnownLocation()?.let { fix ->
+                    if (preview == null || fix.time >= (preview?.timestampMs ?: 0L)) {
+                        preview = GpsPoint(fix.latitude, fix.longitude, fix.time)
+                        previewAccuracy = fix.accuracy.takeIf { fix.hasAccuracy() }
+                        locationMessage = null
+                    }
+                }
                 val providers = manager.liveProviders()
                 if (providers.isNotEmpty()) {
-                    locationMessage = "Finding your location…"
+                    if (preview == null) locationMessage = "Finding your location..."
                     providers.forEach { provider ->
-                        manager.getLastKnownLocation(provider)?.let { fix ->
-                            if (android.os.SystemClock.elapsedRealtime() - fix.elapsedRealtimeNanos / 1_000_000 in 0..60_000) {
-                                preview = GpsPoint(fix.latitude, fix.longitude, fix.time)
-                                previewAccuracy = fix.accuracy
-                                locationMessage = null
-                            }
-                        }
-                        manager.requestLocationUpdates(provider, 2000L, 0f, listener)
+                        manager.requestLocationUpdates(provider, 1000L, 0f, listener)
                     }
                 } else locationMessage = "Turn on device location."
             } catch (_: SecurityException) { locationMessage = "Allow location access in Settings." }
@@ -203,7 +254,8 @@ internal fun GpsTrackScreen(
                     }
                     TrackingMap(points, showMap, follow, Modifier.weight(1f).fillMaxWidth(), interactive = true,
                         livePosition = livePosition, accuracyMeters = liveAccuracy,
-                        recenterRequest = recenterRequest, onUserGesture = { follow = false })
+                        recenterRequest = recenterRequest, alwaysCenter = alwaysCenter,
+                        onUserGesture = { if (!alwaysCenter) follow = false })
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(locationMessage ?: statusText, style = MaterialTheme.typography.bodyMedium)
                         Button(
@@ -230,7 +282,8 @@ internal fun GpsTrackScreen(
             points, showMap && !fullScreen, follow,
             Modifier.fillMaxWidth().height(310.dp), interactive = true,
             livePosition = livePosition, accuracyMeters = liveAccuracy,
-            recenterRequest = recenterRequest, onUserGesture = { follow = false },
+            recenterRequest = recenterRequest, alwaysCenter = alwaysCenter,
+            onUserGesture = { if (!alwaysCenter) follow = false },
         )
 
         // Controls and status are below the map, outside the map attribution and gestures.
@@ -347,6 +400,7 @@ internal fun TrackingMap(
     livePosition: GpsPoint? = null,
     accuracyMeters: Float? = null,
     recenterRequest: Int = 0,
+    alwaysCenter: Boolean = false,
     onUserGesture: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -354,7 +408,7 @@ internal fun TrackingMap(
     if (showBasemap && isMapboxToken(token)) {
         OliveBranchMap(token = token, points = points, follow = follow, modifier = modifier,
             livePosition = livePosition, accuracyMeters = accuracyMeters,
-            recenterRequest = recenterRequest, onUserGesture = onUserGesture)
+            recenterRequest = recenterRequest, alwaysCenter = alwaysCenter, onUserGesture = onUserGesture)
     } else {
         OfflineFadedRouteMap(points.ifEmpty { listOfNotNull(livePosition) }, modifier, interactive = interactive, follow = follow)
     }

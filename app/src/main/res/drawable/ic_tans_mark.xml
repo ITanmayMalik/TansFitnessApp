@@ -1,7 +1,28 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M54,46 C40,44 35,34 36,27 C48,27 56,34 54,46 Z M57,44 C56,31 65,24 75,25 C75,37 68,44 57,44 Z"/>
-    <group android:rotation="-16" android:pivotX="54" android:pivotY="62">
-        <path android:fillColor="#FFFFFF" android:pathData="M29,51 Q29,48 32,48 H38 Q41,48 41,51 V56 H67 V51 Q67,48 70,48 H76 Q79,48 79,51 V73 Q79,76 76,76 H70 Q67,76 67,73 V68 H41 V73 Q41,76 38,76 H32 Q29,76 29,73 Z"/>
-        <path android:fillColor="#FFFFFF" android:pathData="M24,56 H29 V68 H24 Q22,68 22,66 V58 Q22,56 24,56 Z M79,56 H84 Q86,56 86,58 V66 Q86,68 84,68 H79 Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Scaled cleanly inside the 66dp adaptive icon safe zone -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.78"
+        android:scaleY="0.78">
+        <!-- Bold geometric athletic 'T' crest -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M30,32 H78 Q81,32 81,35 V42 Q81,45 78,45 H61 V75 Q61,78 58,78 H50 Q47,78 47,75 V45 H30 Q27,45 27,42 V35 Q27,32 30,32 Z" />
+        <!-- Dynamic flanking dumbbell wing plates -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M29,54 Q29,51.5 31.5,51.5 H37.5 Q40,51.5 40,54 V66 Q40,68.5 37.5,68.5 H31.5 Q29,68.5 29,66 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M68,54 Q68,51.5 70.5,51.5 H76.5 Q79,51.5 79,54 V66 Q79,68.5 76.5,68.5 H70.5 Q68,68.5 68,66 Z" />
+        <!-- Crisp spark dot accent above right shoulder -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M78,24m-3.6,0a3.6,3.6 0,1 0,7.2 0a3.6,3.6 0,1 0,-7.2 0" />
     </group>
 </vector>
