@@ -85,4 +85,66 @@ class GpsMotionFilterTest {
         filter.reset()
         assertNull(filter.at(0))
     }
+
+    /** Walks a block with a right-angle turn while the GPS error drifts, as it does between buildings. */
+    private fun walk(seed: Long): Triple<List<Pair<Double, Double>>, List<Pair<Double, Double>>, List<Pair<Double, Double>>> {
+        val random = Random(seed)
+        val filter = GpsMotionFilter()
+        val raw = mutableListOf<Pair<Double, Double>>()
+        val road = mutableListOf<Pair<Double, Double>>()
+        val best = sortedMapOf<Long, GpsEstimate>()
+        var driftE = 0.0
+        var driftN = 0.0
+        for (s in 0..200) {
+            val heading = if (s < 100) 90.0 else 0.0
+            val at = if (s < 100) 1.4 * s to 0.0 else 140.0 to 1.4 * (s - 100)
+            driftE = driftE * 0.935 + random.nextGaussian() * 0.9
+            driftN = driftN * 0.935 + random.nextGaussian() * 0.9
+            val seen = at.first + driftE + random.nextGaussian() * 1.2 to at.second + driftN + random.nextGaussian() * 1.2
+            road += at
+            raw += seen
+            filter.accept(GpsSample(lat(seen.second), lon(seen.first), 5f, s * 1000L, (1.4 + random.nextGaussian() * 0.25).toFloat(),
+                ((heading + random.nextGaussian() * 20 + 360) % 360).toFloat(), 20f, 0.4f))
+            best.putAll(filter.smoothed())
+        }
+        return Triple(road, raw, best.values.map { (it.lon + 113.5) * metersPerDegree * cos(53.5 * PI / 180) to (it.lat - 53.5) * metersPerDegree })
+    }
+
+    private fun turning(path: List<Pair<Double, Double>>): Double {
+        val kept = path.fold(listOf(path[0])) { k, p -> if (hypot(p.first - k.last().first, p.second - k.last().second) >= 3) k + p else k }
+        val headings = kept.zipWithNext { a, b -> kotlin.math.atan2(b.first - a.first, b.second - a.second) }
+        return headings.zipWithNext { a, b -> kotlin.math.abs(Math.IEEEremainder(b - a, 2 * PI)) }.sum() * 180 / PI
+    }
+
+    @Test fun aDriftingSignalIsDrawnAsAWalkNotAZigzag() {
+        var rawTurn = 0.0
+        var smoothTurn = 0.0
+        for (seed in 1L..8L) {
+            val (road, raw, smooth) = walk(seed)
+            assertEquals(raw.size, smooth.size)
+            rawTurn += turning(raw) / 8
+            smoothTurn += turning(smooth) / 8
+            val worst = smooth.maxOf { p -> road.minOf { hypot(it.first - p.first, it.second - p.second) } }
+            assertTrue("strayed $worst m from the road", worst < 8)
+        }
+        println("turning raw $rawTurn smooth $smoothTurn")
+        assertTrue("raw $rawTurn smooth $smoothTurn", smoothTurn < rawTurn * 0.25)
+    }
+
+    @Test fun aCorrectionSlidesTheDotInsteadOfHopping() {
+        val filter = GpsMotionFilter()
+        for (s in 0..10) filter.accept(GpsSample(lat(0.0), lon(5.0 * s), 4f, s * 1000L, 5f, 90f))
+        val before = requireNotNull(filter.shown(11_000))
+        filter.accept(GpsSample(lat(6.0), lon(55.0), 4f, 11_000, 5f, 90f))
+        val after = requireNotNull(filter.shown(11_000))
+        assertTrue((after.lat - before.lat) * metersPerDegree < 0.05)
+        assertEquals(requireNotNull(filter.at(16_000)).lat, requireNotNull(filter.shown(16_000)).lat, 1e-7)
+    }
+
+    @Test fun theFirstSatelliteFixReplacesARoughNetworkPosition() {
+        val filter = GpsMotionFilter()
+        filter.accept(GpsSample(lat(15.0), lon(0.0), 15f, 0, satellite = false))
+        assertTrue(miss(requireNotNull(filter.accept(GpsSample(lat(0.0), lon(0.0), 5f, 1000, 1f))), 0.0, 0.0) < 0.01)
+        assertEquals(setOf(1000L), filter.smoothed().keys)
+    }
 }

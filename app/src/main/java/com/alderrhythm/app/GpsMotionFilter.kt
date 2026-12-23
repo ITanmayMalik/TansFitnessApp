@@ -3,6 +3,7 @@ package com.alderrhythm.app
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
 
@@ -31,6 +32,9 @@ internal data class GpsEstimate(
 /**
  * Constant-velocity Kalman filter over GPS fixes. Phones deliver about one fix a second, so [at] predicts the
  * position between fixes from measured speed and heading, which lets the map move ten times a second.
+ *
+ * GPS error drifts slowly, so each fix alone can sit metres to one side. [smoothed] goes back over the last half
+ * minute with everything learned since, which is what keeps a recorded line from zigzagging.
  */
 internal class GpsMotionFilter {
     private class Axis(var position: Double, variance: Double) {
@@ -40,9 +44,11 @@ internal class GpsMotionFilter {
         private var vv = 25.0
         val variance get() = pp
 
-        fun predict(dt: Double) {
+        fun state() = AxisState(position, velocity, pp, pv, vv)
+
+        fun predict(dt: Double, acceleration: Double) {
             position += velocity * dt
-            val q = ACCELERATION * ACCELERATION
+            val q = acceleration * acceleration
             pp += 2 * dt * pv + dt * dt * vv + q * dt * dt * dt * dt / 4
             pv += dt * vv + q * dt * dt * dt / 2
             vv += q * dt * dt
@@ -73,6 +79,16 @@ internal class GpsMotionFilter {
         }
     }
 
+    private class AxisState(val x: Double, val v: Double, val pp: Double, val pv: Double, val vv: Double)
+
+    /** One fix: what was expected before it ([eastBefore]) and what was believed after it ([eastAfter]). */
+    private class Step(
+        val atMs: Long, val dt: Double,
+        val eastBefore: AxisState, val northBefore: AxisState,
+        val eastAfter: AxisState, val northAfter: AxisState,
+    )
+
+    private val history = ArrayDeque<Step>()
     private var originLat = 0.0
     private var originLon = 0.0
     private var east: Axis? = null
@@ -80,8 +96,16 @@ internal class GpsMotionFilter {
     private var lastMs = 0L
     private var lastSatelliteMs: Long? = null
     private var outliers = 0
+    private var fromSatellite = false
+
+    // How far the drawn dot still is from the corrected position. It fades out so corrections never look like a hop.
+    private var slipEast = 0.0
+    private var slipNorth = 0.0
 
     fun reset() {
+        history.clear()
+        slipEast = 0.0
+        slipNorth = 0.0
         east = null
         north = null
         lastSatelliteMs = null
@@ -95,29 +119,51 @@ internal class GpsMotionFilter {
         if (!fix.satellite && satelliteAge != null && satelliteAge < SATELLITE_HOLD_MS) return null
         val e = east
         val n = north
-        val noise = (fix.accuracyMeters.coerceAtLeast(2f) / 1.5).let { it * it }
-        if (e == null || n == null || fix.atMs - lastMs > GAP_MS) {
+        val noise = fix.accuracyMeters.coerceAtLeast(2f).toDouble().let { it * it }
+        // A rough network position must not drag the first satellite fixes toward it.
+        if (e == null || n == null || fix.atMs - lastMs > GAP_MS || (fix.satellite && !fromSatellite)) {
             start(fix, noise)
         } else {
             if (fix.atMs < lastMs) return null
             val dt = (fix.atMs - lastMs) / 1000.0
-            e.predict(dt)
-            n.predict(dt)
+            val fade = slipLeft(fix.atMs)
+            val acceleration = (0.4 + 0.07 * hypot(e.velocity, n.velocity)).coerceIn(0.5, 1.2)
+            e.predict(dt, acceleration)
+            n.predict(dt, acceleration)
             lastMs = fix.atMs
+            slipEast *= fade
+            slipNorth *= fade
+            val eastBefore = e.state()
+            val northBefore = n.state()
+            fun remember() {
+                history.addLast(Step(fix.atMs, dt, eastBefore, northBefore, e.state(), n.state()))
+                while (history.size > MAX_HISTORY || fix.atMs - history.first().atMs > SMOOTH_MS) history.removeFirst()
+            }
             val x = toEast(fix.lon)
             val y = toNorth(fix.lat)
             val allowed = maxOf(20.0, 4 * kotlin.math.sqrt(maxOf(e.variance, n.variance) + noise))
             if (hypot(x - e.position, y - n.position) > allowed) {
                 // One wild fix is a reflection. Several in a row mean we really are somewhere else.
-                if (++outliers < 3) return null
+                if (++outliers < 3) {
+                    remember()
+                    return null
+                }
                 start(fix, noise)
             } else {
                 outliers = 0
                 e.correctPosition(x, noise)
                 n.correctPosition(y, noise)
                 measureVelocity(fix)
+                remember()
+                slipEast += eastBefore.x - e.position
+                slipNorth += northBefore.x - n.position
+                if (hypot(slipEast, slipNorth) > MAX_SLIP_METERS) {
+                    slipEast = 0.0
+                    slipNorth = 0.0
+                }
             }
         }
+        fromSatellite = fix.satellite
         if (fix.satellite) lastSatelliteMs = fix.atMs
         return at(fix.atMs)
     }
@@ -125,18 +171,70 @@ internal class GpsMotionFilter {
     /** False once the last fix is old, for example when the map is reopened somewhere else hours later. */
     fun isFresh(nowMs: Long) = east != null && nowMs - lastMs <= GAP_MS
 
+    /** The last half minute of fixes, each corrected with the fixes that came after it. Keys are [GpsSample.atMs]. */
+    fun smoothed(): Map<Long, GpsEstimate> {
+        val last = history.lastOrNull() ?: return emptyMap()
+        val result = HashMap<Long, GpsEstimate>(history.size * 2)
+        var east = last.eastAfter
+        var north = last.northAfter
+        for (i in history.indices.reversed()) {
+            val step = history[i]
+            if (i < history.lastIndex) {
+                val next = history[i + 1]
+                east = lookBack(step.eastAfter, next.eastBefore, east, next.dt)
+                north = lookBack(step.northAfter, next.northBefore, north, next.dt)
+            }
+            result[step.atMs] = estimate(east.x, north.x, east.v, north.v, maxOf(step.eastAfter.pp, step.northAfter.pp))
+        }
+        return result
+    }
+
+    /** One backward step of a Rauch-Tung-Striebel smoother. */
+    private fun lookBack(now: AxisState, expected: AxisState, better: AxisState, dt: Double): AxisState {
+        val det = expected.pp * expected.vv - expected.pv * expected.pv
+        if (det <= 1e-12) return now
+        val a = now.pp + dt * now.pv
+        val b = now.pv + dt * now.vv
+        val dx = better.x - expected.x
+        val dv = better.v - expected.v
+        return AxisState(
+            x = now.x + ((a * expected.vv - now.pv * expected.pv) * dx + (now.pv * expected.pp - a * expected.pv) * dv) / det,
+            v = now.v + ((b * expected.vv - now.vv * expected.pv) * dx + (now.vv * expected.pp - b * expected.pv) * dv) / det,
+            pp = now.pp, pv = now.pv, vv = now.vv,
+        )
+    }
+
+    /** Where to draw the dot: [at], with each new correction eased in instead of jumping sideways. */
+    fun shown(nowMs: Long): GpsEstimate? {
+        val best = at(nowMs) ?: return null
+        val left = slipLeft(nowMs)
+        return best.copy(
+            lat = best.lat + slipNorth * left / METERS_PER_DEGREE,
+            lon = best.lon + slipEast * left / (METERS_PER_DEGREE * cos(originLat * PI / 180)),
+        )
+    }
+
+    private fun slipLeft(nowMs: Long) = exp(-(nowMs - lastMs).coerceAtLeast(0) / SLIP_FADE_MS)
+
     /** Best position for this moment. Prediction stops after a short while so a lost signal does not drift away. */
     fun at(nowMs: Long): GpsEstimate? {
         val e = east ?: return null
         val n = north ?: return null
         val speed = hypot(e.velocity, n.velocity)
         val dt = if (speed < STILL_MPS) 0.0 else ((nowMs - lastMs).coerceIn(0, PREDICT_MS)) / 1000.0
+        return estimate(
+            e.position + e.velocity * dt, n.position + n.velocity * dt, e.velocity, n.velocity, maxOf(e.variance, n.variance),
+        )
+    }
+
+    private fun estimate(east: Double, north: Double, eastSpeed: Double, northSpeed: Double, variance: Double): GpsEstimate {
+        val speed = hypot(eastSpeed, northSpeed)
         return GpsEstimate(
-            lat = originLat + (n.position + n.velocity * dt) / METERS_PER_DEGREE,
-            lon = originLon + (e.position + e.velocity * dt) / (METERS_PER_DEGREE * cos(originLat * PI / 180)),
-            accuracyMeters = (1.5 * kotlin.math.sqrt(maxOf(e.variance, n.variance))).toFloat(),
+            lat = originLat + north / METERS_PER_DEGREE,
+            lon = originLon + east / (METERS_PER_DEGREE * cos(originLat * PI / 180)),
+            accuracyMeters = (1.5 * kotlin.math.sqrt(variance)).toFloat(),
             speedMps = speed,
-            bearingDeg = if (speed < 1.0) null else (atan2(e.velocity, n.velocity) * 180 / PI + 360) % 360,
+            bearingDeg = if (speed < 1.0) null else (atan2(eastSpeed, northSpeed) * 180 / PI + 360) % 360,
         )
     }
 
@@ -147,12 +245,18 @@ internal class GpsMotionFilter {
         north = Axis(0.0, noise)
         lastMs = fix.atMs
         outliers = 0
+        slipEast = 0.0
+        slipNorth = 0.0
         measureVelocity(fix)
+        val e = requireNotNull(east).state()
+        val n = requireNotNull(north).state()
+        history.clear()
+        history.addLast(Step(fix.atMs, 0.0, e, n, e, n))
     }
 
     private fun measureVelocity(fix: GpsSample) {
         val speed = fix.speedMps?.toDouble() ?: return
-        val noise = (fix.speedAccuracyMps?.toDouble()?.takeIf { it > 0 } ?: 0.7).coerceAtLeast(0.2).let { it * it }
+        val noise = (fix.speedAccuracyMps?.toDouble()?.takeIf { it > 0 } ?: 0.7).coerceAtLeast(0.4).let { it * it }
         if (speed < 0.3) {
             east?.correctVelocity(0.0, noise)
             north?.correctVelocity(0.0, noise)
@@ -171,7 +275,10 @@ internal class GpsMotionFilter {
 
     private companion object {
         const val METERS_PER_DEGREE = 6_371_000 * PI / 180
-        const val ACCELERATION = 1.8
+        const val SMOOTH_MS = 30_000L
+        const val MAX_HISTORY = 120
+        const val SLIP_FADE_MS = 700.0
+        const val MAX_SLIP_METERS = 15.0
         const val STILL_MPS = 0.4
         const val PREDICT_MS = 2_000L
         const val GAP_MS = 12_000L

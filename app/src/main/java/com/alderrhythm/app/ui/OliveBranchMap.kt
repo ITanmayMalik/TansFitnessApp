@@ -102,13 +102,14 @@ private object OliveMapSession {
     var latestCommand: () -> String = { "" }
     private var sentRoute: List<GpsPoint> = emptyList()
 
-    /** Sends only the points added since last time, so an hour-long ride stays as quick as the first minute. */
+    /** Sends only the points that changed since last time, so an hour-long ride stays as quick as the first minute. */
     fun sync(route: List<GpsPoint>, tail: String) {
         val view = webView ?: return
         if (!ready) return
         val sent = sentRoute
-        val appended = sent.isNotEmpty() && route.size >= sent.size && route[0] == sent[0] && route[sent.size - 1] == sent.last()
-        val from = if (appended) sent.size else 0
+        // Recent points are still being smoothed, so resend from the first one that moved.
+        var from = 0
+        while (from < sent.size && from < route.size && sent[from] == route[from]) from++
         view.evaluateJavascript("window.fitnessSync&&window.fitnessSync($from,${routeJson(route.subList(from, route.size))},$tail);", null)
         sentRoute = route
     }
@@ -403,7 +404,7 @@ internal fun OliveBranchMap(
             var last: GpsEstimate? = null
             while (true) {
                 val at = SystemClock.elapsedRealtime()
-                val now = if (motion.isFresh(at)) motion.at(at) else null
+                val now = if (motion.isFresh(at)) motion.shown(at) else null
                 if (now != null && now != last) {
                     last = now
                     OliveMapSession.move(owner, now)

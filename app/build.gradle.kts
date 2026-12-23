@@ -34,8 +34,8 @@ android {
         applicationId = "com.alderrhythm.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
-        versionName = "2.6"
+        versionCode = 12
+        versionName = "2.7"
         resValue("string", "mapbox_public_token", mapboxToken)
     }
 

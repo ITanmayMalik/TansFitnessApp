@@ -11,9 +11,15 @@ class GpsFixPolicyTest {
     }
 
     @Test fun standingStillNeedsABiggerStepThanMoving() {
-        assertEquals(2f, GpsFixPolicy.minimumStepMeters(4f, 5f), 0f)
+        assertEquals(3f, GpsFixPolicy.minimumStepMeters(4f, 5f), 0f)
         assertEquals(8f, GpsFixPolicy.minimumStepMeters(8f, 0.1f), 0f)
         assertEquals(15f, GpsFixPolicy.minimumStepMeters(15f, null), 0f)
+    }
+
+    @Test fun networkPositionsAreOnlyRecordedWithoutASatelliteReceiver() {
+        assertTrue(GpsFixPolicy.trusts(satellite = true, satellitesAvailable = true))
+        assertFalse(GpsFixPolicy.trusts(satellite = false, satellitesAvailable = true))
+        assertTrue(GpsFixPolicy.trusts(satellite = false, satellitesAvailable = false))
     }
 
     @Test fun cachedFixesCanPositionTheMapWithoutAddingOldRoutePoints() {

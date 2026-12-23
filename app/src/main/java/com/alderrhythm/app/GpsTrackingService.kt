@@ -79,6 +79,9 @@ internal class GpsRecording(private val context: Context) {
         }
     }
 
+    /** The fix behind each route point, so later fixes can refine it. */
+    private val pointFixMs = ArrayList<Long>()
+
     fun begin() {
         draft.value = draft.value.copy(
             status = GpsStatus.SEARCHING,
@@ -113,8 +116,11 @@ internal class GpsRecording(private val context: Context) {
                 location.accuracy.takeIf { location.hasAccuracy() },
                 afterSegmentStart = fixMs >= start,
             )) return
+        val gpsOn = LocationManager.GPS_PROVIDER in context.getSystemService(LocationManager::class.java).liveProviders()
+        if (!GpsFixPolicy.trusts(location.provider == LocationManager.GPS_PROVIDER, gpsOn)) return
         val startsSegment = current.status == GpsStatus.SEARCHING
-        val prior = current.points.lastOrNull()
+        val points = refine(current.points)
+        val prior = points.lastOrNull()
         if (prior != null && !startsSegment) {
             val distance = FloatArray(1)
             Location.distanceBetween(prior.lat, prior.lon, estimate.lat, estimate.lon, distance)
@@ -122,10 +128,25 @@ internal class GpsRecording(private val context: Context) {
                     // Without a measured speed the raw accuracy is the honest measure of jitter.
                     if (location.hasSpeed()) estimate.accuracyMeters else location.accuracy,
                     location.speed.takeIf { location.hasSpeed() },
-                )) return
+                )) {
+                draft.value = current.copy(points = points)
+                return
+            }
         }
         val point = GpsPoint(estimate.lat, estimate.lon, location.time, startsSegment && prior != null)
-        draft.value = current.copy(status = GpsStatus.RECORDING, points = current.points + point)
+        draft.value = current.copy(status = GpsStatus.RECORDING, points = points + point)
+        pointFixMs += fixMs
+    }
+
+    /** Redraws the newest part of the route with what later fixes revealed. Older points never change again. */
+    private fun refine(points: List<GpsPoint>): List<GpsPoint> {
+        val better = motion.smoothed()
+        val refined = points.toMutableList()
+        for (i in points.indices.reversed()) {
+            val at = better[pointFixMs.getOrNull(i) ?: break] ?: break
+            refined[i] = points[i].copy(lat = at.lat, lon = at.lon)
+        }
+        return refined
     }
 
     fun pause() {
@@ -141,6 +162,7 @@ internal class GpsRecording(private val context: Context) {
 
     fun clear(status: GpsStatus = GpsStatus.READY) {
         if (draft.value.active) pause()
+        pointFixMs.clear()
         draft.value = GpsDraft(kind = draft.value.kind, status = status)
     }
 }
