@@ -14,6 +14,7 @@ import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -48,6 +49,9 @@ internal data class GpsDraft(
 internal class GpsRecording(private val context: Context) {
     private val draft = MutableStateFlow(GpsDraft())
     val state = draft.asStateFlow()
+
+    /** Shared by the preview and the recording, so pressing Start keeps the settled position. */
+    val motion = GpsMotionFilter()
     var segment = 0
         private set
 
@@ -83,17 +87,24 @@ internal class GpsRecording(private val context: Context) {
         )
     }
 
-    fun showPosition(location: Location) {
+    /** Filters a fix for display. Null means the fix was too old, too vague or implausible. */
+    fun locate(location: Location): GpsEstimate? {
         val age = SystemClock.elapsedRealtime() - location.elapsedRealtimeNanos / 1_000_000
-        if (!GpsFixPolicy.canShow(age, location.accuracy.takeIf { location.hasAccuracy() })) return
+        if (!GpsFixPolicy.canShow(age, location.accuracy.takeIf { location.hasAccuracy() })) return null
+        return motion.accept(location.toSample())
+    }
+
+    fun showPosition(location: Location): GpsEstimate? {
+        val estimate = locate(location) ?: return null
         draft.value = draft.value.copy(
-            livePosition = GpsPoint(location.latitude, location.longitude, location.time),
-            accuracyMeters = location.accuracy,
+            livePosition = GpsPoint(estimate.lat, estimate.lon, location.time),
+            accuracyMeters = estimate.accuracyMeters,
         )
+        return estimate
     }
 
     fun add(location: Location) {
-        showPosition(location)
+        val estimate = showPosition(location) ?: return
         val current = draft.value
         val start = current.runningSinceMs ?: return
         val fixMs = location.elapsedRealtimeNanos / 1_000_000
@@ -106,10 +117,14 @@ internal class GpsRecording(private val context: Context) {
         val prior = current.points.lastOrNull()
         if (prior != null && !startsSegment) {
             val distance = FloatArray(1)
-            Location.distanceBetween(prior.lat, prior.lon, location.latitude, location.longitude, distance)
-            if (distance[0] < maxOf(4f, location.accuracy / 2)) return
+            Location.distanceBetween(prior.lat, prior.lon, estimate.lat, estimate.lon, distance)
+            if (distance[0] < GpsFixPolicy.minimumStepMeters(
+                    // Without a measured speed the raw accuracy is the honest measure of jitter.
+                    if (location.hasSpeed()) estimate.accuracyMeters else location.accuracy,
+                    location.speed.takeIf { location.hasSpeed() },
+                )) return
         }
-        val point = GpsPoint(location.latitude, location.longitude, location.time, startsSegment && prior != null)
+        val point = GpsPoint(estimate.lat, estimate.lon, location.time, startsSegment && prior != null)
         draft.value = current.copy(status = GpsStatus.RECORDING, points = current.points + point)
     }
 
@@ -187,7 +202,7 @@ class GpsTrackingService : Service() {
                 recording.begin()
                 providers.forEach { provider ->
                     location.getLastKnownLocation(provider)?.let(recording::showPosition)
-                    location.requestLocationUpdates(provider, 2_000L, 0f, listener, Looper.getMainLooper())
+                    location.requestFastUpdates(provider, this, listener)
                 }
             }
         } catch (_: SecurityException) {
@@ -238,6 +253,37 @@ class GpsTrackingService : Service() {
         const val NOTIFICATION_ID = 243
     }
 }
+
+private fun Location.toSample() = GpsSample(
+    lat = latitude,
+    lon = longitude,
+    accuracyMeters = accuracy,
+    atMs = elapsedRealtimeNanos / 1_000_000,
+    speedMps = speed.takeIf { hasSpeed() },
+    // Some chips report 0 for a heading they do not know, which would steer the prediction north.
+    bearingDeg = bearing.takeIf { hasBearing() && it != 0f },
+    bearingAccuracyDeg = bearingAccuracyDegrees.takeIf { hasBearingAccuracy() },
+    speedAccuracyMps = speedAccuracyMetersPerSecond.takeIf { hasSpeedAccuracy() },
+    satellite = provider == LocationManager.GPS_PROVIDER,
+)
+
+/** Asks for a fix every 0.1 s. Most phones answer about once a second; those that can go faster will. */
+@SuppressLint("MissingPermission")
+internal fun LocationManager.requestFastUpdates(provider: String, context: Context, listener: LocationListener) {
+    val interval = if (provider == LocationManager.GPS_PROVIDER) FIX_INTERVAL_MS else 1_000L
+    if (Build.VERSION.SDK_INT >= 31) {
+        requestLocationUpdates(
+            provider,
+            LocationRequest.Builder(interval).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build(),
+            context.mainExecutor,
+            listener,
+        )
+    } else {
+        requestLocationUpdates(provider, interval, 0f, listener, Looper.getMainLooper())
+    }
+}
+
+internal const val FIX_INTERVAL_MS = 100L
 
 internal fun LocationManager.liveProviders(): List<String> =
     listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { provider ->

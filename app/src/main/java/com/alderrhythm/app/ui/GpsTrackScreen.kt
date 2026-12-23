@@ -48,12 +48,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.alderrhythm.app.AlderRhythmApplication
+import com.alderrhythm.app.GpsMotionFilter
 import com.alderrhythm.app.GpsStatus
 import com.alderrhythm.app.R
 import com.alderrhythm.app.bestLastKnownLocation
 import com.alderrhythm.app.hasAnyLocation
 import com.alderrhythm.app.hasPreciseLocation
 import com.alderrhythm.app.liveProviders
+import com.alderrhythm.app.requestFastUpdates
 import com.alderrhythm.app.domain.*
 import kotlinx.coroutines.delay
 import java.util.UUID
@@ -168,9 +170,11 @@ internal fun GpsTrackScreen(
     DisposableEffect(previewRequested, recording, hasLocationPermission) {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = LocationListener { fix ->
-            preview = GpsPoint(fix.latitude, fix.longitude, fix.time)
-            previewAccuracy = fix.accuracy.takeIf { fix.hasAccuracy() }
-            locationMessage = null
+            tracker.locate(fix)?.let {
+                preview = GpsPoint(it.lat, it.lon, fix.time)
+                previewAccuracy = it.accuracyMeters
+                locationMessage = null
+            }
         }
         if ((previewRequested || hasLocationPermission) && !recording && hasLocationPermission) {
             try {
@@ -186,7 +190,7 @@ internal fun GpsTrackScreen(
                 if (providers.isNotEmpty()) {
                     if (preview == null) locationMessage = "Finding your location..."
                     providers.forEach { provider ->
-                        manager.requestLocationUpdates(provider, 1000L, 0f, listener)
+                        manager.requestFastUpdates(provider, context, listener)
                     }
                 } else locationMessage = "Turn on device location."
             } catch (_: SecurityException) { locationMessage = "Allow location access in Settings." }
@@ -256,7 +260,7 @@ internal fun GpsTrackScreen(
                         SectionBack("Track") { fullScreen = false }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        TrackingMap(points, showMap, follow, Modifier.fillMaxSize(), interactive = true,
+                        TrackingMap(points, showMap, follow, Modifier.fillMaxSize(), interactive = true, motion = tracker.motion,
                             livePosition = livePosition, accuracyMeters = liveAccuracy,
                             recenterRequest = recenterRequest,
                             onUserGesture = { follow = false })
@@ -286,7 +290,7 @@ internal fun GpsTrackScreen(
         Box(modifier) {
             TrackingMap(
                 points, showMap && !fullScreen, follow,
-                Modifier.fillMaxSize(), interactive = true,
+                Modifier.fillMaxSize(), interactive = true, motion = tracker.motion,
                 livePosition = livePosition, accuracyMeters = liveAccuracy,
                 recenterRequest = recenterRequest,
                 onUserGesture = { follow = false },
@@ -401,7 +405,7 @@ internal fun GpsTrackScreen(
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { controls() }
         }
     } else {
-        val mapHeight = (LocalConfiguration.current.screenHeightDp * 0.38f).coerceIn(200f, 360f).dp
+        val mapHeight = trackMapHeightDp(LocalConfiguration.current.screenHeightDp).dp
         Column(
             Modifier
                 .fillMaxSize()
@@ -413,6 +417,8 @@ internal fun GpsTrackScreen(
         }
     }
 }
+
+internal fun trackMapHeightDp(screenHeightDp: Int) = (screenHeightDp * 0.38f).coerceIn(200f, 360f)
 
 private fun isMapboxToken(token: String) = token.matches(Regex("pk[.][A-Za-z0-9._-]+"))
 
@@ -462,6 +468,7 @@ internal fun TrackingMap(
     interactive: Boolean = false,
     livePosition: GpsPoint? = null,
     accuracyMeters: Float? = null,
+    motion: GpsMotionFilter? = null,
     recenterRequest: Int = 0,
     onUserGesture: () -> Unit = {},
 ) {
@@ -469,7 +476,7 @@ internal fun TrackingMap(
     val token = remember(context) { context.getString(R.string.mapbox_public_token).trim() }
     if (showBasemap && isMapboxToken(token)) {
         OliveBranchMap(token = token, points = points, follow = follow, modifier = modifier,
-            livePosition = livePosition, accuracyMeters = accuracyMeters,
+            livePosition = livePosition, accuracyMeters = accuracyMeters, motion = motion,
             recenterRequest = recenterRequest, onUserGesture = onUserGesture)
     } else {
         OfflineFadedRouteMap(points.ifEmpty { listOfNotNull(livePosition) }, modifier, interactive = interactive, follow = follow)

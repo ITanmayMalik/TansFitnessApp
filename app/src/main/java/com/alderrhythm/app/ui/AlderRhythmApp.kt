@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.activity.compose.LocalActivity
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -120,6 +122,16 @@ private fun AlderNavigation(
             }
             message?.let { messages.showSnackbar(it) }
         }
+    }
+
+    // Once the plan is on screen, get the map and demo player ready so both open without a wait.
+    val activity = LocalActivity.current
+    LaunchedEffect(profile != null, activity) {
+        if (profile == null || activity == null) return@LaunchedEffect
+        delay(900)
+        warmMap(activity)
+        delay(1_500)
+        warmDemoPlayer(activity)
     }
 
     if (profile != null) StepCounterEffect { date, delta ->

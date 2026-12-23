@@ -161,6 +161,8 @@ internal fun LibraryScreen(
         val detailScroll = key(item.id) { rememberScrollState() }
         ModalBottomSheet(
             onDismissRequest = { inspected = null },
+            // Opens in full so the demo and its controls are never cut off.
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             Column(
@@ -169,20 +171,6 @@ internal fun LibraryScreen(
             ) {
                 Text(item.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(item.name, style = MaterialTheme.typography.headlineMedium)
-                ExercisePreferenceControls(
-                    planningProfile.preferenceFor(item.id),
-                    onStar = { changeStar(item.id) },
-                    onReaction = { changeReaction(item.id, it) },
-                    enabled = !busy && profile != null,
-                )
-                if (item.reference && item.id !in CuratedExerciseLibrary.referenceIds) {
-                    Text("This variation stays available here and can be saved to Starred.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (item.reference && movementById(exercisePreferenceId(item.id)) == null) {
-                    Text("Reference favorite. This exercise is available to browse; generated plans use the guided exercise collection.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 if (CoachCatalog.findExact(item.id, item.name) != null) {
                     AnimatedCoachCard(
                         exerciseId = item.id,
@@ -198,6 +186,20 @@ internal fun LibraryScreen(
                         Text("Written guide", style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+                ExercisePreferenceControls(
+                    planningProfile.preferenceFor(item.id),
+                    onStar = { changeStar(item.id) },
+                    onReaction = { changeReaction(item.id, it) },
+                    enabled = !busy && profile != null,
+                )
+                if (item.reference && item.id !in CuratedExerciseLibrary.referenceIds) {
+                    Text("This variation stays available here and can be saved to Starred.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (item.reference && movementById(exercisePreferenceId(item.id)) == null) {
+                    Text("Reference favorite. This exercise is available to browse; generated plans use the guided exercise collection.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val variants = CuratedExerciseLibrary.variations[item.id].orEmpty().mapNotNull(catalog::find)
                 if (variants.isNotEmpty()) {

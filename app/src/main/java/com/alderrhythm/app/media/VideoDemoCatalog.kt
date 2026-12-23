@@ -11,9 +11,14 @@ internal data class ExerciseVideoDemo(
     val videoId: String,
     val channel: String,
     val videoTitle: String,
-    val startSec: Int,
-    val endSec: Int,
-)
+    /** Loop points sit inside the movement itself, clear of any title card or outro. */
+    val startSec: Double,
+    val endSec: Double,
+    /** YouTube still to show. Set when the default one is a title card; empty when no still shows the movement. */
+    val thumb: String = "mqdefault",
+) {
+    val thumbKey: String get() = if (thumb == "mqdefault") videoId else "${videoId}_$thumb"
+}
 
 internal class VideoDemoCatalog private constructor(private val entries: Map<String, ExerciseVideoDemo>) {
     val exerciseIds: Set<String> get() = entries.keys
@@ -23,6 +28,7 @@ internal class VideoDemoCatalog private constructor(private val entries: Map<Str
 
     companion object {
         const val ASSET_PATH = "media/youtube_demos.json"
+        private val thumbs = setOf("mqdefault", "mq1", "mq2", "mq3", "")
         private val videoIdPattern = Regex("""[A-Za-z0-9_-]{11}""")
 
         fun read(input: InputStream): VideoDemoCatalog {
@@ -38,7 +44,8 @@ internal class VideoDemoCatalog private constructor(private val entries: Map<Str
                 require(demo.channel.isNotBlank() && demo.videoTitle.isNotBlank()) {
                     "Video demo attribution is missing for $id."
                 }
-                require(demo.startSec >= 0 && demo.endSec > demo.startSec) {
+                require(demo.thumb in thumbs) { "Unknown thumbnail for $id: ${demo.thumb}" }
+                require(demo.startSec >= 0.0 && demo.endSec > demo.startSec) {
                     "Invalid loop range for $id: ${demo.startSec}..${demo.endSec}"
                 }
             }

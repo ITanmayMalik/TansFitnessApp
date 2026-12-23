@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.WeekSchedule
 import com.alderrhythm.app.engine.suggestedLevel
 import java.text.NumberFormat
+import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -52,6 +54,7 @@ private enum class EquipKind(val title: String) {
 
 /** One question per screen. Follow-up questions appear only when an earlier answer calls for them. */
 private enum class Step(val question: String, val hint: String, val symbol: RhythmSymbol) {
+    NAME("What should we call you?", "A few quick questions, then your plan is ready. You can change any answer later.", RhythmSymbol.PERSON),
     EXPERIENCE("How active have you been lately?", "This sets your starting level.", RhythmSymbol.BOLT),
     STAGE("Where are you in menopause?", "Optional. Pick the closest answer.", RhythmSymbol.FLAME),
     DAYS("How many workouts a week?", "Up to 14. Above 7 means two workouts on some days.", RhythmSymbol.CALENDAR),
@@ -69,11 +72,11 @@ private enum class Step(val question: String, val hint: String, val symbol: Rhyt
     KETTLEBELL_WEIGHTS("Which kettlebells do you own?", "Plans only suggest weights you select.", RhythmSymbol.CHECK),
     BAND_STRENGTHS("Which band strengths do you own?", "Select all that apply.", RhythmSymbol.CHECK),
     EQUIPMENT_PREFERENCE("How much do you want to use equipment?", "Tell us if you want more dumbbells, more kettlebells, more equipment overall, or a balanced mix.", RhythmSymbol.STAR),
-    NAME("What should we call you?", "Choose the name that appears on your profile.", RhythmSymbol.PERSON),
     AGE("How old are you?", "Spin the wheel to choose your age.", RhythmSymbol.CALENDAR),
     HEIGHT("How tall are you?", "Choose your units, then spin the wheel.", RhythmSymbol.PERSON),
     BODY_WEIGHT("What’s your body weight?", "Choose your units, then spin the wheel.", RhythmSymbol.HEART),
     STRENGTH("Do you know your one-rep max (1RM)?", "This helps pick starting weights for your plan.", RhythmSymbol.BOLT),
+    REVIEW("Does this look right?", "Tap any answer to change it.", RhythmSymbol.CHECK),
 }
 
 private val stockSaver = listSaver<MutableState<List<WeightStock>>, Int>(
@@ -103,7 +106,7 @@ internal fun OnboardingScreen(
     var weightDraft by rememberSaveable { mutableIntStateOf(initial.personal.bodyWeightGrams ?: 70_000) }
     var heightInInches by rememberSaveable { mutableStateOf(initial.unit == WeightUnit.LB) }
     var bodyWeightUnit by rememberSaveable { mutableStateOf<WeightUnit?>(null) }
-    var step by rememberSaveable { mutableStateOf(Step.EXPERIENCE) }
+    var step by rememberSaveable { mutableStateOf(Step.NAME) }
     var experience by rememberSaveable { mutableStateOf(initial.experience) }
     var stage by rememberSaveable { mutableStateOf(initial.stage) }
     var days by rememberSaveable { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS)) }
@@ -159,12 +162,17 @@ internal fun OnboardingScreen(
             Step.DUMBBELL_WEIGHTS -> EquipKind.DUMBBELLS in selectedEquip
             Step.KETTLEBELL_WEIGHTS -> EquipKind.KETTLEBELLS in selectedEquip
             Step.BAND_STRENGTHS -> EquipKind.BANDS in selectedEquip
+            Step.EQUIPMENT_PREFERENCE -> selectedEquip.isNotEmpty()
             else -> true
         }
     }
     val index = steps.indexOf(step).coerceAtLeast(0)
     val last = index == steps.lastIndex
-    val personalStep = step in Step.NAME..Step.BODY_WEIGHT
+    val personalStep = step == Step.NAME || step in Step.AGE..Step.BODY_WEIGHT
+    // Set while fixing one answer from the review, so Continue goes straight back to it.
+    var editFrom by rememberSaveable { mutableStateOf<Step?>(null) }
+    val editing = editFrom != null
+    var answered by remember { mutableStateOf<Step?>(null) }
 
     fun buildProfile() = Profile(
         stage = stage,
@@ -216,10 +224,32 @@ internal fun OnboardingScreen(
             else -> Unit
         }
         if (last) onComplete(buildProfile(), initialRest, initialReducedMotion)
-        else step = steps[index + 1]
+        else {
+            val next = steps[index + 1]
+            // A new answer can open a follow-up question; ask those before returning to the review.
+            val followUp = next in setOf(Step.BONE_CLEARANCE, Step.HEART_CLEARANCE, Step.JOINTS, Step.UNIT, Step.DAY_PICKER,
+                Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.BAND_STRENGTHS) ||
+                (next == Step.EQUIPMENT_PREFERENCE && editFrom == Step.EQUIPMENT)
+            step = if (editing && !followUp) Step.REVIEW else next
+        }
+        if (step == Step.REVIEW) editFrom = null
     }
 
-    BackHandler(enabled = index > 0) { step = steps[index - 1] }
+    fun back() {
+        step = if (step == editFrom) Step.REVIEW else steps[index - 1]
+        if (step == Step.REVIEW) editFrom = null
+    }
+
+    // One tap answers a single-choice question and moves on, after a beat to see the choice land.
+    val advanceNow by rememberUpdatedState { advance() }
+    LaunchedEffect(answered) {
+        val from = answered ?: return@LaunchedEffect
+        delay(260)
+        answered = null
+        if (step == from && !busy) advanceNow()
+    }
+
+    BackHandler(enabled = index > 0) { back() }
     val short = isShortScreen()
     val sideways = isShortLandscape()
 
@@ -237,7 +267,7 @@ internal fun OnboardingScreen(
                     .padding(horizontal = 8.dp)
                     .height(8.dp)
                     .clip(CircleShape)
-                    .semantics { contentDescription = "Question ${index + 1} of ${steps.size}" },
+                    .semantics { contentDescription = if (last) "Review your answers" else "Question ${index + 1} of ${steps.size - 1}" },
                 color = PumpCoral,
                 trackColor = MaterialTheme.colorScheme.primaryContainer,
             )
@@ -246,11 +276,16 @@ internal fun OnboardingScreen(
             Row(Modifier.fillMaxWidth().heightIn(min = if (short) 48.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (index > 0) {
                     IconButton(
-                        onClick = { step = steps[index - 1] },
+                        onClick = { back() },
                         modifier = Modifier.semantics { contentDescription = "Back" },
                     ) { RhythmIcon(RhythmSymbol.BACK) }
                 }
-                if (sideways) progressBar(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                if (sideways) progressBar(Modifier.weight(1f)) else Text(
+                    if (last) "All done" else "${index + 1} of ${steps.size - 1}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp).clearAndSetSemantics { },
+                )
                 if (!isRevisit && index == 0) {
                     TextButton(onClick = onImport, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import backup") }
                 }
@@ -278,11 +313,10 @@ internal fun OnboardingScreen(
                     .padding(horizontal = 24.dp, vertical = if (short) 8.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 12.dp),
             ) {
-                if (!short && current !in Step.NAME..Step.BODY_WEIGHT) OnboardingArtwork(current.symbol, when (current) {
-                    Step.EQUIPMENT, Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.EQUIPMENT_PREFERENCE, Step.STRENGTH -> "Strength, your way" to "overhead-press"
-                    Step.DAYS, Step.DAY_PICKER, Step.MINUTES -> "Make time for you" to "arm-circles"
-                    else -> "Move at your pace" to "dumbbell-row"
-                })
+                if (!short && current != Step.NAME) Box(
+                    Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { RhythmIcon(current.symbol, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
                 Text(current.question, style = if (short) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge)
                 Text(
                     current.hint,
@@ -293,21 +327,24 @@ internal fun OnboardingScreen(
 
                 when (current) {
                     Step.EXPERIENCE -> {
-                        Option("New to it", "Little or no regular exercise", experience == Experience.NEW) { if (experience != Experience.NEW) difficultyChoice = -1; experience = Experience.NEW }
-                        Option("Getting back into it", "I've exercised before", experience == Experience.RETURNING) { if (experience != Experience.RETURNING) difficultyChoice = -1; experience = Experience.RETURNING }
-                        Option("Training regularly", "I work out most weeks", experience == Experience.REGULAR) { if (experience != Experience.REGULAR) difficultyChoice = -1; experience = Experience.REGULAR }
+                        Option("New to it", "Little or no regular exercise", experience == Experience.NEW) { if (experience != Experience.NEW) difficultyChoice = -1; experience = Experience.NEW; answered = current }
+                        Option("Getting back into it", "I've exercised before", experience == Experience.RETURNING) { if (experience != Experience.RETURNING) difficultyChoice = -1; experience = Experience.RETURNING; answered = current }
+                        Option("Training regularly", "I work out most weeks", experience == Experience.REGULAR) { if (experience != Experience.REGULAR) difficultyChoice = -1; experience = Experience.REGULAR; answered = current }
                     }
 
                     Step.STAGE -> {
-                        Option("Premenopause", null, stage == MenopauseStage.PREMENOPAUSE) { stage = MenopauseStage.PREMENOPAUSE }
-                        Option("Perimenopause", null, stage == MenopauseStage.PERIMENOPAUSE) { stage = MenopauseStage.PERIMENOPAUSE }
-                        Option("Postmenopause", null, stage == MenopauseStage.POSTMENOPAUSE) { stage = MenopauseStage.POSTMENOPAUSE }
-                        Option("Not sure or prefer not to say", null, stage == MenopauseStage.UNSURE) { stage = MenopauseStage.UNSURE }
+                        Option("Premenopause", null, stage == MenopauseStage.PREMENOPAUSE) { stage = MenopauseStage.PREMENOPAUSE; answered = current }
+                        Option("Perimenopause", null, stage == MenopauseStage.PERIMENOPAUSE) { stage = MenopauseStage.PERIMENOPAUSE; answered = current }
+                        Option("Postmenopause", null, stage == MenopauseStage.POSTMENOPAUSE) { stage = MenopauseStage.POSTMENOPAUSE; answered = current }
+                        Option("Not sure or prefer not to say", null, stage == MenopauseStage.UNSURE) { stage = MenopauseStage.UNSURE; answered = current }
                     }
 
                     Step.DAYS -> WorkoutsPerWeekPicker(days, onChange = { count ->
+                        // Suggested days follow the count; only days the user picked themselves are kept.
+                        val suggested = WeekSchedule.effectiveDays(initial.copy(daysPerWeek = days, trainingDays = emptySet()))
+                        val stillValid = trainDays.toSet() != suggested.toSet() &&
+                            trainDays.size in WeekSchedule.minDaysFor(count)..minOf(count, 7)
                         days = count
-                        val stillValid = trainDays.size in WeekSchedule.minDaysFor(count)..minOf(count, 7)
                         trainDays = WeekSchedule.effectiveDays(
                             initial.copy(daysPerWeek = count, trainingDays = if (stillValid) trainDays.toSet() else emptySet()),
                         ).toList()
@@ -343,19 +380,19 @@ internal fun OnboardingScreen(
                     }
 
                     Step.DIFFICULTY -> {
-                        Option("Gentle", "Low-load moves, bodyweight and light weights", difficulty == 0) { difficultyChoice = 0 }
-                        Option("Steady", "A mix of bodyweight and light-to-moderate weights", difficulty == 1) { difficultyChoice = 1 }
-                        Option("Challenging", "Gym-style lifts, 3 sets, heavier owned weights", difficulty == 2) { difficultyChoice = 2 }
-                        Option("Advanced", "Barbell and heavy compound lifts, 4 sets", difficulty == 3) { difficultyChoice = 3 }
+                        Option("Gentle", "Low-load moves, bodyweight and light weights", difficulty == 0) { difficultyChoice = 0; answered = current }
+                        Option("Steady", "A mix of bodyweight and light-to-moderate weights", difficulty == 1) { difficultyChoice = 1; answered = current }
+                        Option("Challenging", "Gym-style lifts, 3 sets, heavier owned weights", difficulty == 2) { difficultyChoice = 2; answered = current }
+                        Option("Advanced", "Barbell and heavy compound lifts, 4 sets", difficulty == 3) { difficultyChoice = 3; answered = current }
                     }
 
                     Step.WORKOUT_STYLE -> {
-                        Option("Balanced mix", "Well-rounded mix of strength, core, balance and mobility", workoutStyle == WorkoutStyle.BALANCED) { workoutStyle = WorkoutStyle.BALANCED }
-                        Option("Strength focus", "Prioritize compound pushing, pulling and leg strength", workoutStyle == WorkoutStyle.STRENGTH) { workoutStyle = WorkoutStyle.STRENGTH }
-                        Option("Full body", "Train lower body, push, pull and core every session", workoutStyle == WorkoutStyle.FULL_BODY) { workoutStyle = WorkoutStyle.FULL_BODY }
-                        Option("Upper & lower split", "Alternate focused upper body and lower body days", workoutStyle == WorkoutStyle.UPPER_LOWER) { workoutStyle = WorkoutStyle.UPPER_LOWER }
-                        Option("Core & mobility", "Extra focus on core control, balance and joint ease", workoutStyle == WorkoutStyle.CORE_MOBILITY) { workoutStyle = WorkoutStyle.CORE_MOBILITY }
-                        Option("Cardio & conditioning", "Blend steady cardio with strength and core work", workoutStyle == WorkoutStyle.CARDIO_CONDITIONING) { workoutStyle = WorkoutStyle.CARDIO_CONDITIONING }
+                        Option("Balanced mix", "Well-rounded mix of strength, core, balance and mobility", workoutStyle == WorkoutStyle.BALANCED) { workoutStyle = WorkoutStyle.BALANCED; answered = current }
+                        Option("Strength focus", "Prioritize compound pushing, pulling and leg strength", workoutStyle == WorkoutStyle.STRENGTH) { workoutStyle = WorkoutStyle.STRENGTH; answered = current }
+                        Option("Full body", "Train lower body, push, pull and core every session", workoutStyle == WorkoutStyle.FULL_BODY) { workoutStyle = WorkoutStyle.FULL_BODY; answered = current }
+                        Option("Upper & lower split", "Alternate focused upper body and lower body days", workoutStyle == WorkoutStyle.UPPER_LOWER) { workoutStyle = WorkoutStyle.UPPER_LOWER; answered = current }
+                        Option("Core & mobility", "Extra focus on core control, balance and joint ease", workoutStyle == WorkoutStyle.CORE_MOBILITY) { workoutStyle = WorkoutStyle.CORE_MOBILITY; answered = current }
+                        Option("Cardio & conditioning", "Blend steady cardio with strength and core work", workoutStyle == WorkoutStyle.CARDIO_CONDITIONING) { workoutStyle = WorkoutStyle.CARDIO_CONDITIONING; answered = current }
                     }
 
                     Step.MINUTES -> {
@@ -365,6 +402,7 @@ internal fun OnboardingScreen(
                                     Tile("$m", "minutes", minutes == m && !showCustomMin, Modifier.weight(1f)) {
                                         minutes = m
                                         showCustomMin = false
+                                        answered = current
                                     }
                                 }
                             }
@@ -380,7 +418,7 @@ internal fun OnboardingScreen(
                                     customMinText = value.filter { it.isDigit() }.take(3)
                                     customMinText.toIntOrNull()?.takeIf { it in 5..120 }?.let { minutes = it }
                                 },
-                                label = { Text("Minutes (5–120)") },
+                                label = { Text("Minutes (5 to 120)") },
                                 supportingText = { Text("Your sessions: $minutes minutes") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
@@ -436,7 +474,7 @@ internal fun OnboardingScreen(
                     }
 
                     Step.UNIT -> WeightUnit.entries.forEach { u ->
-                        Option(label(u), null, unit == u) { unit = u }
+                        Option(label(u), null, unit == u) { unit = u; answered = current }
                     }
 
                     Step.DUMBBELL_WEIGHTS -> WeightPicker(unit, dumbbells, showPairToggle = true, defaultPair = true) { dumbbells = it }
@@ -450,11 +488,11 @@ internal fun OnboardingScreen(
                     }
 
                     Step.EQUIPMENT_PREFERENCE -> {
-                        Option("Balanced mix", "Blend bodyweight and your owned equipment", equipmentPreference == EquipmentPreference.BALANCED) { equipmentPreference = EquipmentPreference.BALANCED }
-                        Option("More equipment", "Favor dumbbells, kettlebells, bands and barbell whenever available", equipmentPreference == EquipmentPreference.MORE_EQUIPMENT) { equipmentPreference = EquipmentPreference.MORE_EQUIPMENT }
-                        Option("More dumbbells", "Build more of your session around dumbbells", equipmentPreference == EquipmentPreference.MORE_DUMBBELLS) { equipmentPreference = EquipmentPreference.MORE_DUMBBELLS }
-                        Option("More kettlebells", "Build more of your session around kettlebells", equipmentPreference == EquipmentPreference.MORE_KETTLEBELLS) { equipmentPreference = EquipmentPreference.MORE_KETTLEBELLS }
-                        Option("Mostly bodyweight", "Keep most moves equipment-free even if you own gear", equipmentPreference == EquipmentPreference.MOSTLY_BODYWEIGHT) { equipmentPreference = EquipmentPreference.MOSTLY_BODYWEIGHT }
+                        Option("Balanced mix", "Blend bodyweight and your owned equipment", equipmentPreference == EquipmentPreference.BALANCED) { equipmentPreference = EquipmentPreference.BALANCED; answered = current }
+                        Option("More equipment", "Favor dumbbells, kettlebells, bands and barbell whenever available", equipmentPreference == EquipmentPreference.MORE_EQUIPMENT) { equipmentPreference = EquipmentPreference.MORE_EQUIPMENT; answered = current }
+                        Option("More dumbbells", "Build more of your session around dumbbells", equipmentPreference == EquipmentPreference.MORE_DUMBBELLS) { equipmentPreference = EquipmentPreference.MORE_DUMBBELLS; answered = current }
+                        Option("More kettlebells", "Build more of your session around kettlebells", equipmentPreference == EquipmentPreference.MORE_KETTLEBELLS) { equipmentPreference = EquipmentPreference.MORE_KETTLEBELLS; answered = current }
+                        Option("Mostly bodyweight", "Keep most moves equipment-free even if you own gear", equipmentPreference == EquipmentPreference.MOSTLY_BODYWEIGHT) { equipmentPreference = EquipmentPreference.MOSTLY_BODYWEIGHT; answered = current }
                         if (equipmentPreference == EquipmentPreference.MORE_DUMBBELLS && EquipKind.DUMBBELLS !in selectedEquip) {
                             Text(
                                 "Go back to select dumbbells, or add them later in Profile to unlock more dumbbell moves.",
@@ -498,6 +536,28 @@ internal fun OnboardingScreen(
                         }
                     }
                     Step.STRENGTH -> StrengthSetupFields(strengthSetup, includeBodyWeight = false)
+                    Step.REVIEW -> {
+                        fun edit(target: Step) {
+                            editFrom = target
+                            step = target
+                        }
+                        val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                        ReviewRow("Experience", label(experience)) { edit(Step.EXPERIENCE) }
+                        ReviewRow("Schedule", "$days a week · " + trainDays.sorted().joinToString(", ") { names[it - 1] }) { edit(Step.DAYS) }
+                        ReviewRow("Session length", "$minutes minutes") { edit(Step.MINUTES) }
+                        ReviewRow("Effort", listOf("Gentle", "Steady", "Challenging", "Advanced")[difficulty.coerceIn(0, 3)]) { edit(Step.DIFFICULTY) }
+                        ReviewRow("Focus", label(workoutStyle)) { edit(Step.WORKOUT_STYLE) }
+                        ReviewRow("Working around", listOfNotNull(
+                            "Bone density".takeIf { bone }, "Pelvic floor".takeIf { pelvic }, "Heart or blood pressure".takeIf { cardio },
+                            joints.joinToString(", ") { label(it) }.takeIf { jointPainOpen && it.isNotEmpty() },
+                        ).joinToString(", ").ifEmpty { "Nothing" }) { edit(Step.HEALTH) }
+                        ReviewRow("Equipment", selectedEquip.joinToString(", ") { it.title }.ifEmpty { "Just my body" }) { edit(Step.EQUIPMENT) }
+                        if (cardio && !cardioCleared) Text(
+                            "Workouts stay locked until a clinician clears you. You can still preview your plan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -523,6 +583,7 @@ internal fun OnboardingScreen(
                     when {
                         busy -> "Saving…"
                         last -> "Start my plan"
+                        editing -> "Done"
                         step in Step.AGE..Step.BODY_WEIGHT -> "Use this value"
                         else -> "Continue"
                     },
@@ -530,6 +591,30 @@ internal fun OnboardingScreen(
                     fontWeight = FontWeight.Bold,
                 )
             }
+        }
+    }
+}
+
+/** One line of the final summary. Tapping it reopens that question. */
+@Composable
+private fun ReviewRow(title: String, answer: String, onEdit: () -> Unit) {
+    Surface(
+        onClick = onEdit,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 18.dp, vertical = 12.dp).heightIn(min = 40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(answer, style = MaterialTheme.typography.titleMedium)
+            }
+            Text("Edit", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

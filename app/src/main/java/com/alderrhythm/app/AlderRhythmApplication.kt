@@ -23,6 +23,8 @@ class AlderRhythmApplication : Application() {
         // Pre-warm catalogs and local map assets off the main thread for instant tab switching.
         warmupScope.launch { runCatching { ReferenceCatalog.loadCached(this@AlderRhythmApplication) } }
         warmupScope.launch { runCatching { preloadVideoDemoCatalog(this@AlderRhythmApplication) } }
+        // Loads the browser engine off the main thread; the map and demo player both need it.
+        warmupScope.launch { runCatching { android.webkit.WebSettings.getDefaultUserAgent(this@AlderRhythmApplication) } }
         warmupScope.launch { runCatching { warmMapAssets(this@AlderRhythmApplication) } }
     }
 }

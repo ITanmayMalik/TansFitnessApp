@@ -251,7 +251,7 @@ internal fun AnimatedCoachCard(
     val context = LocalContext.current
     val videoCatalog by rememberVideoDemoCatalog()
     val videoDemo = videoCatalog?.find(exerciseId)
-    val online = remember(exerciseId) { isNetworkAvailable(context) }
+    var online by remember(exerciseId) { mutableStateOf(isNetworkAvailable(context)) }
     val routine = remember(exerciseId, exerciseName) {
         CoachCatalog.findExact(exerciseId, exerciseName)
     }
@@ -288,13 +288,14 @@ internal fun AnimatedCoachCard(
             }
         }
 
+        // Video keeps its own shape and sits centred, so there are never black bars around it.
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = modifier
-                .fillMaxWidth()
+            modifier = Modifier
                 .then(
                     when {
-                        fillAvailableSpace -> Modifier.fillMaxSize()
                         videoActive -> Modifier.aspectRatio(16f / 9f)
+                        fillAvailableSpace -> Modifier.fillMaxSize()
                         else -> Modifier.aspectRatio(1.0f)
                     },
                 )
@@ -306,23 +307,17 @@ internal fun AnimatedCoachCard(
             color = if (videoActive) Color(0xFF111318) else palette.wallEdge,
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (videoActive && !paused) {
+                if (videoActive) {
                     YouTubeLoopPlayer(
                         demo = requireNotNull(videoDemo),
                         modifier = Modifier.fillMaxSize(),
+                        startPaused = reducedMotion,
+                        hold = paused,
                         onUnavailable = {
                             videoFailed = true
                             showVideo = false
                         },
                     )
-                } else if (videoActive && paused) {
-                    Box(Modifier.fillMaxSize().background(Color(0xFF111318))) {
-                        YouTubeThumbnailImage(
-                            demo = requireNotNull(videoDemo),
-                            exerciseName = exerciseName,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
                 } else if (routine != null) {
                     Canvas(
                         Modifier.fillMaxSize()
@@ -346,29 +341,27 @@ internal fun AnimatedCoachCard(
                     }
                 }
 
-                if (videoDemo != null && routine != null) {
+                // The video itself stays clear; this only offers a way back to it from the offline coach.
+                if (videoDemo != null && routine != null && !videoActive) {
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(10.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .clickable(role = Role.Button) {
-                                if (videoActive) {
-                                    showVideo = false
-                                } else {
-                                    videoFailed = false
-                                    showVideo = true
-                                }
+                                online = isNetworkAvailable(context)
+                                videoFailed = false
+                                showVideo = online
                             }
                             .semantics {
-                                contentDescription = if (videoActive) "Switch to offline coach animation" else "Switch to YouTube demo video"
+                                contentDescription = "Play the demo video"
                             },
                         shape = RoundedCornerShape(999.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.90f),
                         shadowElevation = 2.dp,
                     ) {
                         Text(
-                            if (videoActive) "Coach" else "Video",
+                            "Video",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -376,6 +369,7 @@ internal fun AnimatedCoachCard(
                     }
                 }
             }
+        }
         }
     }
 }

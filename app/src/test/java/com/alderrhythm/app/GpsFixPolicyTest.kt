@@ -10,6 +10,12 @@ class GpsFixPolicyTest {
         assertTrue(GpsFixPolicy.canRecord(1000, 12f, true))
     }
 
+    @Test fun standingStillNeedsABiggerStepThanMoving() {
+        assertEquals(2f, GpsFixPolicy.minimumStepMeters(4f, 5f), 0f)
+        assertEquals(8f, GpsFixPolicy.minimumStepMeters(8f, 0.1f), 0f)
+        assertEquals(15f, GpsFixPolicy.minimumStepMeters(15f, null), 0f)
+    }
+
     @Test fun cachedFixesCanPositionTheMapWithoutAddingOldRoutePoints() {
         assertTrue(GpsFixPolicy.canShow(30_000, 10f))
         assertFalse(GpsFixPolicy.canRecord(30_000, 10f, true))

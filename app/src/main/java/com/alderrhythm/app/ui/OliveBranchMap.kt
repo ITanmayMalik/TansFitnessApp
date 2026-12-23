@@ -1,12 +1,16 @@
 package com.alderrhythm.app.ui
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.MutableContextWrapper
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.webkit.*
@@ -19,10 +23,21 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.alderrhythm.app.FIX_INTERVAL_MS
+import com.alderrhythm.app.GpsEstimate
+import com.alderrhythm.app.GpsMotionFilter
+import com.alderrhythm.app.R
+import com.alderrhythm.app.bestLastKnownLocation
 import com.alderrhythm.app.domain.GpsPoint
+import com.alderrhythm.app.hasAnyLocation
 import java.io.ByteArrayInputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 
 private const val MAP_HOST = "appassets.androidplatform.net"
@@ -61,6 +76,18 @@ private class FitnessMapGesture(private val onGesture: () -> Unit) {
     @JavascriptInterface fun onBearingChanged(bearing: Double) = Unit
 }
 
+private fun routeJson(points: List<GpsPoint>) =
+    JSONArray().apply { points.forEach { put(JSONArray().put(it.lat).put(it.lon).put(it.startsSegment)) } }.toString()
+
+internal fun warmMap(activity: Activity) {
+    val token = activity.getString(R.string.mapbox_public_token).trim()
+    if (!token.startsWith("pk.") || !isNetworkAvailable(activity)) return
+    val last = if (!hasAnyLocation(activity)) null else runCatching {
+        (activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager).bestLastKnownLocation()
+    }.getOrNull()
+    runCatching { OliveMapSession.warm(activity, token, last?.let { GpsPoint(it.latitude, it.longitude, it.time) }) }
+}
+
 /** Process-wide warm WebView session so tab switches and inline/full-screen toggles reattach instantly. */
 private object OliveMapSession {
     var webView: WebView? = null
@@ -72,7 +99,60 @@ private object OliveMapSession {
     var onReadyChange: ((Boolean) -> Unit)? = null
     var onFailedChange: ((Boolean) -> Unit)? = null
     var onUserGesture: (() -> Unit)? = null
-    var latestCommand: String = ""
+    var latestCommand: () -> String = { "" }
+    private var sentRoute: List<GpsPoint> = emptyList()
+
+    /** Sends only the points added since last time, so an hour-long ride stays as quick as the first minute. */
+    fun sync(route: List<GpsPoint>, tail: String) {
+        val view = webView ?: return
+        if (!ready) return
+        val sent = sentRoute
+        val appended = sent.isNotEmpty() && route.size >= sent.size && route[0] == sent[0] && route[sent.size - 1] == sent.last()
+        val from = if (appended) sent.size else 0
+        view.evaluateJavascript("window.fitnessSync&&window.fitnessSync($from,${routeJson(route.subList(from, route.size))},$tail);", null)
+        sentRoute = route
+    }
+
+    private fun sendAll() {
+        sentRoute = emptyList()
+        latestCommand().takeIf { it.isNotEmpty() }?.let { webView?.evaluateJavascript(it, null) }
+    }
+
+    /** Loads the map behind the current screen, so opening Track shows it straight away. */
+    fun warm(activity: Activity, mapboxToken: String, center: GpsPoint?) {
+        if (webView != null) return
+        val root = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        val warmer = Any()
+        val view = obtain(warmer, activity, mapboxToken, center)
+        activeOwner = warmer
+        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        val main = Handler(Looper.getMainLooper())
+        val deadline = SystemClock.elapsedRealtime() + 20_000
+        fun finish(keep: Boolean) = main.post {
+            if (activeOwner === warmer) {
+                if (keep) releaseOwner(warmer, activity.applicationContext) else destroy()
+            }
+        }
+        // "Ready" only means the style loaded. The slow part is the first full draw, so wait for that too.
+        fun waitForFirstDraw() {
+            if (activeOwner !== warmer) return
+            if (SystemClock.elapsedRealtime() > deadline) {
+                finish(keep = ready)
+                return
+            }
+            view.evaluateJavascript("!!(window.fitnessDrawn&&window.fitnessDrawn())") { drawn ->
+                if (ready && drawn == "true") finish(keep = true) else main.postDelayed(::waitForFirstDraw, 250)
+            }
+        }
+        onReadyChange = null
+        onFailedChange = { if (it) finish(keep = false) }
+        val density = activity.resources.displayMetrics.density
+        root.addView(view, 0, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            (trackMapHeightDp(activity.resources.configuration.screenHeightDp) * density).roundToInt(),
+        ))
+        waitForFirstDraw()
+    }
 
     fun attachOwner(
         owner: Any,
@@ -80,7 +160,7 @@ private object OliveMapSession {
         onReady: (Boolean) -> Unit,
         onFailed: (Boolean) -> Unit,
         onGesture: () -> Unit,
-        command: String,
+        command: () -> String,
     ) {
         activeOwner = owner
         latestCommand = command
@@ -88,6 +168,11 @@ private object OliveMapSession {
         onFailedChange = onFailed
         onUserGesture = onGesture
         contextWrapper?.baseContext = hostContext
+    }
+
+    fun move(owner: Any, at: GpsEstimate) {
+        if (activeOwner !== owner || !ready) return
+        webView?.evaluateJavascript("window.fitnessMove&&window.fitnessMove(${at.lat},${at.lon},${at.accuracyMeters},${at.bearingDeg});", null)
     }
 
     fun releaseOwner(owner: Any, appContext: Context) {
@@ -98,6 +183,7 @@ private object OliveMapSession {
         onUserGesture = null
         contextWrapper?.baseContext = appContext
         (webView?.parent as? ViewGroup)?.removeView(webView)
+        webView?.onPause()
     }
 
     fun destroy() {
@@ -115,6 +201,15 @@ private object OliveMapSession {
         failed = false
     }
 
+    private fun fail() {
+        ready = false
+        failed = true
+        onReadyChange?.invoke(false)
+        onFailedChange?.invoke(true)
+        // Nobody is looking at it, so start fresh next time instead of showing an old error.
+        if (activeOwner == null) Handler(Looper.getMainLooper()).post { if (activeOwner == null && failed) destroy() }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     fun obtain(
         owner: Any,
@@ -127,8 +222,9 @@ private object OliveMapSession {
         if (existing != null && token == mapboxToken && !failed) {
             contextWrapper?.baseContext = hostContext
             (existing.parent as? ViewGroup)?.removeView(existing)
+            existing.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             existing.onResume()
-            existing.resumeTimers()
+            sentRoute = emptyList()
             return existing
         }
         destroy()
@@ -181,16 +277,14 @@ private object OliveMapSession {
                 override fun onReceivedTitle(view: WebView, title: String?) {
                     when (title) {
                         "olive-map-error" -> {
-                            ready = false; failed = true
-                            onReadyChange?.invoke(false)
-                            onFailedChange?.invoke(true)
+                            fail()
                         }
                         "olive-map-ready" -> {
                             ready = true; failed = false
                             onReadyChange?.invoke(true)
                             onFailedChange?.invoke(false)
                             resize()
-                            if (latestCommand.isNotEmpty()) evaluateJavascript(latestCommand, null)
+                            sendAll()
                         }
                     }
                 }
@@ -223,14 +317,23 @@ private object OliveMapSession {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
                 override fun onPageFinished(view: WebView, url: String?) {
                     resize()
-                    if (latestCommand.isNotEmpty()) evaluateJavascript(latestCommand, null)
+                    sendAll()
                 }
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (request.isForMainFrame) {
-                        ready = false; failed = true
-                        onReadyChange?.invoke(false)
-                        onFailedChange?.invoke(true)
+                        fail()
                     }
+                }
+
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    // Android may reclaim the browser at any time. Losing the map must never end a recording.
+                    if (view !== webView) return true
+                    val readyChanged = onReadyChange
+                    val failedChanged = onFailedChange
+                    destroy()
+                    readyChanged?.invoke(false)
+                    failedChanged?.invoke(true)
+                    return true
                 }
             }
             addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
@@ -262,6 +365,7 @@ internal fun OliveBranchMap(
     modifier: Modifier = Modifier,
     livePosition: GpsPoint? = null,
     accuracyMeters: Float? = null,
+    motion: GpsMotionFilter? = null,
     recenterRequest: Int = 0,
     onUserGesture: () -> Unit = {},
 ) {
@@ -272,15 +376,13 @@ internal fun OliveBranchMap(
     var attempt by remember { mutableIntStateOf(0) }
     val currentGesture by rememberUpdatedState(onUserGesture)
 
-    val route = remember(points) {
-        JSONArray().apply { points.forEach { put(JSONArray().put(it.lat).put(it.lon).put(it.startsSegment)) } }.toString()
-    }
     val position = remember(livePosition, accuracyMeters) {
         livePosition?.let {
             JSONArray().put(it.lat).put(it.lon).put(accuracyMeters?.toDouble() ?: org.json.JSONObject.NULL).toString()
         } ?: "null"
     }
-    val command = "window.fitnessUpdate&&window.fitnessUpdate($route,$position,$follow,$recenterRequest);"
+    val tail = "$position,$follow,$recenterRequest"
+    val currentCommand by rememberUpdatedState { "window.fitnessSync&&window.fitnessSync(0,${routeJson(points)},$tail);" }
 
     SideEffect {
         OliveMapSession.attachOwner(
@@ -289,13 +391,31 @@ internal fun OliveBranchMap(
             onReady = { ready = it },
             onFailed = { failed = it },
             onGesture = { currentGesture() },
-            command = command,
+            command = { currentCommand() },
         )
+    }
+
+    // Ten positions a second go straight to the map, without recomposing the screen or resending the route.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(motion, ready, lifecycle) {
+        if (motion == null || !ready) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last: GpsEstimate? = null
+            while (true) {
+                val at = SystemClock.elapsedRealtime()
+                val now = if (motion.isFresh(at)) motion.at(at) else null
+                if (now != null && now != last) {
+                    last = now
+                    OliveMapSession.move(owner, now)
+                }
+                delay(FIX_INTERVAL_MS)
+            }
+        }
     }
 
     LaunchedEffect(attempt) {
         if (ready) return@LaunchedEffect
-        kotlinx.coroutines.delay(14_000)
+        delay(14_000)
         if (!ready) {
             OliveMapSession.failed = true
             failed = true
@@ -322,13 +442,12 @@ internal fun OliveBranchMap(
                         wv.post {
                             val cssHeight = (wv.height / wv.resources.displayMetrics.density).toInt().coerceAtLeast(1)
                             wv.evaluateJavascript("window.oliveResizeTo&&window.oliveResizeTo($cssHeight,true);", null)
-                            val latest = OliveMapSession.latestCommand
-                            if (latest.isNotEmpty()) wv.evaluateJavascript(latest, null)
+                            OliveMapSession.sync(points, tail)
                             wv.invalidate()
                         }
                     }
                 },
-                update = { wv -> wv.evaluateJavascript(command, null) },
+                update = { OliveMapSession.sync(points, tail) },
             )
         }
         if (!ready || failed) {
