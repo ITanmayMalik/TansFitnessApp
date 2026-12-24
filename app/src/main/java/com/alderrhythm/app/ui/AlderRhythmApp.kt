@@ -138,9 +138,7 @@ private fun AlderNavigation(
         warmDemoPlayer(activity)
     }
 
-    if (profile != null) StepCounterEffect { date, delta ->
-        scope.launch { repository.addSteps(date, delta) }
-    }
+    val stepAccess = rememberStepAccess(ready = profile != null)
 
     fun openTab(route: String, restore: Boolean = true) {
         val current = controller.currentDestination?.route
@@ -311,6 +309,7 @@ private fun AlderNavigation(
                         },
                         onResume = { controller.navigate(Routes.WORKOUT) { launchSingleTop = true } },
                         onOpenTrack = { openTab(Routes.TRACK) },
+                        stepAccess = stepAccess,
                         onSetSteps = { iso, steps ->
                             submit {
                                 repository.updateSteps(iso, steps)

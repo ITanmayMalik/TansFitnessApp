@@ -1,19 +1,21 @@
 {
   "90_90_Hamstring": {
     "title": "90/90 Hamstring",
-    "videoId": "h_yZV27H684",
-    "channel": "National Academy of Sports Medicine (NASM)",
-    "videoTitle": "How to do a Static 90-90 Hamstring Stretch",
-    "startSec": 4.5,
-    "endSec": 22.5
+    "videoId": "hWlfednM-S4",
+    "channel": "Pinnacle Performance Physio",
+    "videoTitle": "Supine 90/90 Active Hamstring Stretch - Pinnacle Performance Physio",
+    "startSec": 14.0,
+    "endSec": 33.0,
+    "thumb": "mq2"
   },
   "Ab_Roller": {
     "title": "Ab Roller",
-    "videoId": "1nHXvJqtdt0",
-    "channel": "E3 Rehab Exercise Library",
-    "videoTitle": "Ab Wheel Rollout to Object | Trunk Strength | Anti Extension | Isometric",
-    "startSec": 1.61,
-    "endSec": 7.02
+    "videoId": "cAPKIpTYXvg",
+    "channel": "Fit For Duty Performance",
+    "videoTitle": "Ab Wheel Rollout | Movement Standard | Fit For Duty Performance",
+    "startSec": 1.5,
+    "endSec": 7.3,
+    "thumb": "mq2"
   },
   "Adductor_Groin": {
     "title": "Adductor/Groin",
@@ -36,8 +38,8 @@
     "videoId": "L1uY38FyxNU",
     "channel": "Functional Bodybuilding",
     "videoTitle": "Heel Taps Demo",
-    "startSec": 2.09,
-    "endSec": 5.37
+    "startSec": 3.1,
+    "endSec": 5.85
   },
   "Ankle_Circles": {
     "title": "Ankle Circles",
@@ -89,11 +91,12 @@
   },
   "Band_Skull_Crusher": {
     "title": "Band Skull Crusher",
-    "videoId": "2RtbofCPZQ4",
+    "videoId": "5n6O3yJjQ8s",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Banded Tricep Overhead Extension",
-    "startSec": 2.95,
-    "endSec": 7.9
+    "videoTitle": "Lying Banded Tricep Extensions",
+    "startSec": 2.0,
+    "endSec": 8.4,
+    "thumb": "mq2"
   },
   "Barbell_Hip_Thrust": {
     "title": "Barbell Hip Thrust",
@@ -113,11 +116,12 @@
   },
   "Barbell_Lunge": {
     "title": "Barbell Lunge",
-    "videoId": "Vlgh0ImT5oU",
+    "videoId": "21r8Pdk6Vks",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Barbell Front Rack Reverse Lunge",
-    "startSec": 2.96,
-    "endSec": 11.83
+    "videoTitle": "Back Rack Reverse Lunge",
+    "startSec": 2.0,
+    "endSec": 10.5,
+    "thumb": "mq2"
   },
   "Barbell_Seated_Calf_Raise": {
     "title": "Barbell Seated Calf Raise",
@@ -153,19 +157,21 @@
   },
   "Barbell_Step_Ups": {
     "title": "Barbell Step Ups",
-    "videoId": "tutfAdkI5rQ",
+    "videoId": "uQGRzdjxHes",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Barbell Front Rack Box Step Up",
-    "startSec": 5.87,
-    "endSec": 13.71
+    "videoTitle": "Back Rack Step Up",
+    "startSec": 2.0,
+    "endSec": 13.2,
+    "thumb": "mq2"
   },
   "Bent-Knee_Hip_Raise": {
     "title": "Bent-Knee Hip Raise",
-    "videoId": "w7Yvp15OEic",
+    "videoId": "aIyadD7d7OA",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Straight Leg Hip Lift",
-    "startSec": 2.85,
-    "endSec": 9.49
+    "videoTitle": "Reverse Crunches",
+    "startSec": 2.0,
+    "endSec": 11.6,
+    "thumb": "mq2"
   },
   "Bent_Over_Barbell_Row": {
     "title": "Bent Over Barbell Row",
@@ -217,20 +223,21 @@
   },
   "Calf_Raises_-_With_Bands": {
     "title": "Calf Raises - With Bands",
-    "videoId": "9hjvF7kv3kM",
-    "channel": "LIVPTFRFC",
-    "videoTitle": "Banded Calf Raise Demo",
-    "startSec": 6.91,
-    "endSec": 11.84,
-    "thumb": "mq2"
+    "videoId": "a2xjbhP4MkY",
+    "channel": "Fredericksburg Fitness Studio",
+    "videoTitle": "Calf Raise with Resistance Band",
+    "startSec": 17.8,
+    "endSec": 20.9,
+    "thumb": "mq3"
   },
   "Calf_Stretch_Hands_Against_Wall": {
     "title": "Calf Stretch Hands Against Wall",
-    "videoId": "aVA-eWTxfwg",
-    "channel": "Coach Keaton",
-    "videoTitle": "How to Wall Calf Stretch #atg",
-    "startSec": 12.92,
-    "endSec": 21.86
+    "videoId": "f1HzSAuB-Vw",
+    "channel": "FitnessBlender",
+    "videoTitle": "Standing Wall Calf Stretch",
+    "startSec": 5.0,
+    "endSec": 17.0,
+    "thumb": "mq2"
   },
   "Cat_Stretch": {
     "title": "Cat Stretch",
@@ -261,7 +268,7 @@
     "videoId": "9oLqZ3CQfLI",
     "channel": "E3 Rehab Exercise Library",
     "videoTitle": "Chin Up",
-    "startSec": 7.93,
+    "startSec": 9.5,
     "endSec": 15.86,
     "thumb": "mq3"
   },
@@ -275,11 +282,12 @@
   },
   "Close-Grip_Dumbbell_Press": {
     "title": "Close-Grip Dumbbell Press",
-    "videoId": "O2SYdrskhPU",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Crush Grip DB Press",
-    "startSec": 3.85,
-    "endSec": 9.63
+    "videoId": "BZUMVGKuxMc",
+    "channel": "Atomic Athlete",
+    "videoTitle": "Close Grip Dumbbell Bench Press",
+    "startSec": 5.3,
+    "endSec": 11.0,
+    "thumb": "mq3"
   },
   "Close-Grip_Standing_Barbell_Curl": {
     "title": "Close-Grip Standing Barbell Curl",
@@ -299,11 +307,12 @@
   },
   "Cross-Body_Crunch": {
     "title": "Cross-Body Crunch",
-    "videoId": "cmep56ST1Mg",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Oblique Crunch",
-    "startSec": 0.79,
-    "endSec": 8.04
+    "videoId": "En69Xp29Ecs",
+    "channel": "My PT Hub",
+    "videoTitle": "Cross Body Crunches",
+    "startSec": 2.0,
+    "endSec": 17.6,
+    "thumb": "mq2"
   },
   "Cross_Over_-_With_Bands": {
     "title": "Cross Over - With Bands",
@@ -315,19 +324,21 @@
   },
   "Crunch_-_Hands_Overhead": {
     "title": "Crunch - Hands Overhead",
-    "videoId": "0VQsKEyWDl4",
-    "channel": "The GFG Exercise Library",
-    "videoTitle": "Dumbbell Extended Pullover Crunch",
-    "startSec": 8.98,
-    "endSec": 15.97
+    "videoId": "ey5fxii7i9U",
+    "channel": "My PT Hub",
+    "videoTitle": "Crunch - Hands Overhead",
+    "startSec": 2.0,
+    "endSec": 12.4,
+    "thumb": "mq2"
   },
   "Crunches": {
     "title": "Crunches",
-    "videoId": "RVrBJAPo868",
-    "channel": "OPEX Fitness",
-    "videoTitle": "Bench Crunch",
-    "startSec": 2.83,
-    "endSec": 10.89
+    "videoId": "aMrIjEoU-7A",
+    "channel": "Functional Bodybuilding",
+    "videoTitle": "Traditional Crunch",
+    "startSec": 0.5,
+    "endSec": 6.6,
+    "thumb": "mq2"
   },
   "Decline_Barbell_Bench_Press": {
     "title": "Decline Barbell Bench Press",
@@ -347,19 +358,21 @@
   },
   "Decline_Push-Up": {
     "title": "Decline Push-Up",
-    "videoId": "kw3ht7nZbXs",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Feet Elevated KB Push Up",
-    "startSec": 0.14,
-    "endSec": 9.6
+    "videoId": "2p9hInLGqOo",
+    "channel": "Coach Abu Zaid",
+    "videoTitle": "Decline Push-Up | Coach Abuzaid",
+    "startSec": 0.5,
+    "endSec": 13.3,
+    "thumb": "mq2"
   },
   "Dumbbell_Bench_Press_with_Neutral_Grip": {
     "title": "Dumbbell Bench Press with Neutral Grip",
-    "videoId": "vE_QChD4z-w",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Dumbbell Bench Press Pronated to Neutral",
-    "startSec": 0.96,
-    "endSec": 12.46
+    "videoId": "1Uar51kPfRU",
+    "channel": "Luke Briggs",
+    "videoTitle": "Neutral-Grip Dumbbell Bench Press",
+    "startSec": 2.0,
+    "endSec": 12.5,
+    "thumb": "mq2"
   },
   "Dumbbell_Flyes": {
     "title": "Dumbbell Flyes",
@@ -390,7 +403,7 @@
     "videoId": "8ChEpZXJUpQ",
     "channel": "E3 Rehab Exercise Library",
     "videoTitle": "Supine Shoulder Internal Rotation",
-    "startSec": 8.22,
+    "startSec": 9.0,
     "endSec": 13.3,
     "thumb": "mq3"
   },
@@ -453,11 +466,12 @@
   },
   "Elliptical_Trainer": {
     "title": "Elliptical Trainer",
-    "videoId": "psRxzg77gos",
-    "channel": "OPEX Fitness",
-    "videoTitle": "Elliptical",
-    "startSec": 0.45,
-    "endSec": 8.05
+    "videoId": "G8EoUx_guhE",
+    "channel": "My PT Hub",
+    "videoTitle": "My PT Hub Exercise Library - Elliptical Trainer",
+    "startSec": 1.7,
+    "endSec": 7.9,
+    "thumb": "mq2"
   },
   "Exercise_Ball_Crunch": {
     "title": "Exercise Ball Crunch",
@@ -469,12 +483,12 @@
   },
   "Exercise_Ball_Pull-In": {
     "title": "Exercise Ball Pull-In",
-    "videoId": "PbCgRWzQPc8",
-    "channel": "Nuffield Health",
-    "videoTitle": "Swiss Ball Knee Tuck | Nuffield Health",
-    "startSec": 12.6,
-    "endSec": 20.36,
-    "thumb": "mq1"
+    "videoId": "MpPKuja93cE",
+    "channel": "Justin Ochoa",
+    "videoTitle": "Exercise Demo: Stability Ball Knee Tuck",
+    "startSec": 2.0,
+    "endSec": 15.0,
+    "thumb": "mq2"
   },
   "External_Rotation": {
     "title": "External Rotation",
@@ -511,19 +525,21 @@
   },
   "Front_Dumbbell_Raise": {
     "title": "Front Dumbbell Raise",
-    "videoId": "H4LBVAgPlnQ",
+    "videoId": "xagEKj2yDc8",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Seated Front Dumbbell Raise",
-    "startSec": 1.78,
-    "endSec": 7.02
+    "videoTitle": "Dumbbell Shoulder Front Raise",
+    "startSec": 2.0,
+    "endSec": 11.6,
+    "thumb": "mq2"
   },
   "Front_Squats_With_Two_Kettlebells": {
     "title": "Front Squats With Two Kettlebells",
-    "videoId": "ydZfs1qgkdU",
-    "channel": "E3 Rehab Exercise Library",
-    "videoTitle": "Heel Elevated Dual Kettlebell Front Rack Squat (Isometric)",
-    "startSec": 2.04,
-    "endSec": 7.51
+    "videoId": "Lx1_tpbukOw",
+    "channel": "Pat Damiano ",
+    "videoTitle": "Double Kettlebell Front Squat",
+    "startSec": 4.2,
+    "endSec": 10.3,
+    "thumb": "mq2"
   },
   "Glute_Kickback": {
     "title": "Glute Kickback",
@@ -543,19 +559,21 @@
   },
   "Hammer_Grip_Incline_DB_Bench_Press": {
     "title": "Hammer Grip Incline DB Bench Press",
-    "videoId": "9kiuJWJihrc",
-    "channel": "E3 Rehab Exercise Library",
-    "videoTitle": "Incline Dumbbell Bench Press (Neutral)",
-    "startSec": 2.24,
-    "endSec": 7.85
+    "videoId": "a2RWkUS7ja4",
+    "channel": "Functional Bodybuilding",
+    "videoTitle": "Narrow Grip Dumbbell Incline Bench Press",
+    "startSec": 2.5,
+    "endSec": 11.4,
+    "thumb": "mq2"
   },
   "Hamstring_Stretch": {
     "title": "Hamstring Stretch",
-    "videoId": "Vo8_rq_yFfE",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Foot Elevated Hamstring Stretch",
-    "startSec": 0.37,
-    "endSec": 6.99
+    "videoId": "r7Of03DkVMA",
+    "channel": "OrthoIndy",
+    "videoTitle": "Supine Hamstring Stretch With Strap",
+    "startSec": 9.0,
+    "endSec": 20.0,
+    "thumb": "mq2"
   },
   "Hanging_Leg_Raise": {
     "title": "Hanging Leg Raise",
@@ -575,11 +593,12 @@
   },
   "Hip_Extension_with_Bands": {
     "title": "Hip Extension with Bands",
-    "videoId": "9I4x6clFcgU",
-    "channel": "OPEX Fitness",
-    "videoTitle": "Banded Tall Kneeling Hip Extension",
-    "startSec": 3.1,
-    "endSec": 10.37
+    "videoId": "UHQt49fxraQ",
+    "channel": "Rehab My Patient",
+    "videoTitle": "Hip extension with band",
+    "startSec": 7.0,
+    "endSec": 27.5,
+    "thumb": "mq2"
   },
   "Hip_Flexion_with_Band": {
     "title": "Hip Flexion with Band",
@@ -650,7 +669,7 @@
     "videoId": "7bXPgfGzW9k",
     "channel": "E3 Rehab Exercise Library",
     "videoTitle": "Standing Banded Internal Rotation (Neutral)",
-    "startSec": 8.19,
+    "startSec": 9.0,
     "endSec": 13.1,
     "thumb": "mq2"
   },
@@ -696,19 +715,21 @@
   },
   "Kettlebell_Thruster": {
     "title": "Kettlebell Thruster",
-    "videoId": "vBkzGpZSEF4",
+    "videoId": "5-mxMxigTfw",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Single Arm Kettlebell Thruster",
-    "startSec": 1.96,
-    "endSec": 8.55
+    "videoTitle": "Dual Kettlebell Thruster",
+    "startSec": 2.0,
+    "endSec": 8.8,
+    "thumb": "mq2"
   },
   "Kettlebell_Turkish_Get-Up_Lunge_style": {
     "title": "Kettlebell Turkish Get-Up (Lunge style)",
-    "videoId": "nDPyKTZH0v4",
+    "videoId": "TaWEZc5CHR0",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Bottoms Up Kettlebell Turkish Get Up",
-    "startSec": 1.0,
-    "endSec": 16.0
+    "videoTitle": "Turkish Get Up",
+    "startSec": 4.0,
+    "endSec": 24.0,
+    "thumb": "mq2"
   },
   "Kettlebell_Windmill": {
     "title": "Kettlebell Windmill",
@@ -739,15 +760,16 @@
     "videoId": "nYiGpQi7OC8",
     "channel": "E3 Rehab Exercise Library",
     "videoTitle": "Lateral Raise to 90 Degrees with Band",
-    "startSec": 9.59,
-    "endSec": 22.06
+    "startSec": 11.0,
+    "endSec": 22.0,
+    "thumb": "mq2"
   },
   "Lying_Dumbbell_Tricep_Extension": {
     "title": "Lying Dumbbell Tricep Extension",
     "videoId": "jk9jfNrqAt0",
     "channel": "E3 Rehab Exercise Library",
     "videoTitle": "Single Arm Dumbbell Skull Crusher",
-    "startSec": 8.65,
+    "startSec": 10.0,
     "endSec": 14.41,
     "thumb": "mq1"
   },
@@ -772,7 +794,7 @@
     "videoId": "U1uXbG-j1NI",
     "channel": "RockIt Fitness",
     "videoTitle": "Medicine Ball: Chest Pass",
-    "startSec": 20.63,
+    "startSec": 21.5,
     "endSec": 27.51
   },
   "Monster_Walk": {
@@ -785,11 +807,12 @@
   },
   "Mountain_Climbers": {
     "title": "Mountain Climbers",
-    "videoId": "kbPOFMH-Ivk",
+    "videoId": "SfoBQkyrhbs",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Ring Mountain Climbers",
-    "startSec": 3.81,
-    "endSec": 10.48
+    "videoTitle": "Mountain Climbers",
+    "startSec": 1.0,
+    "endSec": 7.6,
+    "thumb": "mq2"
   },
   "Narrow_Stance_Squats": {
     "title": "Narrow Stance Squats",
@@ -801,11 +824,12 @@
   },
   "On_Your_Side_Quad_Stretch": {
     "title": "On Your Side Quad Stretch",
-    "videoId": "599Tvr-JrBc",
-    "channel": "NHS inform",
+    "videoId": "SapC8SML6mc",
+    "channel": "[P]rehab",
     "videoTitle": "Sidelying Quad Stretch",
-    "startSec": 0.5,
-    "endSec": 11.0
+    "startSec": 19,
+    "endSec": 31,
+    "thumb": "mq3"
   },
   "One-Arm_Kettlebell_Floor_Press": {
     "title": "One-Arm Kettlebell Floor Press",
@@ -852,8 +876,9 @@
     "videoId": "35qDT9uapNQ",
     "channel": "E3 Rehab Exercise Library",
     "videoTitle": "Single Knee to Chest (Hold)",
-    "startSec": 7.44,
-    "endSec": 12.31
+    "startSec": 8.5,
+    "endSec": 12.31,
+    "thumb": "mq3"
   },
   "Overhead_Slam": {
     "title": "Overhead Slam",
@@ -881,11 +906,12 @@
   },
   "Push-Up_Wide": {
     "title": "Push-Up Wide",
-    "videoId": "lDAVhD2MXCw",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Medium & Wide Grip Push Ups",
-    "startSec": 0.97,
-    "endSec": 15.44
+    "videoId": "GiKHO0yI4kw",
+    "channel": "Onnit Academy",
+    "videoTitle": "Wide-Grip Pushup with Tempo",
+    "startSec": 2.0,
+    "endSec": 10.5,
+    "thumb": "mq2"
   },
   "Push-Ups_-_Close_Triceps_Position": {
     "title": "Push-Ups - Close Triceps Position",
@@ -946,11 +972,12 @@
   },
   "Rope_Jumping": {
     "title": "Rope Jumping",
-    "videoId": "oSdFqx_si7Y",
-    "channel": "OPEX Fitness",
-    "videoTitle": "Double Single Double Jump Rope",
-    "startSec": 0.99,
-    "endSec": 12.87
+    "videoId": "EwrFMvxMSkk",
+    "channel": "Jenny LaBaw",
+    "videoTitle": "Jump Rope - Single Unders",
+    "startSec": 50,
+    "endSec": 56.5,
+    "thumb": "mq3"
   },
   "Rowing_Stationary": {
     "title": "Rowing, Stationary",
@@ -962,20 +989,20 @@
   },
   "Running_Treadmill": {
     "title": "Running, Treadmill",
-    "videoId": "HxsFneJFM2c",
-    "channel": "PureGym",
-    "videoTitle": "How To Use The Treadmill",
-    "startSec": 22.73,
-    "endSec": 25.7,
-    "thumb": "mq3"
+    "videoId": "LsswRe8_I3g",
+    "channel": "Fitness By Physio",
+    "videoTitle": "Treadmill Slow Jogging Technique — Quick Technique Demo",
+    "startSec": 2.0,
+    "endSec": 18.0,
+    "thumb": "mq2"
   },
   "Russian_Twist": {
     "title": "Russian Twist",
     "videoId": "vsEk9-OrROs",
     "channel": "Functional Bodybuilding",
     "videoTitle": "Russian Twist",
-    "startSec": 2.28,
-    "endSec": 8.6
+    "startSec": 1.5,
+    "endSec": 6.8
   },
   "Scapular_Pull-Up": {
     "title": "Scapular Pull-Up",
@@ -1011,11 +1038,12 @@
   },
   "Seated_Leg_Tucks": {
     "title": "Seated Leg Tucks",
-    "videoId": "3bQjaXBGdDA",
-    "channel": "lipigard",
-    "videoTitle": "Seated Leg Tucks Exercise Guide and Video",
-    "startSec": 12.95,
-    "endSec": 16.93
+    "videoId": "a_VkKVsrKtE",
+    "channel": "Chunk Fitness",
+    "videoTitle": "Seated Leg Tucks on Flat Bench",
+    "startSec": 18.1,
+    "endSec": 25.0,
+    "thumb": "mq3"
   },
   "Seated_Side_Lateral_Raise": {
     "title": "Seated Side Lateral Raise",
@@ -1043,11 +1071,12 @@
   },
   "Shoulder_Stretch": {
     "title": "Shoulder Stretch",
-    "videoId": "hkdAemAoG-s",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Banded Cross Body Shoulder Stretch",
-    "startSec": 0.23,
-    "endSec": 6.4
+    "videoId": "TbdxoceGpZE",
+    "channel": "The Climbing SIG",
+    "videoTitle": "Standing Cross Body Shoulder Stretch",
+    "startSec": 2.0,
+    "endSec": 10.3,
+    "thumb": "mq2"
   },
   "Side_Leg_Raises": {
     "title": "Side Leg Raises",
@@ -1076,11 +1105,12 @@
   },
   "Squats_-_With_Bands": {
     "title": "Squats - With Bands",
-    "videoId": "tfJSxPJPaNs",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Banded Back Squat",
-    "startSec": 3.73,
-    "endSec": 9.39
+    "videoId": "duP-UZsfOaQ",
+    "channel": "Get Healthy U - with Chris Freytag",
+    "videoTitle": "How To Do Resistance Band Squat",
+    "startSec": 22.0,
+    "endSec": 33.0,
+    "thumb": "mq2"
   },
   "Standing_Biceps_Stretch": {
     "title": "Standing Biceps Stretch",
@@ -1100,11 +1130,12 @@
   },
   "Standing_Lateral_Stretch": {
     "title": "Standing Lateral Stretch",
-    "videoId": "xtJG7s3vBTY",
-    "channel": "E3 Rehab Exercise Library",
-    "videoTitle": "Standing Sidebend with Dowel",
-    "startSec": 0.67,
-    "endSec": 7.66
+    "videoId": "xt7-316u0M4",
+    "channel": "Bearsden Osteopaths",
+    "videoTitle": "Standing Side Stretch",
+    "startSec": 10.0,
+    "endSec": 22.5,
+    "thumb": "mq2"
   },
   "Standing_Military_Press": {
     "title": "Standing Military Press",
@@ -1124,20 +1155,21 @@
   },
   "Standing_Palms-In_Dumbbell_Press": {
     "title": "Standing Palms-In Dumbbell Press",
-    "videoId": "LZImFJfg12Q",
-    "channel": "OPEX Fitness",
-    "videoTitle": "Standing Neutral Grip Dumbbell Press - OPEX Exercise Library",
-    "startSec": 4.77,
-    "endSec": 12.4,
+    "videoId": "KPsng_oIv3U",
+    "channel": "Trainifier",
+    "videoTitle": "Standing Neutral Grip Dumbbell Shoulder Press - Trainifier Exercise Library",
+    "startSec": 4,
+    "endSec": 13.6,
     "thumb": "mq2"
   },
   "Step-up_with_Knee_Raise": {
     "title": "Step-up with Knee Raise",
-    "videoId": "AzL2qfl7MOo",
-    "channel": "The GFG Exercise Library",
-    "videoTitle": "Alternating Dumbbell Step Up with Knee Drive",
-    "startSec": 2.94,
-    "endSec": 23.51
+    "videoId": "4k7wzWQvRxQ",
+    "channel": "Next Level Physical Therapy",
+    "videoTitle": "Bodyweight Step Up with Knee Drive",
+    "startSec": 2.4,
+    "endSec": 9.8,
+    "thumb": "mq2"
   },
   "Straight-Arm_Dumbbell_Pullover": {
     "title": "Straight-Arm Dumbbell Pullover",
@@ -1173,19 +1205,21 @@
   },
   "Two-Arm_Kettlebell_Military_Press": {
     "title": "Two-Arm Kettlebell Military Press",
-    "videoId": "fJGO4YmFjfk",
+    "videoId": "D4yDdXdHIQ0",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Dual Kettlebell Elevator Strict Press",
-    "startSec": 6.97,
-    "endSec": 17.92
+    "videoTitle": "Dual Kettlebell Strict Press",
+    "startSec": 2.5,
+    "endSec": 12.6,
+    "thumb": "mq2"
   },
   "Upper_Back_Stretch": {
     "title": "Upper Back Stretch",
-    "videoId": "Kcn9h72WopQ",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Side Lying Thoracic Stretch",
-    "startSec": 5.81,
-    "endSec": 14.51
+    "videoId": "PTZy_4J0mBA",
+    "channel": "Kari Sullivan Fitness & Wellness",
+    "videoTitle": "Upper back stretch with hands clasped",
+    "startSec": 9.0,
+    "endSec": 27.0,
+    "thumb": "mq2"
   },
   "Walking_Treadmill": {
     "title": "Walking, Treadmill",
@@ -1197,11 +1231,12 @@
   },
   "Wide_Stance_Barbell_Squat": {
     "title": "Wide Stance Barbell Squat",
-    "videoId": "UnU0wkjyk4s",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Wide Stance Box Squat",
-    "startSec": 0.27,
-    "endSec": 8.51
+    "videoId": "nrck9NfEfnM",
+    "channel": "BSNTraining",
+    "videoTitle": "Wide Stance Barbell Squat",
+    "startSec": 3.0,
+    "endSec": 12.0,
+    "thumb": "mq2"
   },
   "Worlds_Greatest_Stretch": {
     "title": "World's Greatest Stretch",
@@ -1221,27 +1256,30 @@
   },
   "Zottman_Curl": {
     "title": "Zottman Curl",
-    "videoId": "QKxQjV2IprA",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Tall Kneeling Zottman Curl",
-    "startSec": 0.99,
-    "endSec": 9.86
+    "videoId": "wrjEdVZrkhk",
+    "channel": "Marcus Filly",
+    "videoTitle": "Zottman Curls",
+    "startSec": 2.8,
+    "endSec": 10.2,
+    "thumb": "mq2"
   },
   "arm-circles": {
     "title": "Standing arm circles",
-    "videoId": "lZhooZJachU",
-    "channel": "The GFG Exercise Library",
-    "videoTitle": "Arm Circles",
-    "startSec": 3.0,
-    "endSec": 29.0
+    "videoId": "140RTNMciH8",
+    "channel": "FitnessBlender",
+    "videoTitle": "Arm Circles (Lv 1)",
+    "startSec": 6,
+    "endSec": 19,
+    "thumb": "mq2"
   },
   "band-press": {
     "title": "Standing band chest press",
-    "videoId": "QD4IGCKh7f8",
-    "channel": "The GFG Exercise Library",
-    "videoTitle": "Resistance Band Chest Press",
-    "startSec": 1.99,
-    "endSec": 21.89
+    "videoId": "N95ElFBW9zI",
+    "channel": "Coach Jessica Samson",
+    "videoTitle": "Banded Chest Press",
+    "startSec": 27.0,
+    "endSec": 40.0,
+    "thumb": "mq3"
   },
   "band-pull": {
     "title": "Band pull-apart",
@@ -1253,11 +1291,11 @@
   },
   "band-row": {
     "title": "Seated band row",
-    "videoId": "Jy-WCFAofBY",
-    "channel": "OPEX Fitness",
-    "videoTitle": "Seated Banded Row - OPEX Exercise Library",
-    "startSec": 2.25,
-    "endSec": 7.87,
+    "videoId": "oiP_S1jwHvE",
+    "channel": "Functional Bodybuilding",
+    "videoTitle": "Seated Banded Rows",
+    "startSec": 2.5,
+    "endSec": 10.0,
     "thumb": "mq2"
   },
   "barbell-bench": {
@@ -1311,19 +1349,20 @@
   },
   "bulgarian-split-squat": {
     "title": "Dumbbell Bulgarian split squat",
-    "videoId": "LZt1vLcQeho",
-    "channel": "The GFG Exercise Library",
-    "videoTitle": "Dumbbell Bulgarian Split Squat (Left Side)",
-    "startSec": 1.0,
-    "endSec": 17.0
+    "videoId": "p0ZwhGPfJe8",
+    "channel": "Red Dot Fitness",
+    "videoTitle": "Dumbbell Bulgarian Split Squat | Exercise Demo",
+    "startSec": 12.0,
+    "endSec": 17.0,
+    "thumb": "mq2"
   },
   "chair-stand": {
     "title": "Chair stand",
-    "videoId": "29WFLqHgYZ0",
-    "channel": "NHS inform",
-    "videoTitle": "Sit to stand",
-    "startSec": 3.95,
-    "endSec": 14.8,
+    "videoId": "9fLc1Z4BQvs",
+    "channel": "Braden Baker",
+    "videoTitle": "Bodyweight sit to stands from chair - Demo",
+    "startSec": 1.0,
+    "endSec": 11.0,
     "thumb": "mq2"
   },
   "cooldown-stretch": {
@@ -1376,11 +1415,12 @@
   },
   "dumbbell-lateral-raise": {
     "title": "Dumbbell lateral raise",
-    "videoId": "iEbNm7F8dgc",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Lean Away Dumbbell Lateral Raise",
-    "startSec": 4.73,
-    "endSec": 10.41
+    "videoId": "0Iwp6Ormv08",
+    "channel": "P H I T L O S O P H Y ®",
+    "videoTitle": "Standing Side Lateral Raises Using dumbbells",
+    "startSec": 2.5,
+    "endSec": 9.2,
+    "thumb": "mq2"
   },
   "dumbbell-rdl": {
     "title": "Dumbbell hip hinge",
@@ -1400,11 +1440,12 @@
   },
   "dumbbell-row": {
     "title": "Bench-supported dumbbell row",
-    "videoId": "YWEOQPUnAC4",
+    "videoId": "xeJMDUC5nck",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Bench Plank Dumbbell Row",
-    "startSec": 0.3,
-    "endSec": 10.23
+    "videoTitle": "Three Point Dumbbell Row",
+    "startSec": 3.0,
+    "endSec": 13.0,
+    "thumb": "mq2"
   },
   "dumbbell-stand": {
     "title": "Dumbbell chair stand",
@@ -1448,27 +1489,29 @@
   },
   "hip-thrust": {
     "title": "Dumbbell glute bridge",
-    "videoId": "JJZ3tXTPTHA",
+    "videoId": "JpDDoINkrog",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Feet Elevated Dumbbell Hip Thrust",
-    "startSec": 0.24,
-    "endSec": 7.92
+    "videoTitle": "DB Glute Bridges",
+    "startSec": 3.0,
+    "endSec": 10.3,
+    "thumb": "mq2"
   },
   "incline-push": {
     "title": "Counter push-up",
     "videoId": "RhaF5135D9Q",
     "channel": "Functional Bodybuilding",
     "videoTitle": "Hands on Bench Narrow Grip Push Up",
-    "startSec": 2.05,
-    "endSec": 7.17
+    "startSec": 1.0,
+    "endSec": 5.5
   },
   "kettlebell-goblet-squat": {
     "title": "Kettlebell goblet squat",
-    "videoId": "4QgprRrIWZ0",
-    "channel": "E3 Rehab Exercise Library",
-    "videoTitle": "Kettlebell Goblet Squat (Isometric)",
-    "startSec": 2.49,
-    "endSec": 7.98
+    "videoId": "5ZzkcZbFyJo",
+    "channel": "Functional Bodybuilding",
+    "videoTitle": "Goblet Squat",
+    "startSec": 2.6,
+    "endSec": 8.6,
+    "thumb": "mq2"
   },
   "one-arm-standing-row": {
     "title": "Chair-supported dumbbell row",
@@ -1499,7 +1542,7 @@
     "videoId": "wKw2eS6_obE",
     "channel": "E3 Rehab Exercise Library",
     "videoTitle": "Prone W Isometric (Thumbs Up)",
-    "startSec": 1.83,
+    "startSec": 8.2,
     "endSec": 13.41,
     "thumb": "mq3"
   },
@@ -1513,11 +1556,12 @@
   },
   "reverse-lunge": {
     "title": "Supported reverse lunge",
-    "videoId": "extwj0TKGX8",
+    "videoId": "dwl6udmeGS4",
     "channel": "Functional Bodybuilding",
-    "videoTitle": "Bodyweight Reverse Lunge to High Knee Lift",
-    "startSec": 0.89,
-    "endSec": 8.24
+    "videoTitle": "Reverse Lunge",
+    "startSec": 2.8,
+    "endSec": 10.2,
+    "thumb": "mq2"
   },
   "side-plank": {
     "title": "Side plank",
@@ -1554,19 +1598,21 @@
   },
   "standing-ankle-rock": {
     "title": "Standing ankle rocks",
-    "videoId": "WBD8DJ2du8I",
-    "channel": "Resilience Physical Therapy and Wellness",
-    "videoTitle": "Ankle Rocks",
-    "startSec": 7.55,
-    "endSec": 11.99
+    "videoId": "gBiXXkyPyfY",
+    "channel": "Zac Breedlove",
+    "videoTitle": "Standing Ankle Mobility Rocks",
+    "startSec": 2.4,
+    "endSec": 10.0,
+    "thumb": "mq2"
   },
   "standing-calf-raise": {
     "title": "Standing calf raise",
-    "videoId": "GLBatEyQzxA",
-    "channel": "Functional Bodybuilding",
-    "videoTitle": "Dumbbell Suitcase Standing Calf Raise",
-    "startSec": 0.62,
-    "endSec": 8.0
+    "videoId": "24Amp5vWzfY",
+    "channel": "NEXO Functional Bodybuilding",
+    "videoTitle": "Bodyweight Double Leg Standing Calf Raise",
+    "startSec": 1.5,
+    "endSec": 8.6,
+    "thumb": "mq2"
   },
   "standing-press": {
     "title": "Standing dumbbell shoulder press",
@@ -1604,43 +1650,45 @@
   },
   "wall-press": {
     "title": "Wall push-up",
-    "videoId": "-KVhapnEtuk",
-    "channel": "CSIRO Total Wellbeing Diet",
-    "videoTitle": "Wall push up",
-    "startSec": 13.93,
-    "endSec": 25.87
+    "videoId": "w8in7tdjsaY",
+    "channel": "Rehab My Patient",
+    "videoTitle": "How to do a wall press up",
+    "startSec": 14.0,
+    "endSec": 40.0,
+    "thumb": "mq2"
   },
   "warmup-march": {
     "title": "Gentle warm-up march",
-    "videoId": "Ac8M_Osjy6s",
-    "channel": "A Pocket Full of Exercise",
-    "videoTitle": "Marching in Place",
-    "startSec": 0.34,
-    "endSec": 9.44
+    "videoId": "WEyB2Zff2Lc",
+    "channel": "David Ben Moshe",
+    "videoTitle": "Bodyweight Marching In Place",
+    "startSec": 13.0,
+    "endSec": 34.0,
+    "thumb": "mq2"
   },
   "knee-pushup": {
     "title": "Knee push-up",
-    "videoId": "bwWlK8f1-NM",
-    "channel": "SuperHuman Fitness",
-    "videoTitle": "How to knee pushup tutorial and benefits",
-    "startSec": 10.5,
-    "endSec": 20.5,
-    "thumb": "mq3"
+    "videoId": "QPBl3C2mIMk",
+    "channel": "Functional Bodybuilding",
+    "videoTitle": "Knee Push Up",
+    "startSec": 2.0,
+    "endSec": 8.6,
+    "thumb": "mq1"
   },
   "close-wall-press": {
     "title": "Close-grip wall push-up",
-    "videoId": "dBHE_IdCbeM",
-    "channel": "Global Fitness Club",
-    "videoTitle": "How to Do: CloseGrip Wall Push-Ups",
-    "startSec": 29,
-    "endSec": 37.3,
-    "thumb": "mq3"
+    "videoId": "2MhPAqverRg",
+    "channel": "KelseyByersFitness",
+    "videoTitle": "Close Grip Wall Tricep Push-up",
+    "startSec": 2.0,
+    "endSec": 11.6,
+    "thumb": "mq2"
   },
   "wall-shoulder-tap": {
     "title": "Wall shoulder taps",
     "videoId": "UZACF8kEq-c",
     "channel": "Train With Cuz",
-    "videoTitle": "Wall Shoulder Taps \u2013 Core & Shoulder Stability Made Simple",
+    "videoTitle": "Wall Shoulder Taps – Core & Shoulder Stability Made Simple",
     "startSec": 7.3,
     "endSec": 12.5,
     "thumb": "mq2"
@@ -1656,12 +1704,12 @@
   },
   "prone-t": {
     "title": "Prone T raise",
-    "videoId": "vI6kwBrkKJQ",
-    "channel": "FitFx Training",
-    "videoTitle": "Prone T Raises Tutorial | Strengthen Your Mid-Back, Shoulders, Help Improve Posture",
-    "startSec": 26,
-    "endSec": 45,
-    "thumb": "mq1"
+    "videoId": "yejKRcxeH90",
+    "channel": "Functional Bodybuilding",
+    "videoTitle": "Prone T Raise",
+    "startSec": 2.0,
+    "endSec": 8.0,
+    "thumb": "mq2"
   },
   "wall-angel": {
     "title": "Wall angels",
@@ -1674,30 +1722,30 @@
   },
   "shoulder-blade-squeeze": {
     "title": "Shoulder blade squeeze",
-    "videoId": "QN1oZVMMRjE",
-    "channel": "www.sportsinjuryclinic.net",
-    "videoTitle": "Shoulder exercise - scapular squeeze",
-    "startSec": 10.3,
-    "endSec": 19.4,
-    "thumb": "mqdefault"
+    "videoId": "Ac_YCJ3zBTc",
+    "channel": "Sears",
+    "videoTitle": "Shoulder Blade Squeeze",
+    "startSec": 8.3,
+    "endSec": 12.5,
+    "thumb": "mq2"
   },
   "wall-sit": {
     "title": "Wall sit",
     "videoId": "cWTZ8Am1Ee0",
     "channel": "Medbridge",
     "videoTitle": "How to Do a Wall Sit Exercise | 30 Seconds | MedBridge",
-    "startSec": 4.3,
-    "endSec": 25.4,
+    "startSec": 8.0,
+    "endSec": 20.0,
     "thumb": "mq2"
   },
   "clamshell": {
     "title": "Clamshell",
-    "videoId": "DAAjOdwZdks",
-    "channel": "Baptist Health",
-    "videoTitle": "Side Lying Clam Shell",
-    "startSec": 10.5,
-    "endSec": 20.5,
-    "thumb": "mq1"
+    "videoId": "1Tg55vMwBmo",
+    "channel": "Ambitious Athletics",
+    "videoTitle": "Dynamic Clamshell",
+    "startSec": 3.0,
+    "endSec": 16.2,
+    "thumb": "mq2"
   },
   "toe-taps": {
     "title": "Lying toe taps",
@@ -1713,8 +1761,8 @@
     "videoId": "BL68tDXi430",
     "channel": "E3 Rehab Exercise Library",
     "videoTitle": "Heel Slide",
-    "startSec": 8,
-    "endSec": 16.5,
+    "startSec": 9.0,
+    "endSec": 15.8,
     "thumb": "mq3"
   },
   "knee-plank": {
@@ -1737,18 +1785,18 @@
   },
   "heel-toe-walk": {
     "title": "Heel-to-toe walk",
-    "videoId": "MHFfm03540Q",
-    "channel": "Dr. Ray Pulmano DC",
-    "videoTitle": "Tandem Gait Test (Heel-to-Toe Walking Test)",
-    "startSec": 7.3,
-    "endSec": 16.5,
-    "thumb": "mq3"
+    "videoId": "TNtYViPdJC4",
+    "channel": "Elevating KIDS",
+    "videoTitle": "Heel to toe walk. Tandem walk exercise. Helps toe walkers.",
+    "startSec": 10.5,
+    "endSec": 26.5,
+    "thumb": "mq2"
   },
   "standing-back-leg": {
     "title": "Standing back leg raise",
     "videoId": "cN37beUR2dg",
     "channel": "Arthritis Foundation",
-    "videoTitle": "Standing Hip Extension \u2013 Your Exercise Solution (YES)",
+    "videoTitle": "Standing Hip Extension – Your Exercise Solution (YES)",
     "startSec": 8.5,
     "endSec": 31,
     "thumb": "mq3"
@@ -1764,21 +1812,21 @@
   },
   "step-touch": {
     "title": "Side step touch",
-    "videoId": "kdvD6ybN8HA",
-    "channel": "Fitness Academy Europe",
-    "videoTitle": "Aerobics Step Touch | Warm up Workout",
-    "startSec": 6.3,
-    "endSec": 14.3,
+    "videoId": "2eNnYcjwFDw",
+    "channel": "What Would Deb Do?",
+    "videoTitle": "Lateral Step Touch",
+    "startSec": 0.5,
+    "endSec": 6.0,
     "thumb": "mq2"
   },
   "low-impact-jack": {
     "title": "Low-impact jacks",
-    "videoId": "1cj4wcW4xuM",
-    "channel": "aifitmate",
-    "videoTitle": "Side Step Jacks | Low Impact Cardio Workout",
-    "startSec": 0.3,
-    "endSec": 16,
-    "thumb": "mq1"
+    "videoId": "BoFqC3RzLs4",
+    "channel": "Jason Cerniglia",
+    "videoTitle": "Step Jacks (jumping jacks alternative)",
+    "startSec": 0.5,
+    "endSec": 5.9,
+    "thumb": "mq2"
   },
   "open-book": {
     "title": "Open book rotation",
@@ -1818,11 +1866,11 @@
   },
   "shoulder-roll": {
     "title": "Standing shoulder rolls",
-    "videoId": "X7NtgY9kCCM",
-    "channel": "Rehab My Patient",
-    "videoTitle": "How to do shoulder rolls",
-    "startSec": 4,
-    "endSec": 21,
+    "videoId": "jOP3auIWbEs",
+    "channel": "Lennard Funk",
+    "videoTitle": "Neck shoulder roll",
+    "startSec": 8.0,
+    "endSec": 19.8,
     "thumb": "mq2"
   },
   "pelvic-tilt": {
@@ -1836,11 +1884,11 @@
   },
   "neck-turn": {
     "title": "Gentle neck turns",
-    "videoId": "jbluKek_ubU",
-    "channel": "E3 Rehab Exercise Library",
-    "videoTitle": "Cervical Rotation Range of Motion",
-    "startSec": 10,
-    "endSec": 35,
-    "thumb": "mq1"
+    "videoId": "UbHEH6t_OJQ",
+    "channel": "Rehab My Patient",
+    "videoTitle": "How to improve your neck rotation",
+    "startSec": 8.0,
+    "endSec": 26.5,
+    "thumb": "mq2"
   }
 }

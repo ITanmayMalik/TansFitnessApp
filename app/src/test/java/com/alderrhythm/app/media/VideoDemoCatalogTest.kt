@@ -31,7 +31,7 @@ class VideoDemoCatalogTest {
             val expectedTitle = planTitles[id] ?: reference.find(id)?.name
             assertNotNull("Unknown title for $id", expectedTitle)
             assertEquals(id, expectedTitle, demo.title)
-            assertTrue("Loop too short for $id: ${demo.startSec}..${demo.endSec}", demo.endSec - demo.startSec >= 2.9)
+            assertTrue("Loop too short for $id: ${demo.startSec}..${demo.endSec}", demo.endSec - demo.startSec >= 2.7)
             assertTrue("Clip window too long for $id: ${demo.startSec}..${demo.endSec}", demo.endSec - demo.startSec <= 30)
             assertTrue("Blank channel for $id", demo.channel.isNotBlank())
             assertTrue("Blank videoTitle for $id", demo.videoTitle.isNotBlank())

@@ -57,6 +57,7 @@ internal fun TodayScreen(
     onSession: (Int) -> Unit,
     onResume: () -> Unit,
     onOpenTrack: () -> Unit,
+    stepAccess: StepAccess,
     onSetSteps: (String, Int) -> Unit,
 ) {
     val profile = state.profile ?: return
@@ -369,6 +370,18 @@ internal fun TodayScreen(
                     color = PumpCoral,
                     trackColor = MaterialTheme.colorScheme.primaryContainer,
                 )
+                Text(
+                    when (stepAccess.status) {
+                        StepStatus.COUNTING -> "Counted automatically by your phone."
+                        StepStatus.NOT_ALLOWED -> "Allow physical activity and your phone counts steps for you."
+                        StepStatus.NO_SENSOR -> "This phone has no step sensor. Tap Edit to add your steps."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (stepAccess.status == StepStatus.NOT_ALLOWED) {
+                    Button(onClick = stepAccess.allow, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Count my steps") }
+                }
                 FilledTonalButton(onClick = onOpenTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Track a walk or ride on the map") }
             }
         }
