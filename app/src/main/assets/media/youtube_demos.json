@@ -1618,5 +1618,230 @@
     "videoTitle": "Marching in Place",
     "startSec": 0.34,
     "endSec": 9.44
+  },
+  "knee-pushup": {
+    "title": "Knee push-up",
+    "videoId": "bwWlK8f1-NM",
+    "channel": "SuperHuman Fitness",
+    "videoTitle": "How to knee pushup tutorial and benefits",
+    "startSec": 10.5,
+    "endSec": 20.5,
+    "thumb": "mq3"
+  },
+  "close-wall-press": {
+    "title": "Close-grip wall push-up",
+    "videoId": "dBHE_IdCbeM",
+    "channel": "Global Fitness Club",
+    "videoTitle": "How to Do: CloseGrip Wall Push-Ups",
+    "startSec": 29,
+    "endSec": 37.3,
+    "thumb": "mq3"
+  },
+  "wall-shoulder-tap": {
+    "title": "Wall shoulder taps",
+    "videoId": "UZACF8kEq-c",
+    "channel": "Train With Cuz",
+    "videoTitle": "Wall Shoulder Taps \u2013 Core & Shoulder Stability Made Simple",
+    "startSec": 7.3,
+    "endSec": 12.5,
+    "thumb": "mq2"
+  },
+  "prone-y": {
+    "title": "Prone Y raise",
+    "videoId": "YpE7HmoJ2wY",
+    "channel": "Get Strong with Emily",
+    "videoTitle": "How to do a Prone Y Raise",
+    "startSec": 10,
+    "endSec": 24.3,
+    "thumb": "mq1"
+  },
+  "prone-t": {
+    "title": "Prone T raise",
+    "videoId": "vI6kwBrkKJQ",
+    "channel": "FitFx Training",
+    "videoTitle": "Prone T Raises Tutorial | Strengthen Your Mid-Back, Shoulders, Help Improve Posture",
+    "startSec": 26,
+    "endSec": 45,
+    "thumb": "mq1"
+  },
+  "wall-angel": {
+    "title": "Wall angels",
+    "videoId": "cvx06snMQ3A",
+    "channel": "Rehab My Patient",
+    "videoTitle": "Wall Angel",
+    "startSec": 4.2,
+    "endSec": 20,
+    "thumb": "mqdefault"
+  },
+  "shoulder-blade-squeeze": {
+    "title": "Shoulder blade squeeze",
+    "videoId": "QN1oZVMMRjE",
+    "channel": "www.sportsinjuryclinic.net",
+    "videoTitle": "Shoulder exercise - scapular squeeze",
+    "startSec": 10.3,
+    "endSec": 19.4,
+    "thumb": "mqdefault"
+  },
+  "wall-sit": {
+    "title": "Wall sit",
+    "videoId": "cWTZ8Am1Ee0",
+    "channel": "Medbridge",
+    "videoTitle": "How to Do a Wall Sit Exercise | 30 Seconds | MedBridge",
+    "startSec": 4.3,
+    "endSec": 25.4,
+    "thumb": "mq2"
+  },
+  "clamshell": {
+    "title": "Clamshell",
+    "videoId": "DAAjOdwZdks",
+    "channel": "Baptist Health",
+    "videoTitle": "Side Lying Clam Shell",
+    "startSec": 10.5,
+    "endSec": 20.5,
+    "thumb": "mq1"
+  },
+  "toe-taps": {
+    "title": "Lying toe taps",
+    "videoId": "Xs4juApE4DE",
+    "channel": "Hart Athletics",
+    "videoTitle": "Supine toe tap",
+    "startSec": 24,
+    "endSec": 39,
+    "thumb": "mq3"
+  },
+  "heel-slide": {
+    "title": "Lying heel slides",
+    "videoId": "BL68tDXi430",
+    "channel": "E3 Rehab Exercise Library",
+    "videoTitle": "Heel Slide",
+    "startSec": 8,
+    "endSec": 16.5,
+    "thumb": "mq3"
+  },
+  "knee-plank": {
+    "title": "Knee plank",
+    "videoId": "UOXuHkBfDhU",
+    "channel": "Rehab My Patient",
+    "videoTitle": "How to do a kneeling plank",
+    "startSec": 9,
+    "endSec": 30,
+    "thumb": "mqdefault"
+  },
+  "knee-side-plank": {
+    "title": "Knee side plank",
+    "videoId": "UurF0EhHFLg",
+    "channel": "Rehab My Patient",
+    "videoTitle": "How to do a Side plank kneeling",
+    "startSec": 6,
+    "endSec": 21,
+    "thumb": "mqdefault"
+  },
+  "heel-toe-walk": {
+    "title": "Heel-to-toe walk",
+    "videoId": "MHFfm03540Q",
+    "channel": "Dr. Ray Pulmano DC",
+    "videoTitle": "Tandem Gait Test (Heel-to-Toe Walking Test)",
+    "startSec": 7.3,
+    "endSec": 16.5,
+    "thumb": "mq3"
+  },
+  "standing-back-leg": {
+    "title": "Standing back leg raise",
+    "videoId": "cN37beUR2dg",
+    "channel": "Arthritis Foundation",
+    "videoTitle": "Standing Hip Extension \u2013 Your Exercise Solution (YES)",
+    "startSec": 8.5,
+    "endSec": 31,
+    "thumb": "mq3"
+  },
+  "standing-knee-lift": {
+    "title": "Slow standing knee lift",
+    "videoId": "ejX2DGBcxQM",
+    "channel": "Precision Physical Therapy & Fitness",
+    "videoTitle": "Standing Triple Flexion (Marching) PPT",
+    "startSec": 30.5,
+    "endSec": 57,
+    "thumb": "mq3"
+  },
+  "step-touch": {
+    "title": "Side step touch",
+    "videoId": "kdvD6ybN8HA",
+    "channel": "Fitness Academy Europe",
+    "videoTitle": "Aerobics Step Touch | Warm up Workout",
+    "startSec": 6.3,
+    "endSec": 14.3,
+    "thumb": "mq2"
+  },
+  "low-impact-jack": {
+    "title": "Low-impact jacks",
+    "videoId": "1cj4wcW4xuM",
+    "channel": "aifitmate",
+    "videoTitle": "Side Step Jacks | Low Impact Cardio Workout",
+    "startSec": 0.3,
+    "endSec": 16,
+    "thumb": "mq1"
+  },
+  "open-book": {
+    "title": "Open book rotation",
+    "videoId": "YMswmjk7Qj4",
+    "channel": "Momentum Physical Therapy",
+    "videoTitle": "Thoracic Rotation  Open Book",
+    "startSec": 22.5,
+    "endSec": 50.5,
+    "thumb": "mqdefault"
+  },
+  "leg-swing": {
+    "title": "Standing leg swings",
+    "videoId": "difYoBtZi2s",
+    "channel": "PureGym",
+    "videoTitle": "How To Do Leg Swings",
+    "startSec": 5,
+    "endSec": 20.5,
+    "thumb": "mq2"
+  },
+  "toe-raise": {
+    "title": "Standing toe raises",
+    "videoId": "-1e5Aj28dHI",
+    "channel": "Trident Physical Therapy",
+    "videoTitle": "Standing Toe Raises",
+    "startSec": 9,
+    "endSec": 21,
+    "thumb": "mq2"
+  },
+  "heel-dig": {
+    "title": "Alternating heel digs",
+    "videoId": "TRF8Rgb2ltw",
+    "channel": "Trifocus Fitness Academy",
+    "videoTitle": "Aerobics Heel Digs",
+    "startSec": 10,
+    "endSec": 20,
+    "thumb": "mqdefault"
+  },
+  "shoulder-roll": {
+    "title": "Standing shoulder rolls",
+    "videoId": "X7NtgY9kCCM",
+    "channel": "Rehab My Patient",
+    "videoTitle": "How to do shoulder rolls",
+    "startSec": 4,
+    "endSec": 21,
+    "thumb": "mq2"
+  },
+  "pelvic-tilt": {
+    "title": "Standing pelvic tilt",
+    "videoId": "QIBQFR4CG6w",
+    "channel": "Rehab My Patient",
+    "videoTitle": "Posterior Pelvic Tilt Wall",
+    "startSec": 4,
+    "endSec": 20,
+    "thumb": "mq1"
+  },
+  "neck-turn": {
+    "title": "Gentle neck turns",
+    "videoId": "jbluKek_ubU",
+    "channel": "E3 Rehab Exercise Library",
+    "videoTitle": "Cervical Rotation Range of Motion",
+    "startSec": 10,
+    "endSec": 35,
+    "thumb": "mq1"
   }
 }

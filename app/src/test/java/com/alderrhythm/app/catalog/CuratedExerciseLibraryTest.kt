@@ -12,8 +12,8 @@ class CuratedExerciseLibraryTest {
         ReferenceCatalog.read(listOf(File(relative), File("app", relative)).first(File::isFile).inputStream())
     }
 
-    @Test fun publicLibraryHas180UniqueRatedEntriesWithoutGuidedDuplicates() {
-        assertEquals(180, CuratedExerciseLibrary.size)
+    @Test fun publicLibraryHas205UniqueRatedEntriesWithoutGuidedDuplicates() {
+        assertEquals(205, CuratedExerciseLibrary.size)
         assertEquals(132, CuratedExerciseLibrary.referenceIds.size)
         assertTrue(CuratedExerciseLibrary.referenceIds.none { exercisePreferenceId(it) in CuratedExerciseLibrary.guidedIds })
         (CuratedExerciseLibrary.guidedIds + CuratedExerciseLibrary.referenceIds).forEach {
@@ -39,7 +39,7 @@ class CuratedExerciseLibraryTest {
         val combinedSections = (CuratedExerciseLibrary.guidedIds + CuratedExerciseLibrary.referenceIds).groupingBy { id ->
             CuratedExerciseLibrary.section(id, catalog.find(id)?.category)
         }.eachCount()
-        assertEquals(mapOf(LibrarySection.EXERCISES to 150, LibrarySection.WARM_UPS to 10, LibrarySection.STRETCHES to 20), combinedSections)
+        assertEquals(mapOf(LibrarySection.EXERCISES to 171, LibrarySection.WARM_UPS to 14, LibrarySection.STRETCHES to 20), combinedSections)
         assertTrue(sections.getValue(LibrarySection.STRETCHES).size in 15..25)
         assertTrue(sections.getValue(LibrarySection.WARM_UPS).size in 5..15)
     }
@@ -48,7 +48,7 @@ class CuratedExerciseLibraryTest {
         val primary = CuratedExerciseLibrary.guidedIds + CuratedExerciseLibrary.referenceIds
         val variants = CuratedExerciseLibrary.variations.values.flatten().toSet()
         assertEquals(20, variants.size)
-        assertTrue((primary + variants).size in 150..200)
+        assertTrue((primary + variants).size in 150..225)
         CuratedExerciseLibrary.variations.forEach { (id, variants) ->
             assertTrue(id, id in primary)
             assertEquals(variants.size, variants.toSet().size)

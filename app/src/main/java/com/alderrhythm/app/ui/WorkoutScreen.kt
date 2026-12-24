@@ -220,9 +220,10 @@ internal fun WorkoutScreen(
             ) {
                 Text("Swap movement", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    if (alternatives.all { it.exercise.focus == rx.exercise.focus })
+                    if (sessionPhase(rx.exercise) in setOf(SessionPhase.WARM_UP, SessionPhase.MOBILITY, SessionPhase.COOL_DOWN)) "Top ${alternatives.size} gentle alternatives for this part of the workout."
+                    else if (alternatives.all { it.exercise.focus == rx.exercise.focus })
                         "Top ${alternatives.size} alternatives targeting ${targetMusclesLabel(rx.exercise)} (using your owned equipment)."
-                    else "Nothing else fits this area, so these work other muscles (using your owned equipment).",
+                    else "Few exercises here fit your setup, so some of these work other muscles (using your owned equipment).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

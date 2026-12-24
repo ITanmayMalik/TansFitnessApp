@@ -30,13 +30,13 @@ import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.requiresCardiovascularClearance
 import com.alderrhythm.app.engine.preferenceFor
 import com.alderrhythm.app.engine.exercisePreferenceId
-import com.alderrhythm.app.engine.movementById
 import com.alderrhythm.app.engine.withWorkoutExerciseReactions
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.GuidedQuickWorkout
 import com.alderrhythm.app.engine.HomeTraining
 import com.alderrhythm.app.engine.guidedQuickWorkouts
 import com.alderrhythm.app.engine.movements
+import com.alderrhythm.app.engine.plannableMovementById
 import com.alderrhythm.app.engine.targetMusclesLabel
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -222,7 +222,7 @@ internal fun LibraryScreen(
                     Text("This variation stays available here and can be saved to Starred.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (item.reference && movementById(exercisePreferenceId(item.id)) == null) {
+                if (item.reference && plannableMovementById(exercisePreferenceId(item.id)) == null) {
                     Text("Reference favorite. This exercise is available to browse; generated plans use the guided exercise collection.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

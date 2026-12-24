@@ -88,6 +88,70 @@ class PlanningSimulationTest {
         assertTrue(wrong.isEmpty())
     }
 
+    @Test fun everyExerciseHasThreeToFiveAlternatives() {
+        val random = Random(21); val counts = sortedMapOf<Int, Int>(); val short = mutableMapOf<String, Int>(); val other = mutableMapOf<String, Int>()
+        repeat(200) {
+            val profile = random.profile()
+            plans(profile).shuffled(random).take(8).forEach { plan ->
+                val workout = Workout("w", 1, plan, CheckIn())
+                plan.exercises.forEachIndexed { slot, rx ->
+                    val n = engine.alternatives(profile, workout, slot, emptyList()).size
+                    counts.merge(n, 1, Int::plus)
+                    // With two or more sore joints there may be nothing else that is safe.
+                    if (profile.health.painfulJoints.size <= 1) assertTrue("${profile.health} ${rx.exercise.id} $n", n in 3..5)
+                    if (n < 3) short.merge("${rx.exercise.focus}/${role(rx.exercise.id)}", 1, Int::plus)
+                    if (engine.alternatives(profile, workout, slot, emptyList()).any { it.exercise.focus != rx.exercise.focus })
+                        other.merge("${rx.exercise.focus} ${rx.exercise.id}", 1, Int::plus)
+                }
+            }
+        }
+        println("FIT   needed another area: ${other.values.sum()} ${other.toList().sortedByDescending { it.second }.take(14)}")
+        println("FIT alternatives per exercise: $counts"); println("FIT   too few: ${short.toList().sortedByDescending { it.second }}")
+        assertTrue(counts.keys.max() <= 5 && short.values.sum() < 20)
+    }
+
+    @Test fun swappingAgainAndAgainNeverRepeatsAnExercise() {
+        val random = Random(33); var swaps = 0
+        repeat(60) {
+            val profile = random.profile()
+            var workout = Workout("w", 1, plans(profile).random(random), CheckIn())
+            if (workout.plan.exercises.size < 4) return@repeat
+            // The first two exercises are done, so they may never be offered anywhere else.
+            val done = workout.plan.ids().take(2)
+            workout = workout.copy(sets = workout.plan.exercises.take(2).mapIndexed { i, rx -> SetLog(i, rx.exercise, rx.load, rx.target(), 5, 2) })
+            repeat(25) {
+                val slot = random.nextInt(2, workout.plan.exercises.size)
+                val options = engine.alternatives(profile, workout, slot, emptyList())
+                assertTrue(options.size <= 5 && (options.size >= 3 || profile.health.painfulJoints.size > 1))
+                assertTrue(options.none { it.exercise.id in workout.plan.ids() || it.exercise.id in done })
+                workout = workout.copy(plan = workout.plan.copy(exercises = workout.plan.exercises.toMutableList().apply { options.randomOrNull(random)?.let { set(slot, it) } }))
+                assertEquals(workout.plan.ids().size, workout.plan.ids().toSet().size); swaps++
+            }
+        }
+        println("FIT repeated swapping: $swaps swaps, 0 repeats")
+    }
+
+    @Test fun swapsRespectBonesPelvicFloorAndSoreDays() {
+        val random = Random(44); var checked = 0
+        repeat(150) {
+            val base = random.profile()
+            val profile = base.copy(personal = base.personal.copy(bodyWeightGrams = listOf(null, 60_000, 80_000).random(random)))
+            val plan = plans(profile).random(random)
+            for (checkIn in listOf(CheckIn(), CheckIn(jointPain = Severity.MODERATE))) plan.exercises.indices.forEach { slot ->
+                for (rx in engine.alternatives(profile, Workout("w", 1, plan, checkIn), slot, emptyList())) {
+                    val movement = plannableMovementById(rx.exercise.id)!!; val id = rx.exercise.id; checked++
+                    assertTrue(id, movement.joints.none { it in profile.health.painfulJoints })
+                    if (profile.health.boneDensityConcern) assertTrue(id, !movement.spinalBending && id !in setOf("Bent_Over_Two-Dumbbell_Row", "Tricep_Dumbbell_Kickback", "One-Arm_Kettlebell_Row"))
+                    if (profile.health.pelvicFloorSymptoms) assertTrue(id, !movement.impact && !(movement.spinalBending && rx.exercise.focus == Focus.CORE))
+                    if (checkIn.jointPain == Severity.MODERATE) assertFalse(id, movement.impact)
+                    if (id == "Dumbbell_Lunges") assertTrue("${rx.load}", rx.load.grams!! <= 16_000)
+                    if (id == "Kettlebell_Overhead_Triceps_Extension") assertTrue("${rx.load}", rx.load.grams!! <= 12_000)
+                }
+            }
+        }
+        println("FIT safety: $checked suggestions checked")
+    }
+
     @Test fun swapsNeverRepeatAnExerciseAlreadyInTheWorkout() {
         val random = Random(8); var all = 0; var repeated = 0
         repeat(80) {

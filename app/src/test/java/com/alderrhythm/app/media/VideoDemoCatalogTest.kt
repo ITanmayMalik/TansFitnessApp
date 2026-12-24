@@ -13,7 +13,7 @@ class VideoDemoCatalogTest {
         .first(File::isDirectory)
 
     @Test
-    fun youtubeCatalogCoversAll200CuratedExercisesWithValidLoops() {
+    fun youtubeCatalogCoversAll225CuratedExercisesWithValidLoops() {
         val file = File(assets, VideoDemoCatalog.ASSET_PATH)
         assertTrue("Missing ${file.path}", file.isFile)
         val catalog = VideoDemoCatalog.read(file.inputStream())
@@ -21,8 +21,8 @@ class VideoDemoCatalogTest {
         val expectedIds = movements.map { it.exercise.id }.toSet() +
             reference.browse().flatMap { it.exercises }.map { it.id }.toSet()
 
-        assertEquals(200, expectedIds.size)
-        assertEquals(200, catalog.size)
+        assertEquals(225, expectedIds.size)
+        assertEquals(225, catalog.size)
         assertEquals(expectedIds, catalog.exerciseIds)
 
         val planTitles = movements.associate { it.exercise.id to it.exercise.name }
@@ -37,6 +37,6 @@ class VideoDemoCatalogTest {
             assertTrue("Blank videoTitle for $id", demo.videoTitle.isNotBlank())
         }
         val uniqueIds = expectedIds.map { catalog.find(it)!!.videoId }.toSet()
-        assertTrue("Too many duplicate videos: ${uniqueIds.size}/200", uniqueIds.size >= 195)
+        assertTrue("Too many duplicate videos: ${uniqueIds.size}/225", uniqueIds.size >= 220)
     }
 }

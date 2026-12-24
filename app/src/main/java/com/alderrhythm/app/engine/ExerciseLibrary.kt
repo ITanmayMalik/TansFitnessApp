@@ -224,7 +224,95 @@ private val targetedMovements = listOf(
         Joint.SHOULDER, Joint.BACK, Joint.HIP, Joint.KNEE, beginnerFriendly = true),
 )
 
-internal val movements: List<Movement> = baseMovements + progressiveMovements + activeDrills + targetedMovements
+/** Added so that every exercise has at least three alternatives, whatever equipment the user owns. */
+private val alternativeMovements = listOf(
+    // Push
+    movement("knee-pushup", "Knee push-up", Focus.PUSH,
+        "Kneel with your hands under your shoulders and your body straight from head to knees. Lower your chest toward the floor, then press away as you exhale.",
+        *upper, Joint.KNEE),
+    movement("close-wall-press", "Close-grip wall push-up", Focus.PUSH,
+        "Place your hands on the wall close together at chest height. Keep your elbows near your ribs as you bend them, then press away as you exhale.",
+        *upper, beginnerFriendly = true),
+    movement("wall-shoulder-tap", "Wall shoulder taps", Focus.PUSH,
+        "Lean on a wall with straight arms and your feet back. Lift one hand to tap the opposite shoulder without twisting, then switch sides.",
+        *upper, beginnerFriendly = true),
+    // Pull
+    movement("prone-y", "Prone Y raise", Focus.PULL,
+        "Lie face down with your arms overhead in a Y and thumbs up. Lift your arms slightly without shrugging, then lower slowly.",
+        Joint.BACK, Joint.NECK, Joint.SHOULDER, beginnerFriendly = true),
+    movement("prone-t", "Prone T raise", Focus.PULL,
+        "Lie face down with your arms straight out to the sides. Squeeze your shoulder blades together to lift your arms slightly, then lower slowly.",
+        Joint.BACK, Joint.NECK, Joint.SHOULDER, beginnerFriendly = true),
+    movement("wall-angel", "Wall angels", Focus.PULL,
+        "Stand with your back against a wall and your arms bent at shoulder height. Slide your arms up the wall as far as is comfortable, then slide them down.",
+        Joint.SHOULDER, Joint.ELBOW, beginnerFriendly = true),
+    movement("shoulder-blade-squeeze", "Shoulder blade squeeze", Focus.PULL,
+        "Sit or stand tall with relaxed arms. Draw your shoulder blades back and down, hold for a breath, then let go slowly.",
+        Joint.SHOULDER, beginnerFriendly = true),
+    // Lower body
+    movement("wall-sit", "Wall sit", Focus.LOWER_BODY,
+        "Lean your back on a wall and slide down until your knees are comfortably bent. Hold for two breaths, then slide up. That is one rep.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, beginnerFriendly = true),
+    movement("clamshell", "Clamshell", Focus.LOWER_BODY,
+        "Lie on your side with your knees bent and feet together. Lift your top knee without rolling your hips back, then lower slowly. The target is per side.",
+        Joint.HIP, beginnerFriendly = true),
+    // Core
+    movement("toe-taps", "Lying toe taps", Focus.CORE,
+        "Lie on your back with your knees over your hips. Slowly lower one foot to tap the floor, bring it back, then switch sides. Keep your lower back still.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, beginnerFriendly = true),
+    movement("heel-slide", "Lying heel slides", Focus.CORE,
+        "Lie on your back with your knees bent. Brace gently and slide one heel along the floor until your leg is long, then draw it back and switch sides.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, beginnerFriendly = true),
+    movement("knee-plank", "Knee plank", Focus.CORE,
+        "Rest on your forearms and knees with your elbows under your shoulders. Keep a straight line from head to knees and breathe steadily.",
+        Joint.SHOULDER, Joint.BACK, Joint.KNEE, timed = true, beginnerFriendly = true),
+    movement("knee-side-plank", "Knee side plank", Focus.CORE,
+        "Lie on your side with your knees bent and your elbow under your shoulder. Lift your hips into a straight line and breathe. Switch sides halfway.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.BACK, Joint.HIP, timed = true, beginnerFriendly = true),
+    // Balance
+    movement("heel-toe-walk", "Heel-to-toe walk", Focus.BALANCE,
+        "Walk slowly beside a counter, placing the heel of one foot right in front of the toes of the other. Look ahead and touch the counter as needed.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, timed = true, beginnerFriendly = true),
+    movement("standing-back-leg", "Standing back leg raise", Focus.BALANCE,
+        "Hold a sturdy counter or chair lightly. Lift one straight leg behind you while you stay tall, then lower slowly. Switch sides halfway.",
+        Joint.BACK, Joint.HIP, Joint.ANKLE, Joint.FOOT, timed = true, beginnerFriendly = true),
+    movement("standing-knee-lift", "Slow standing knee lift", Focus.BALANCE,
+        "Stand tall beside a counter. Lift one knee to a comfortable height, pause for a breath, then lower it and switch sides.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, timed = true, beginnerFriendly = true),
+    // Cardio
+    movement("step-touch", "Side step touch", Focus.CARDIO,
+        "Step to one side and bring your feet together, then step back the other way. Keep an easy rhythm at which you can still talk.",
+        *lower, timed = true, beginnerFriendly = true),
+    movement("low-impact-jack", "Low-impact jacks", Focus.CARDIO,
+        "Step one foot out to the side as you raise your arms, step back in, then switch sides. There is no jumping.",
+        *lower, Joint.SHOULDER, timed = true, beginnerFriendly = true),
+    // Mobility
+    movement("open-book", "Open book rotation", Focus.MOBILITY,
+        "Lie on your side with your knees bent and arms together in front of you. Open your top arm toward the floor behind you, breathe out, then return. The target is per side.",
+        Joint.SHOULDER, Joint.BACK, beginnerFriendly = true),
+    movement("leg-swing", "Standing leg swings", Focus.MOBILITY,
+        "Hold a sturdy counter lightly. Swing one leg gently forward and back while you stay tall. The target is per side.",
+        Joint.HIP, Joint.ANKLE, Joint.FOOT, beginnerFriendly = true),
+    movement("toe-raise", "Standing toe raises", Focus.MOBILITY,
+        "Hold a sturdy counter lightly. Keep your heels down as you lift your toes, pause, then lower them slowly.",
+        Joint.ANKLE, Joint.FOOT, beginnerFriendly = true),
+    // Warm-up
+    movement("heel-dig", "Alternating heel digs", Focus.MOBILITY,
+        "Stand tall and tap one heel on the floor in front of you, then switch sides. Keep a light, steady rhythm.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("shoulder-roll", "Standing shoulder rolls", Focus.MOBILITY,
+        "Stand tall with relaxed arms. Roll your shoulders up, back and down in slow circles. Change direction halfway.",
+        Joint.SHOULDER, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("pelvic-tilt", "Standing pelvic tilt", Focus.MOBILITY,
+        "Stand with your back on a wall and your knees soft. Gently flatten your lower back toward the wall, then let it go.",
+        Joint.BACK, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("neck-turn", "Gentle neck turns", Focus.MOBILITY,
+        "Sit or stand tall. Slowly turn your head to look over one shoulder, come back to the middle, then turn the other way.",
+        Joint.NECK, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+)
+
+internal val movements: List<Movement> =
+    baseMovements + progressiveMovements + activeDrills + targetedMovements + alternativeMovements
 
 /** Extra curated cool-down stretches reused from the 200-movement catalog so longer sessions get 2 cool-downs. */
 internal val extraCoolDownMovements: List<Movement> = listOf(
@@ -258,16 +346,160 @@ internal val extraEquipmentMovements: List<Movement> = listOf(
         *upper, Joint.BACK, gear = Gear.KETTLEBELL, rank = 2, added = true),
 )
 
+/** Library exercises with their own demos that can be swapped in. */
+internal val extraSwapMovements: List<Movement> = listOf(
+    movement("Standing_Hip_Circles", "Standing Hip Circles", Focus.MOBILITY,
+        "Hold a wall or counter lightly. Lift one knee and draw slow circles with it. Switch sides and direction halfway.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("Ankle_Circles", "Ankle Circles", Focus.MOBILITY,
+        "Hold a sturdy counter lightly. Lift one foot a little and circle the ankle slowly. Switch sides and direction halfway.",
+        Joint.ANKLE, Joint.FOOT, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("Wrist_Circles", "Wrist Circles", Focus.MOBILITY,
+        "Hold your arms in front of you and circle both wrists slowly. Change direction halfway.",
+        Joint.WRIST, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("Butt_Kicks", "Butt Kicks", Focus.MOBILITY,
+        "Jog lightly in place and bring your heels up behind you. Land softly.",
+        *lower, timed = true, role = MovementRole.WARM_UP, rank = 1, added = true, impact = true),
+    movement("High_Knees", "High Knees", Focus.MOBILITY,
+        "Jog in place and lift your knees in front of you. Stay tall and land softly.",
+        *lower, timed = true, role = MovementRole.WARM_UP, rank = 1, added = true, impact = true),
+    movement("Jumping_Jacks", "Jumping Jacks", Focus.MOBILITY,
+        "Jump your feet apart as your arms go overhead, then jump back in. Land softly with loose knees.",
+        *lower, Joint.SHOULDER, timed = true, role = MovementRole.WARM_UP, rank = 1, added = true, impact = true),
+    movement("Calf_Stretch_Hands_Against_Wall", "Calf Stretch Hands Against Wall", Focus.MOBILITY,
+        "Place your hands on a wall and step one foot back with the heel down. Lean in gently and breathe. Switch sides halfway.",
+        Joint.ANKLE, Joint.FOOT, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Cat_Stretch", "Cat Stretch", Focus.MOBILITY,
+        "On hands and knees, gently round your back and let your head hang. Hold, breathe, then relax.",
+        Joint.BACK, Joint.WRIST, Joint.KNEE, Joint.NECK, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true, spinalBending = true),
+    movement("Kneeling_Hip_Flexor", "Kneeling Hip Flexor", Focus.MOBILITY,
+        "Kneel on one knee with the other foot in front. Shift forward gently until you feel the front of your hip stretch. Switch sides halfway.",
+        Joint.HIP, Joint.KNEE, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Lying_Glute", "Lying Glute", Focus.MOBILITY,
+        "Lie on your back and cross one ankle over the other knee. Draw the legs gently toward you. Switch sides halfway.",
+        Joint.HIP, Joint.KNEE, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("On_Your_Side_Quad_Stretch", "On Your Side Quad Stretch", Focus.MOBILITY,
+        "Lie on your side, hold the top ankle and draw the heel gently toward your glutes. Switch sides halfway.",
+        Joint.KNEE, Joint.SHOULDER, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Side_Neck_Stretch", "Side Neck Stretch", Focus.MOBILITY,
+        "Sit or stand tall and let one ear tilt gently toward your shoulder. Do not pull hard. Switch sides halfway.",
+        Joint.NECK, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Triceps_Stretch", "Triceps Stretch", Focus.MOBILITY,
+        "Reach one hand down behind your head and support the elbow gently with your other hand. Switch sides halfway.",
+        Joint.SHOULDER, Joint.ELBOW, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Upper_Back_Stretch", "Upper Back Stretch", Focus.MOBILITY,
+        "Clasp your hands in front of you and reach forward until you feel your upper back open. Breathe slowly.",
+        Joint.SHOULDER, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Standing_Biceps_Stretch", "Standing Biceps Stretch", Focus.MOBILITY,
+        "Clasp your hands behind you and lift them gently with straight arms. Keep your chest open and breathe.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST, timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("Dumbbell_Flyes", "Dumbbell Flyes", Focus.PUSH,
+        "Lie on a bench with the weights above your chest and elbows soft. Open your arms wide, then bring them together as you exhale.",
+        *upper, Joint.BACK, gear = Gear.DUMBBELL, pieces = 2, bench = true, rank = 2, added = true),
+    movement("Close-Grip_Dumbbell_Press", "Close-Grip Dumbbell Press", Focus.PUSH,
+        "Lie on a bench and hold the weights together above your chest. Lower with your elbows close to your ribs, then press up.",
+        *upper, Joint.BACK, gear = Gear.DUMBBELL, pieces = 2, bench = true, rank = 2, added = true),
+    movement("Arnold_Dumbbell_Press", "Arnold Dumbbell Press", Focus.PUSH,
+        "Sit tall with the weights in front of your shoulders and palms facing you. Turn your palms forward as you press overhead, then reverse.",
+        *upper, Joint.BACK, gear = Gear.DUMBBELL, pieces = 2, rank = 2, added = true),
+    movement("Front_Dumbbell_Raise", "Front Dumbbell Raise", Focus.PUSH,
+        "Stand tall with the weights at your thighs. Raise them in front of you to shoulder height without swinging, then lower slowly.",
+        *upper, gear = Gear.DUMBBELL, pieces = 2, rank = 1, added = true),
+    movement("Tricep_Dumbbell_Kickback", "Tricep Dumbbell Kickback", Focus.PUSH,
+        "Hinge forward with a long back and your upper arms by your ribs. Straighten your elbows behind you, then bend them slowly.",
+        *upper, Joint.BACK, gear = Gear.DUMBBELL, pieces = 2, rank = 1, added = true),
+    movement("Shoulder_Press_-_With_Bands", "Shoulder Press - With Bands", Focus.PUSH,
+        "Stand on the middle of an undamaged band and hold the ends at your shoulders. Press overhead as you exhale, then lower slowly.",
+        *upper, Joint.BACK, gear = Gear.BAND, beginnerFriendly = true),
+    movement("Lateral_Raise_-_With_Bands", "Lateral Raise - With Bands", Focus.PUSH,
+        "Stand on an undamaged band and hold the ends by your sides. Raise your arms out to shoulder height, then lower slowly.",
+        *upper, gear = Gear.BAND, beginnerFriendly = true),
+    movement("Kettlebell_Overhead_Triceps_Extension", "Kettlebell Overhead Triceps Extension", Focus.PUSH,
+        "Hold one kettlebell overhead with both hands. Bend your elbows to lower it behind your head, then straighten them.",
+        *upper, Joint.BACK, gear = Gear.KETTLEBELL, rank = 2, added = true),
+    movement("Standing_Military_Press", "Standing Military Press", Focus.PUSH,
+        "Hold the bar at your collarbones with your ribs down. Press it overhead as you exhale, then lower with control.",
+        *upper, Joint.BACK, gear = Gear.BARBELL, rank = 3, added = true),
+    movement("Bent_Over_Two-Dumbbell_Row", "Bent Over Two-Dumbbell Row", Focus.PULL,
+        "Hinge at your hips with a long back. Pull both weights toward your ribs as you exhale, then lower slowly.",
+        *upper, Joint.BACK, Joint.HIP, gear = Gear.DUMBBELL, pieces = 2, rank = 2, added = true),
+    movement("Concentration_Curls", "Concentration Curls", Focus.PULL,
+        "Sit and rest your upper arm on the inside of your thigh. Curl the weight without swinging, then lower slowly. The target is per side.",
+        Joint.ELBOW, Joint.WRIST, gear = Gear.DUMBBELL, rank = 1, added = true),
+    movement("Zottman_Curl", "Zottman Curl", Focus.PULL,
+        "Curl with your palms up, turn your palms down at the top, then lower slowly.",
+        Joint.ELBOW, Joint.WRIST, gear = Gear.DUMBBELL, pieces = 2, rank = 1, added = true),
+    movement("Dumbbell_Shrug", "Dumbbell Shrug", Focus.PULL,
+        "Stand tall with a weight in each hand. Lift your shoulders straight up, pause, then lower slowly.",
+        Joint.NECK, Joint.SHOULDER, Joint.WRIST, gear = Gear.DUMBBELL, pieces = 2, rank = 1, added = true),
+    movement("Reverse_Barbell_Curl", "Reverse Barbell Curl", Focus.PULL,
+        "Hold the bar with your palms down and elbows by your sides. Curl without swinging, then lower slowly.",
+        Joint.ELBOW, Joint.WRIST, Joint.BACK, gear = Gear.BARBELL, rank = 2, added = true),
+    movement("Bent_Over_Barbell_Row", "Bent Over Barbell Row", Focus.PULL,
+        "Hinge at your hips with a flat back. Pull the bar toward your stomach as you exhale, then lower with control.",
+        *upper, Joint.BACK, Joint.HIP, gear = Gear.BARBELL, rank = 3, added = true, spinalBending = true),
+    movement("Bodyweight_Walking_Lunge", "Bodyweight Walking Lunge", Focus.LOWER_BODY,
+        "Step forward and lower both knees with control, then push up into the next step. Turn carefully when you run out of space.",
+        *lower, rank = 2, added = true),
+    movement("Glute_Kickback", "Glute Kickback", Focus.LOWER_BODY,
+        "On hands and knees, lift one bent leg behind you until your thigh is level. Lower slowly. The target is per side.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.SHOULDER, Joint.WRIST, rank = 1, added = true),
+    // The same move as a standing side leg raise, so it is the only one of its kind here.
+    movement("Side_Leg_Raises", "Side Leg Raises", Focus.BALANCE,
+        "Hold a sturdy counter or chair lightly. Lift one leg out to the side without leaning, then lower slowly. Switch sides halfway.",
+        Joint.HIP, Joint.ANKLE, Joint.FOOT, timed = true, beginnerFriendly = true),
+    movement("Dumbbell_Squat", "Dumbbell Squat", Focus.LOWER_BODY,
+        "Hold a weight at each side. Sit your hips back and down with your chest tall, then stand as you exhale.",
+        *lower, *upper, gear = Gear.DUMBBELL, pieces = 2, rank = 1, added = true),
+    movement("Dumbbell_Lunges", "Dumbbell Lunges", Focus.LOWER_BODY,
+        "Hold a weight at each side. Step forward, lower both knees with control, then push back to standing. The target is per side.",
+        *lower, *upper, gear = Gear.DUMBBELL, pieces = 2, rank = 2, added = true),
+    movement("Calf_Raises_-_With_Bands", "Calf Raises - With Bands", Focus.LOWER_BODY,
+        "Stand on an undamaged band and hold the ends at your shoulders. Rise onto your toes, pause, then lower slowly.",
+        Joint.ANKLE, Joint.FOOT, Joint.SHOULDER, gear = Gear.BAND, beginnerFriendly = true),
+    movement("Crunches", "Crunches", Focus.CORE,
+        "Lie on your back with your knees bent. Curl your shoulder blades off the floor as you exhale, then lower slowly.",
+        Joint.BACK, Joint.NECK, rank = 1, added = true, spinalBending = true),
+    movement("Alternate_Heel_Touchers", "Alternate Heel Touchers", Focus.CORE,
+        "Lie with your knees bent and shoulders slightly lifted. Reach one hand toward the heel on the same side, then switch.",
+        Joint.BACK, Joint.NECK, rank = 1, added = true, spinalBending = true),
+    movement("Reverse_Crunch", "Reverse Crunch", Focus.CORE,
+        "Lie on your back with your knees over your hips. Curl your hips off the floor, then lower them slowly.",
+        Joint.BACK, Joint.HIP, rank = 1, added = true, spinalBending = true),
+    movement("Flutter_Kicks", "Flutter Kicks", Focus.CORE,
+        "Lift your legs slightly and make small, quick kicks. Keep your lower back still and stop if it lifts.",
+        Joint.BACK, Joint.HIP, rank = 1, added = true, spinalBending = true),
+    movement("Russian_Twist", "Russian Twist", Focus.CORE,
+        "Sit back a little with a long spine and your knees bent. Turn your shoulders to one side, then the other.",
+        Joint.BACK, Joint.HIP, rank = 2, added = true, spinalBending = true),
+    movement("Air_Bike", "Air Bike", Focus.CORE,
+        "Lie on your back and bring one elbow toward the opposite knee as the other leg reaches long. Switch sides with control.",
+        Joint.BACK, Joint.NECK, Joint.HIP, Joint.KNEE, rank = 3, added = true, spinalBending = true),
+    movement("Push_Up_to_Side_Plank", "Push Up to Side Plank", Focus.CORE,
+        "Do one push-up, then turn onto one hand and reach the other arm up. Return and switch sides.",
+        *upper, Joint.BACK, Joint.HIP, rank = 2, added = true),
+    movement("Shadow_Boxing", "Shadow Boxing", Focus.CARDIO,
+        "Stand with one foot in front and your hands up. Punch the air lightly, keep your feet moving and breathe steadily.",
+        *lower, Joint.SHOULDER, Joint.ELBOW, timed = true, beginnerFriendly = true),
+)
+
+/** Offered as swaps, and used in plans only once the user likes them or dislikes something in the same area. */
+internal val swapPool: List<Movement> = extraCoolDownMovements + extraEquipmentMovements + alternativeMovements + extraSwapMovements
+
+private val swapPoolIds = (alternativeMovements + extraSwapMovements).mapTo(hashSetOf()) { it.exercise.id }
+
+/** What plans are built from by default. */
+internal val planPool: List<Movement> = movements.filter { it.exercise.id !in swapPoolIds }
+
+private val plannableById: Map<String, Movement> by lazy { (movements + swapPool).associateBy { it.exercise.id } }
+
 internal fun movementById(id: String): Movement? = movements.firstOrNull { it.exercise.id == id }
 
-internal fun plannableMovementById(id: String): Movement? =
-    movementById(id)
-        ?: extraCoolDownMovements.firstOrNull { it.exercise.id == id }
-        ?: extraEquipmentMovements.firstOrNull { it.exercise.id == id }
+internal fun plannableMovementById(id: String): Movement? = plannableById[id]
 
-internal fun sessionPhase(exercise: Exercise): SessionPhase = when (exercise.id) {
-    "warmup-march", "arm-circles", "glute-bridge" -> SessionPhase.WARM_UP
-    "cooldown-stretch", "Childs_Pose", "Shoulder_Stretch", "Hamstring_Stretch" -> SessionPhase.COOL_DOWN
+internal fun sessionPhase(exercise: Exercise): SessionPhase = when (plannableMovementById(exercise.id)?.role) {
+    MovementRole.WARM_UP -> SessionPhase.WARM_UP
+    MovementRole.COOL_DOWN -> SessionPhase.COOL_DOWN
     else -> when (exercise.focus) {
         Focus.LOWER_BODY, Focus.PUSH, Focus.PULL -> SessionPhase.STRENGTH
         Focus.CARDIO -> SessionPhase.CARDIO
@@ -302,6 +534,12 @@ internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id)
     "Shoulder_Stretch" -> "Shoulders & Upper Back"
     "Hamstring_Stretch" -> "Hamstrings & Lower Back"
     "bike", "walk" -> "Heart & Endurance"
+    "Dumbbell_Flyes", "knee-pushup", "Close-Grip_Dumbbell_Press" -> "Chest, Shoulders & Arms"
+    "Arnold_Dumbbell_Press", "Front_Dumbbell_Raise", "Shoulder_Press_-_With_Bands", "Lateral_Raise_-_With_Bands",
+    "Standing_Military_Press", "wall-shoulder-tap" -> "Shoulders & Triceps"
+    "Tricep_Dumbbell_Kickback", "Kettlebell_Overhead_Triceps_Extension" -> "Triceps"
+    "Concentration_Curls", "Zottman_Curl", "Reverse_Barbell_Curl" -> "Biceps & Forearms"
+    "Calf_Raises_-_With_Bands", "toe-raise" -> "Calves & Ankles"
     else -> when (exercise.focus) {
         Focus.LOWER_BODY -> "Glutes, Quads & Hips"
         Focus.PUSH -> "Chest, Shoulders & Arms"

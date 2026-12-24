@@ -298,26 +298,30 @@ class AlderPlanEngine : PlanEngine {
         val adjusted = profile.withWorkoutExerciseReactions(history).forLighterSession(lighter)
         val currentDifficulty = profile.exerciseDifficulty(current)
         val inWorkout = workout.plan.exercises.map { it.exercise.id }.toSet()
-        val options = candidates(adjusted, current.exercise.focus, trainingConstraints(profile, lighter), history, role)
+        fun options(focus: Focus, from: MovementRole = role) = candidates(adjusted, focus, trainingConstraints(profile, lighter), history, from, forSwap = true)
             .filter { it.movement.exercise.id !in inWorkout }
-        fun List<Candidate>.notDisliked() = filter { adjusted.exerciseReaction(it.movement.exercise.id) != ExerciseReaction.LESS }
-        // Same area first, then any other area, and disliked exercises only when nothing else is left.
-        val otherAreas = if (role != MovementRole.MAIN) emptyList() else (anyFocus - current.exercise.focus - Focus.CARDIO)
-            .flatMap { candidates(adjusted, it, trainingConstraints(profile, lighter), history) }
-            .filter { it.movement.exercise.id !in inWorkout }
-        return options.notDisliked().ifEmpty { otherAreas.notDisliked() }.ifEmpty { options }
-            .map { candidate ->
+        fun Candidate.disliked() = adjusted.exerciseReaction(movement.exercise.id) == ExerciseReaction.LESS
+        fun List<Candidate>.prescribed() = map { candidate ->
                 when (role) {
                     MovementRole.WARM_UP -> prescribeTimedRole(candidate, if (lighter) 30 to 45 else 45 to 60)
                     MovementRole.COOL_DOWN -> prescribeTimedRole(candidate, if (lighter) 20 to 30 else 25 to 35)
                     MovementRole.MAIN -> prescribe(adjusted, candidate, lighter)
                 }.withTimeOf(current).withPreferredLoad(adjusted).withPersonalSetup(profile)
-            }
-            .sortedBy {
-                kotlin.math.abs(adjusted.exerciseDifficulty(it) - currentDifficulty) -
-                    if (adjusted.prefersExercise(it.exercise.id)) 0.5 else 0.0
-            }
-            .take(5)
+        }.sortedBy {
+            kotlin.math.abs(adjusted.exerciseDifficulty(it) - currentDifficulty) -
+                if (adjusted.prefersExercise(it.exercise.id)) 0.5 else 0.0
+        }
+        val (disliked, same) = options(current.exercise.focus).partition { it.disliked() }
+        val best = same.prescribed().take(MAX_ALTERNATIVES)
+        if (best.size >= MIN_ALTERNATIVES) return best
+        // Too few for this area: add other areas, then disliked exercises, so there is always a real choice.
+        // Warm-ups and stretches are all gentle and timed, so they can stand in for each other.
+        val others = when (role) {
+            MovementRole.MAIN -> (anyFocus - current.exercise.focus - Focus.CARDIO).flatMap { options(it) }
+            MovementRole.WARM_UP -> options(Focus.MOBILITY, MovementRole.COOL_DOWN)
+            MovementRole.COOL_DOWN -> options(Focus.MOBILITY, MovementRole.WARM_UP)
+        }.filterNot { it.disliked() }
+        return (best + others.prescribed() + disliked.prescribed()).take(MIN_ALTERNATIVES)
     }
 
     /** A swap takes over the time planned for the exercise it replaces, so the workout keeps its length. */
@@ -500,6 +504,7 @@ class AlderPlanEngine : PlanEngine {
         constrained: Boolean,
         history: List<Workout>,
         role: MovementRole = MovementRole.MAIN,
+        forSwap: Boolean = false,
     ): List<Candidate> {
         val finished = history.filter { it.finishedAt != null }.sortedByDescending { it.finishedAt }
         val lastFocusLoad = if (focus in strength) {
@@ -509,10 +514,15 @@ class AlderPlanEngine : PlanEngine {
                 ?.load
         } else null
         val pool = when {
-            role == MovementRole.COOL_DOWN -> movements + extraCoolDownMovements
+            role == MovementRole.COOL_DOWN -> planPool + extraCoolDownMovements
             role == MovementRole.MAIN && profile.equipmentPreference in setOf(EquipmentPreference.MORE_KETTLEBELLS, EquipmentPreference.MORE_EQUIPMENT) ->
-                movements + extraEquipmentMovements
-            else -> movements
+                planPool + extraEquipmentMovements
+            else -> planPool
+        }.let { usual ->
+            fun Movement.sameKind() = this.role == role && exercise.focus == focus
+            // A dislike in this area opens up every other exercise for it, and a liked one is always welcome.
+            val wide = forSwap || usual.any { it.sameKind() && profile.exerciseReaction(it.exercise.id) == ExerciseReaction.LESS }
+            usual + swapPool.filter { it !in usual && it.sameKind() && (wide || profile.prefersExercise(it.exercise.id)) }
         }
         return pool.asSequence()
             .filter { it.role == role }
@@ -523,6 +533,9 @@ class AlderPlanEngine : PlanEngine {
                 requireNotNull(ExerciseDifficultyCatalog.find(movement.exercise.id)).minimum <= ceiling
             }
             .filter { !it.spinalBending || !profile.health.boneDensityConcern }
+            // Crunches and twists push down on the pelvic floor.
+            .filter { !(it.spinalBending && focus == Focus.CORE && profile.health.pelvicFloorSymptoms) }
+            .filter { !it.impact || !constrained }
             .filter { !it.impact || (!profile.health.pelvicFloorSymptoms && (!profile.health.boneDensityConcern || profile.health.boneImpactCleared)) }
             .filter { movement -> movement.joints.none { it in profile.health.painfulJoints } }
             .filter { !it.requiresBench || profile.equipment.bench }
@@ -691,9 +704,12 @@ class AlderPlanEngine : PlanEngine {
 
     private companion object {
         const val MIN_MAIN_EXERCISES = 6
+        const val MIN_ALTERNATIVES = 3
+        const val MAX_ALTERNATIVES = 5
         val strength = setOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL)
         val anyFocus = listOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL, Focus.CORE, Focus.BALANCE, Focus.CARDIO, Focus.MOBILITY)
-        val boneExcludedIds = setOf("dumbbell-row", "dumbbell-rdl", "one-arm-standing-row")
+        val boneExcludedIds = setOf("Bent_Over_Two-Dumbbell_Row", "Tricep_Dumbbell_Kickback", "One-Arm_Kettlebell_Row",
+            "dumbbell-row", "dumbbell-rdl", "one-arm-standing-row")
     }
 }
 
@@ -758,7 +774,10 @@ private fun Equipment.barbellLoads(): List<Load> {
 private fun loadRank(load: Load): Int = load.grams ?: load.band?.ordinal ?: 0
 
 /** Raises to the side use small shoulder muscles, so they start at half the weight of presses and rows. */
-private val smallMuscleIds = setOf("dumbbell-lateral-raise", "dumbbell-reverse-fly")
+private val smallMuscleIds = setOf(
+    "dumbbell-lateral-raise", "dumbbell-reverse-fly", "Front_Dumbbell_Raise", "Tricep_Dumbbell_Kickback", "Dumbbell_Flyes",
+    "Kettlebell_Overhead_Triceps_Extension",
+)
 
 private fun conservativeStartingLoad(load: Load, profile: Profile, exerciseId: String): Boolean {
     val grams = (load.grams ?: 0) * (if (exerciseId in smallMuscleIds) 2 else 1)

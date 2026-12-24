@@ -28,19 +28,19 @@ class CuratedCoachCoverageTest {
 
     @Test
     fun everyCuratedMovementHasAnAnimatedCoach() {
-        assertEquals(200, ids.size)
-        assertEquals(200, ids.toSet().size)
+        assertEquals(225, ids.size)
+        assertEquals(225, ids.toSet().size)
         val missing = ids.filter { id ->
             val name = movementById(id)?.exercise?.name ?: requireNotNull(catalog.find(id)).name
             CoachCatalog.findExact(id, name) == null
         }
         assertEquals("Missing coach demos: $missing", emptyList<String>(), missing)
         val resolvedIds = ids.map { resolve(it).exerciseId }
-        assertEquals("Duplicate resolved routine IDs", 200, resolvedIds.toSet().size)
+        assertEquals("Duplicate resolved routine IDs", 225, resolvedIds.toSet().size)
     }
 
     @Test
-    fun all200HaveVisibleMotionFiniteBoundsAndSmoothLoops() {
+    fun all225HaveVisibleMotionFiniteBoundsAndSmoothLoops() {
         val phases = (0..48).map { it / 48f }
         val completionIds = curatedCompletionRoutines().map { it.exerciseId }.toSet()
 
@@ -103,7 +103,7 @@ class CuratedCoachCoverageTest {
     }
 
     @Test
-    fun all200HaveAppropriateEquipmentAndProps() {
+    fun all225HaveAppropriateEquipmentAndProps() {
         val mismatches = mutableListOf<String>()
         for (id in ids) {
             val routine = resolve(id)
@@ -160,7 +160,7 @@ class CuratedCoachCoverageTest {
     }
 
     @Test
-    fun all200HaveUniqueVisualAnimationSignatures() {
+    fun all225HaveUniqueVisualAnimationSignatures() {
         val phases = (0..24).map { it / 24f }
         val bySignature = ids.groupBy { id ->
             val routine = resolve(id)

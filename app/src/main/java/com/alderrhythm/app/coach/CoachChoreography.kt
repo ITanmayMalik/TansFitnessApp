@@ -1165,7 +1165,7 @@ internal object CoachCatalog {
         ),
     )
 
-    private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines() + activeDrillRoutines() + targetedRoutines()
+    private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines() + activeDrillRoutines() + targetedRoutines() + alternativeRoutines()
 
     private val referenceRoutines = referenceCoachRoutines() + extendedBodyweightRoutines() + referenceEquipmentRoutines() + referenceHangingRoutines() + referencePushupRoutines() + referenceCardioRoutines() + curatedCompletionRoutines()
     private val byId = (routines + referenceRoutines).associateBy { it.exerciseId }

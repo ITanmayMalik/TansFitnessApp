@@ -77,6 +77,31 @@ dumbbell-reverse-fly|4|2.5|5.5|W
 hammer-curl|4|2.5|6.0|W
 side-plank|4|2.5|6.5|BW
 dead-bug|2|1.0|3.5|BW
+knee-pushup|3|2.0|4.5|BW
+close-wall-press|2|1.0|3.5|BW
+wall-shoulder-tap|2|1.0|3.5|BW
+prone-y|2|1.0|3.5|BW
+prone-t|2|1.0|3.5|BW
+wall-angel|2|1.0|3.0|BW
+shoulder-blade-squeeze|1.5|0.5|2.5|BW
+wall-sit|3|1.5|4.5|BW
+clamshell|2|1.0|3.0|BW
+toe-taps|2|1.0|3.5|BW
+heel-slide|1.5|0.5|2.5|BW
+knee-plank|3|1.5|4.0|BW
+knee-side-plank|3|1.5|4.0|BW
+heel-toe-walk|2|1.0|3.0|BW
+standing-back-leg|2|1.0|3.0|BW
+standing-knee-lift|2|1.0|3.0|BW
+step-touch|2|1.0|3.5|BW
+low-impact-jack|2.5|1.5|4.0|BW
+open-book|1|0.5|2.0|M
+leg-swing|1|0.5|2.0|M
+toe-raise|1|0.5|2.0|M
+heel-dig|1.5|0.5|2.5|BW
+shoulder-roll|1|0.5|2.0|M
+pelvic-tilt|1|0.5|2.0|M
+neck-turn|0.5|0.0|1.0|M
 """
 
 // The three rows absent from the supplied table use the range for comparable dumbbell isolation movements.
