@@ -3,6 +3,8 @@ package com.alderrhythm.app.data
 import com.alderrhythm.app.engine.rememberLoad
 import com.alderrhythm.app.engine.ratedExerciseIds
 import com.alderrhythm.app.engine.exercisePreferenceId
+import com.alderrhythm.app.engine.replacingDisliked
+import com.alderrhythm.app.engine.withWorkoutHidden
 import com.alderrhythm.app.engine.ExerciseDifficultyCatalog
 import com.alderrhythm.app.engine.averageDifficulty
 import com.alderrhythm.app.engine.sessionTarget
@@ -155,11 +157,19 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
     override suspend fun updateExercisePreference(exerciseId: String, preference: ExercisePreference) {
         require(ExerciseDifficultyCatalog.find(exerciseId) != null) { "Exercise not found." }
         database.withTransaction {
-            val profile = checkNotNull(records.snapshot().toFitnessState().profile)
+            val state = records.snapshot().toFitnessState()
+            val profile = checkNotNull(state.profile)
             val id = exercisePreferenceId(exerciseId)
             val preferences = if (preference == ExercisePreference()) profile.exercisePreferences - id
                 else profile.exercisePreferences + (id to preference)
-            records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile.copy(exercisePreferences = preferences))))
+            val updated = profile.copy(exercisePreferences = preferences)
+            records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(updated)))
+            val newlyDisliked = preference.reaction == ExerciseReaction.LESS &&
+                profile.exercisePreferences[id]?.reaction != ExerciseReaction.LESS
+            state.draft?.takeIf { newlyDisliked }?.let { draft ->
+                val swapped = draft.replacingDisliked(exerciseId, updated, state.history, engine)
+                if (swapped != draft) putWorkout(swapped)
+            }
         }
     }
 
@@ -173,7 +183,21 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
                 exerciseReaction = reaction,
                 exerciseReactionAt = reaction?.let { maxOf(System.currentTimeMillis(), workout.finishedAt ?: workout.startedAt) },
             ))
+            val guidedId = workout.plan.guidedId
+            if (guidedId != null) state.profile?.let { putHidden(it, guidedId, reaction == ExerciseReaction.LESS) }
         }
+    }
+
+    override suspend fun setWorkoutHidden(guidedId: String, hidden: Boolean) {
+        require(guidedQuickWorkouts.any { it.id == guidedId }) { "Workout not found." }
+        database.withTransaction {
+            putHidden(checkNotNull(records.snapshot().toFitnessState().profile), guidedId, hidden)
+        }
+    }
+
+    private suspend fun putHidden(profile: Profile, guidedId: String, hidden: Boolean) {
+        val updated = profile.withWorkoutHidden(guidedId, hidden)
+        if (updated != profile) records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(updated)))
     }
 
     override suspend fun setRestSeconds(seconds: Int) {
@@ -568,6 +592,7 @@ private fun List<FitnessRecord>.toFitnessState(): FitnessState {
 }
 
 internal fun Profile.trainingInputs() = copy(
+    hiddenWorkouts = emptySet(),
     unit = WeightUnit.LB,
     personal = personal.copy(name = "", gender = "", photoJpegBase64 = null),
 )

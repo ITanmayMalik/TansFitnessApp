@@ -23,7 +23,7 @@ internal fun Profile.preferenceFor(id: String): ExercisePreference =
 
 internal fun Workout.ratedExerciseIds(): Set<String> = sets.asSequence()
     .map { it.exercise.id }
-    .filter { movementById(it)?.role == MovementRole.MAIN && HomeTraining.canPlan(it) }
+    .filter { plannableMovementById(it)?.role == MovementRole.MAIN && HomeTraining.canPlan(it) }
     .toSet()
 
 /** A direct exercise vote wins over a workout vote. Stars and votes are independent. */
@@ -33,12 +33,27 @@ internal fun Profile.withWorkoutExerciseReactions(history: List<Workout>): Profi
         .filter { it.finishedAt != null && it.exerciseReaction != null }
         .sortedByDescending { it.exerciseReactionAt ?: it.finishedAt }
         .forEach { workout ->
-            workout.ratedExerciseIds().forEach { id ->
+            workout.ratedExerciseIds().map(::exercisePreferenceId).forEach { id ->
                 val current = preferences[id] ?: ExercisePreference()
                 if (current.reaction == null && !current.reactionOverride) preferences[id] = current.copy(reaction = workout.exerciseReaction)
             }
         }
     return if (preferences == exercisePreferences) this else copy(exercisePreferences = preferences)
+}
+
+internal fun Profile.withWorkoutHidden(guidedId: String, hidden: Boolean): Profile =
+    copy(hiddenWorkouts = if (hidden) hiddenWorkouts + guidedId else hiddenWorkouts - guidedId)
+
+/** Puts the best alternative in place of a disliked exercise that has not been started in this workout. */
+internal fun Workout.replacingDisliked(exerciseId: String, profile: Profile, history: List<Workout>, engine: AlderPlanEngine): Workout {
+    val id = exercisePreferenceId(exerciseId)
+    val slot = plan.exercises.indexOfFirst { exercisePreferenceId(it.exercise.id) == id }
+    if (slot < 0 || slot in skippedSlots || sets.any { it.slot == slot }) return this
+    val replacement = engine.alternatives(profile, this, slot, history)
+        .firstOrNull { profile.withWorkoutExerciseReactions(history).exerciseReaction(it.exercise.id) != ExerciseReaction.LESS }
+        ?: return this
+    val updated = plan.copy(exercises = plan.exercises.toMutableList().apply { set(slot, replacement) })
+    return copy(plan = updated.copy(plannedDifficulty = updated.averageDifficulty(profile)))
 }
 
 internal fun Profile.exerciseReaction(id: String) = preferenceFor(id).reaction

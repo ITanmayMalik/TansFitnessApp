@@ -64,6 +64,7 @@ internal fun LibraryScreen(
     hasActiveDraft: Boolean,
     onStartGuided: (SessionPlan) -> Unit,
     onPreferenceChange: (String, ExercisePreference) -> Unit,
+    onHideWorkout: (GuidedQuickWorkout, Boolean) -> Unit,
     busy: Boolean,
 ) {
     val context = LocalContext.current
@@ -100,8 +101,10 @@ internal fun LibraryScreen(
     val homeMovements = remember {
         movements.filter { it.exercise.id in CuratedExerciseLibrary.guidedIds }.sortedBy { it.exercise.name }
     }
-    val guidedList = remember(selectedCategory) {
+    val hiddenIds = profile?.hiddenWorkouts.orEmpty()
+    val (hiddenList, guidedList) = remember(selectedCategory, hiddenIds) {
         guidedQuickWorkouts.filter { selectedCategory == "All" || it.category == selectedCategory }
+            .partition { it.id in hiddenIds }
     }
 
     // Building a session is too slow to do while a card scrolls into view, so they are made ahead in the background.
@@ -118,15 +121,15 @@ internal fun LibraryScreen(
         }
     }
 
-    val filteredCurated = remember(searchTerms, selectedFocus, homeMovements, profile, tab, librarySection) {
+    val filteredCurated = remember(searchTerms, selectedFocus, homeMovements, planningProfile, tab, librarySection) {
         homeMovements.filter { m ->
             val focusMatch = selectedFocus == null || m.exercise.focus.name == selectedFocus
             val textMatch = matchesQuery(m.exercise.id, m.exercise.name, targetMusclesLabel(m.exercise)) && matchesSection(m.exercise.id)
             focusMatch && textMatch && (tab != 2 || profile?.preferenceFor(m.exercise.id)?.starred == true)
-        }
+        }.sortedBy { planningProfile.preferenceFor(it.exercise.id).reaction == ExerciseReaction.LESS }
     }
 
-    val filteredExtended: List<ReferenceExercise> = remember(catalog, searchTerms, selectedFocus, profile, tab, librarySection) {
+    val filteredExtended: List<ReferenceExercise> = remember(catalog, searchTerms, selectedFocus, planningProfile, tab, librarySection) {
         catalog.browse().flatMap { it.exercises }
             .filter { ex ->
                 if (tab == 2) profile?.preferenceFor(ex.id)?.starred == true &&
@@ -150,7 +153,8 @@ internal fun LibraryScreen(
                         else -> true
                     }
                 }
-            }.sortedWith(compareBy<ReferenceExercise> { it.id !in CuratedExerciseLibrary.referenceIds }.thenBy { it.name })
+            }.sortedWith(compareBy<ReferenceExercise> { planningProfile.preferenceFor(it.id).reaction == ExerciseReaction.LESS }
+                .thenBy { it.id !in CuratedExerciseLibrary.referenceIds }.thenBy { it.name })
     }
 
     routinePreview?.let { quick ->
@@ -316,9 +320,16 @@ internal fun LibraryScreen(
                             if (lead != null) {
                                 Text("Starts with ${lead.name}", style = MaterialTheme.typography.labelMedium)
                             }
-                            if (builtPlan != null) TextButton(
-                                onClick = { routinePreview = quick }, modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("View exercises") }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (builtPlan != null) TextButton(
+                                    onClick = { routinePreview = quick }, modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text("View exercises") }
+                                Spacer(Modifier.weight(1f))
+                                if (profile != null) IconButton(onClick = { onHideWorkout(quick, true) }, enabled = !busy,
+                                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Dislike ${quick.title}" }) {
+                                    RhythmIcon(RhythmSymbol.THUMB_DOWN, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                             Button(
                                 onClick = { builtPlan?.let(onStartGuided) },
                                 enabled = builtPlan != null && !hasActiveDraft,
@@ -335,6 +346,19 @@ internal fun LibraryScreen(
                                 Text(label, fontWeight = FontWeight.Bold)
                             }
                         }
+                    }
+                }
+            }
+            if (hiddenList.isNotEmpty()) {
+                item(key = "hidden-title", contentType = "hidden-title") {
+                    Text("Hidden workouts", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
+                }
+                items(hiddenList, key = { "hidden-${it.id}" }, contentType = { "hidden" }) { quick ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(quick.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { onHideWorkout(quick, false) }, enabled = !busy,
+                            modifier = Modifier.heightIn(min = 48.dp)) { Text("Show again") }
                     }
                 }
             }

@@ -128,6 +128,8 @@ data class Profile(
     val exercisePreferences: Map<String, ExercisePreference> = emptyMap(),
     val workoutStyle: WorkoutStyle = WorkoutStyle.BALANCED,
     val equipmentPreference: EquipmentPreference = EquipmentPreference.BALANCED,
+    /** Ids of guided workouts the user disliked. They leave the list until the user brings them back. */
+    val hiddenWorkouts: Set<String> = emptySet(),
 )
 
 @Serializable

@@ -119,6 +119,9 @@ internal fun validateProfile(profile: Profile) {
         profile.exercisePreferences.keys.all { ExerciseDifficultyCatalog.find(it) != null }) {
         "The profile has an invalid exercise preference."
     }
+    require(profile.hiddenWorkouts.size <= 100 && profile.hiddenWorkouts.all { it.length in 1..128 }) {
+        "The profile has an invalid workout preference."
+    }
     val (reported, estimated) = profile.strength
     require(reported.all { (id, entry) ->
         ExerciseDifficultyCatalog.find(id)?.type == ScalingType.WEIGHTED &&

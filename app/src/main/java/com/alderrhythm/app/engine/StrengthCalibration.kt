@@ -94,7 +94,7 @@ internal fun Profile.afterLoggedEffort(workout: Workout): Profile {
     val observations = workout.sets.filter { set ->
         set.effortReported && set.effort in 5..10 && set.amount in 3..12 &&
             set.exercise.targetUnit == TargetUnit.REPS && set.load.externalGrams() != null &&
-            movementById(set.exercise.id)?.role == MovementRole.MAIN
+            plannableMovementById(set.exercise.id)?.role == MovementRole.MAIN
     }.distinctBy { it.exercise.id }
     for (set in observations) {
         val id = set.exercise.id

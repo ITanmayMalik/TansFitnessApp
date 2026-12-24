@@ -187,6 +187,7 @@ internal fun OnboardingScreen(
         strength = strengthSetup.strengthProfile(initial.strength),
         preferredLoads = initial.preferredLoads,
         exercisePreferences = initial.exercisePreferences,
+        hiddenWorkouts = initial.hiddenWorkouts,
         workoutStyle = workoutStyle,
         equipmentPreference = equipmentPreference,
         minutesPerSession = minutes.coerceIn(5, 120),

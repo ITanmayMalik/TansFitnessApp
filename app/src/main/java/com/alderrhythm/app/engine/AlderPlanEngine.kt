@@ -122,16 +122,33 @@ class AlderPlanEngine : PlanEngine {
         lighter: Boolean,
     ): List<Prescription> {
         val result = main.toMutableList()
-        for (focus in order) {
-            if (result.size >= count) break
-            val options = candidates(profile, focus, constrained, history)
+        if (result.size >= count) return result
+        val pools = order.map { focus ->
+            candidates(profile, focus, constrained, history)
                 .filterTo(mutableListOf()) { option -> result.none { it.exercise.id == option.movement.exercise.id } }
-            while (result.size < count && options.isNotEmpty()) {
-                val pick = pickWithPreferences(profile, options, options.minByOrNull { distanceToTarget(profile, it) }, null) ?: break
-                options -= pick
-                result += prescribe(profile, pick, lighter)
-            }
         }
+        fun add(pool: MutableList<Candidate>, pick: Candidate) {
+            pool -= pick
+            result += prescribe(profile, pick, lighter)
+        }
+        // A general workout takes one exercise per area in turn. A themed one stays with its own areas first.
+        val perTurn = if (order === anyFocus) 1 else count
+        do {
+            val before = result.size
+            for (pool in pools) repeat(perTurn) {
+                if (result.size >= count) return result
+                pickWithPreferences(profile, pool, pool.minByOrNull { distanceToTarget(profile, it) }, null)?.let { add(pool, it) }
+            }
+        } while (result.size > before)
+        // Only disliked exercises are left. Use as few as possible, and exercises the user voted on directly last.
+        for (direct in listOf(false, true)) do {
+            val before = result.size
+            for (pool in pools) {
+                if (result.size >= MIN_MAIN_EXERCISES) return result
+                pool.filter { profile.preferenceFor(it.movement.exercise.id).reactionOverride == direct }
+                    .minByOrNull { distanceToTarget(profile, it) }?.let { add(pool, it) }
+            }
+        } while (result.size > before)
         return result
     }
 
@@ -161,7 +178,10 @@ class AlderPlanEngine : PlanEngine {
             chosenIds += picked.movement.exercise.id
             result += prescribeTimedRole(picked, range)
         }
-        return result
+        // Every workout needs one, so a disliked move is used only when nothing else suits.
+        return result.ifEmpty {
+            listOf(prescribeTimedRole(pool.minBy { profile.preferenceFor(it.movement.exercise.id).reactionOverride }, range))
+        }
     }
 
     private fun styleTemplate(style: WorkoutStyle, dayIndex: Int): Pair<String, List<Focus>> = when (style) {
@@ -219,7 +239,7 @@ class AlderPlanEngine : PlanEngine {
         )
         val used = mutableSetOf<String>()
         val round = dayIndex / 4
-        val main = mutableListOf<Prescription>()
+        var main = mutableListOf<Prescription>()
         for ((slotIndex, focus) in slots.withIndex()) {
             val chosenFocusOptions = candidates(profile, focus, constrained, history, MovementRole.MAIN)
                 .filter { it.movement.exercise.id !in used }
@@ -239,7 +259,9 @@ class AlderPlanEngine : PlanEngine {
         }
         if (profile.health.cardiovascularConcern && main.none { it.exercise.focus == Focus.CARDIO } && minutes >= 20) {
             val cardio = candidates(profile, Focus.CARDIO, constrained, history, MovementRole.MAIN)
-                .firstOrNull { it.movement.exercise.id !in used }
+                .firstOrNull {
+                    it.movement.exercise.id !in used && profile.exerciseReaction(it.movement.exercise.id) != ExerciseReaction.LESS
+                }
                 ?.let { prescribe(profile, it, lighter) }
             if (cardio != null) {
                 if (main.size >= targetMain && main.isNotEmpty()) {
@@ -249,6 +271,7 @@ class AlderPlanEngine : PlanEngine {
                 }
             }
         }
+        main = fillMain(profile, main, targetMain, anyFocus, constrained, history, lighter).toMutableList()
         val coolDowns = pickRoleMovements(
             profile, MovementRole.COOL_DOWN, 1,
             constrained, history, dayIndex, if (lighter) 20 to 30 else 25 to 35,
@@ -274,8 +297,15 @@ class AlderPlanEngine : PlanEngine {
         val role = plannableMovementById(current.exercise.id)?.role ?: MovementRole.MAIN
         val adjusted = profile.withWorkoutExerciseReactions(history).forLighterSession(lighter)
         val currentDifficulty = profile.exerciseDifficulty(current)
-        return candidates(adjusted, current.exercise.focus, trainingConstraints(profile, lighter), history, role)
-            .filter { it.movement.exercise.id != current.exercise.id }
+        val inWorkout = workout.plan.exercises.map { it.exercise.id }.toSet()
+        val options = candidates(adjusted, current.exercise.focus, trainingConstraints(profile, lighter), history, role)
+            .filter { it.movement.exercise.id !in inWorkout }
+        fun List<Candidate>.notDisliked() = filter { adjusted.exerciseReaction(it.movement.exercise.id) != ExerciseReaction.LESS }
+        // Same area first, then any other area, and disliked exercises only when nothing else is left.
+        val otherAreas = if (role != MovementRole.MAIN) emptyList() else (anyFocus - current.exercise.focus - Focus.CARDIO)
+            .flatMap { candidates(adjusted, it, trainingConstraints(profile, lighter), history) }
+            .filter { it.movement.exercise.id !in inWorkout }
+        return options.notDisliked().ifEmpty { otherAreas.notDisliked() }.ifEmpty { options }
             .map { candidate ->
                 when (role) {
                     MovementRole.WARM_UP -> prescribeTimedRole(candidate, if (lighter) 30 to 45 else 45 to 60)
@@ -283,18 +313,16 @@ class AlderPlanEngine : PlanEngine {
                     MovementRole.MAIN -> prescribe(adjusted, candidate, lighter)
                 }.withTimeOf(current).withPreferredLoad(adjusted).withPersonalSetup(profile)
             }
-            .sortedWith(compareBy<Prescription> {
-                adjusted.exerciseReaction(it.exercise.id) == ExerciseReaction.LESS
-            }.thenBy {
+            .sortedBy {
                 kotlin.math.abs(adjusted.exerciseDifficulty(it) - currentDifficulty) -
                     if (adjusted.prefersExercise(it.exercise.id)) 0.5 else 0.0
-            })
+            }
             .take(5)
     }
 
     /** A swap takes over the time planned for the exercise it replaces, so the workout keeps its length. */
     private fun Prescription.withTimeOf(current: Prescription): Prescription = when {
-        exercise.focus !in strength && exercise.targetUnit == current.exercise.targetUnit ->
+        exercise.focus == current.exercise.focus && exercise.focus !in strength && exercise.targetUnit == current.exercise.targetUnit ->
             copy(sets = current.sets, minimum = current.minimum, maximum = current.maximum, restSeconds = current.restSeconds)
         else -> copy(sets = if (exercise.focus in strength) minOf(sets, current.sets) else current.sets, restSeconds = current.restSeconds)
     }
@@ -331,7 +359,6 @@ class AlderPlanEngine : PlanEngine {
                 }
             }
         }
-        if (built.none { movementById(it.exercise.id)?.role == MovementRole.MAIN }) return null
         fun withRole(role: MovementRole) = built.filter { plannableMovementById(it.exercise.id)?.role == role }
         val warmUps = withRole(MovementRole.WARM_UP).take(2).ifEmpty {
             pickRoleMovements(planningProfile, MovementRole.WARM_UP, 1, constrained, history, dayIndex = 0, range = 30 to 45)
@@ -342,6 +369,7 @@ class AlderPlanEngine : PlanEngine {
         val main = fillMain(planningProfile, withRole(MovementRole.MAIN), mainCount(quick.minutes, false),
             quick.fillOrder(), constrained, history, lighter = false)
             .map { if (short) it.copy(sets = 1) else it }
+        if (main.isEmpty()) return null
         return SessionPlan(0, quick.title, quick.minutes.coerceIn(5, 60),
             splitByTime(warmUps, main, coolDowns, quick.minutes, planningProfile, short, cardioFirst = quick.category == "Cardio"),
             lighter = short, guidedId = quick.id)
@@ -361,13 +389,14 @@ class AlderPlanEngine : PlanEngine {
             val options = slot.mapNotNull(allowed::get).filter { it.movement.exercise.id !in used }
             val usual = options.minByOrNull { distanceToTarget(profile, it) + if (it.movement.gear == Gear.NONE) 0.15 else 0.0 }
             val selected = pickWithPreferences(profile, options, usual, index)
-            if (selected == null && index == 0) return null
+            if (options.isEmpty() && index == 0) return null
             selected?.let {
                 used.add(it.movement.exercise.id)
                 prescribe(profile, it, false)
             }
         }
-        if (main.isEmpty()) return null
+        val full = fillMain(profile, main, mainCount(quick.minutes, false), quick.fillOrder(), constrained, history, lighter = false)
+        if (full.isEmpty()) return null
         val warmupId = if (quick.category == "Legs") "glute-bridge" else "arm-circles"
         val warmUps = pickRoleMovements(
             profile, MovementRole.WARM_UP, warmUpCount(quick.minutes),
@@ -377,13 +406,15 @@ class AlderPlanEngine : PlanEngine {
             profile, MovementRole.COOL_DOWN, 1,
             constrained, history, dayIndex = 0, range = 25 to 35,
         )
-        val full = fillMain(profile, main, mainCount(quick.minutes, false), quick.fillOrder(), constrained, history, lighter = false)
         return SessionPlan(0, quick.title, quick.minutes,
             splitByTime(warmUps, full, coolDowns, quick.minutes, profile, lighter = false, cardioFirst = false), guidedId = quick.id)
             .withPersonalSetup(profile)
     }
 
-    /** Preference ranks exercises only after the slot, equipment and safety filters have run. */
+    /**
+     * Preference ranks exercises only after the slot, equipment and safety filters have run.
+     * Returns null when every option is disliked, so the slot goes to something else.
+     */
     private fun pickWithPreferences(
         profile: Profile,
         options: List<Candidate>,
@@ -397,7 +428,6 @@ class AlderPlanEngine : PlanEngine {
             return liked.minByOrNull { distanceToTarget(profile, it) }
                 ?: options.filter { profile.exerciseReaction(it.movement.exercise.id) != ExerciseReaction.LESS }
                     .minByOrNull { distanceToTarget(profile, it) }
-                ?: usual
         }
         // Keep ordinary variety. On some slots, a similarly difficult favorite wins the tie.
         if (rotation == null || rotation % 3 != 0 || profile.prefersExercise(usualId)) return usual
@@ -520,14 +550,14 @@ class AlderPlanEngine : PlanEngine {
                     val withinFocusHistory = hasRelativeBaseline || lastFocusLoad == null ||
                         first.kind != lastFocusLoad.kind ||
                         loadRank(first) <= loadRank(lastFocusLoad)
-                    withinFocusHistory && (hasRelativeBaseline || conservativeStartingLoad(first, profile))
+                    withinFocusHistory && (hasRelativeBaseline || conservativeStartingLoad(first, profile, id))
                 } else {
                     loads.any { loadRank(it) <= loadRank(lastLoad) }
                 }
                 if (!canStart) return@mapNotNull null
                 val filteredLoads = if (lastLoad == null) {
                     loads.filter { load ->
-                        hasRelativeBaseline || profile.sessionTarget() < 3.5 || conservativeStartingLoad(load, profile)
+                        hasRelativeBaseline || profile.sessionTarget() < 3.5 || conservativeStartingLoad(load, profile, id)
                     }
                 } else loads
                 Candidate(movement, filteredLoads, exposures)
@@ -727,8 +757,11 @@ private fun Equipment.barbellLoads(): List<Load> {
 
 private fun loadRank(load: Load): Int = load.grams ?: load.band?.ordinal ?: 0
 
-private fun conservativeStartingLoad(load: Load, profile: Profile): Boolean {
-    val grams = load.grams ?: 0
+/** Raises to the side use small shoulder muscles, so they start at half the weight of presses and rows. */
+private val smallMuscleIds = setOf("dumbbell-lateral-raise", "dumbbell-reverse-fly")
+
+private fun conservativeStartingLoad(load: Load, profile: Profile, exerciseId: String): Boolean {
+    val grams = (load.grams ?: 0) * (if (exerciseId in smallMuscleIds) 2 else 1)
     val experience = profile.experience
     val experiencedHeavy = experience == Experience.REGULAR && profile.sessionTarget() >= 8.5
     return when (load.kind) {

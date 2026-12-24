@@ -351,6 +351,12 @@ private fun AlderNavigation(
                             null
                         }
                     },
+                    onHideWorkout = { quick, hidden ->
+                        submit {
+                            repository.setWorkoutHidden(quick.id, hidden)
+                            if (hidden) "${quick.title} hidden. Find it at the end of the list." else "${quick.title} is back."
+                        }
+                    },
                     busy = busy,
                     onStartGuided = { session ->
                         submit {
@@ -442,7 +448,7 @@ private fun AlderNavigation(
                         onExercisePreferenceChanged = { id, preference ->
                             submit {
                                 repository.updateExercisePreference(id, preference)
-                                null
+                                if (preference.reaction == ExerciseReaction.LESS) "Saved. You'll see it less from now on." else null
                             }
                         },
                         onWorkoutReaction = { reaction ->

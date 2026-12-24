@@ -149,4 +149,4 @@ internal fun Workout.averageRecordedDifficulty(): Double? =
 internal fun Workout.hasTrainingSets(): Boolean = sets.any { it.exercise.countsAsTraining() }
 
 private fun Exercise.countsAsTraining(): Boolean =
-    movementById(id)?.role == MovementRole.MAIN && (ExerciseDifficultyCatalog.find(id)?.base ?: 0.0) >= 1.5
+    plannableMovementById(id)?.role == MovementRole.MAIN && (ExerciseDifficultyCatalog.find(id)?.base ?: 0.0) >= 1.5

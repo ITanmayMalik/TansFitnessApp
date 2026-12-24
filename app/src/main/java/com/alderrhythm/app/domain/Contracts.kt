@@ -33,6 +33,9 @@ interface FitnessRepository {
     suspend fun updateExercisePreference(exerciseId: String, preference: ExercisePreference)
     suspend fun rateWorkoutExercises(workoutId: String, reaction: ExerciseReaction?)
 
+    /** Hides a guided workout the user dislikes, or brings it back. */
+    suspend fun setWorkoutHidden(guidedId: String, hidden: Boolean)
+
     suspend fun setRestSeconds(seconds: Int)
 
     suspend fun setReducedMotion(enabled: Boolean)

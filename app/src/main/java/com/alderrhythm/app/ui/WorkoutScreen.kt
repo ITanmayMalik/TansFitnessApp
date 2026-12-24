@@ -164,6 +164,8 @@ internal fun WorkoutScreen(
                         HorizontalDivider()
                         Text("Want these exercises more or less often?", style = MaterialTheme.typography.labelLarge)
                         ExerciseReactionButtons(w.exerciseReaction, onWorkoutReaction, "these exercises", enabled = !busy)
+                        if (w.plan.guidedId != null) Text("Less also hides this workout from your list.",
+                            style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
@@ -194,6 +196,8 @@ internal fun WorkoutScreen(
                     onReaction = { reaction ->
                         onExercisePreferenceChanged(rx.exercise.id,
                             p.preferenceFor(rx.exercise.id).copy(reaction = reaction, reactionOverride = true))
+                        // The disliked exercise is swapped out, so this sheet would switch to the new one.
+                        if (reaction == ExerciseReaction.LESS) showExercisePreferences = false
                     },
                     enabled = !busy)
                 TextButton(onClick = { showExercisePreferences = false }) { Text("Done") }
@@ -216,7 +220,9 @@ internal fun WorkoutScreen(
             ) {
                 Text("Swap movement", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "Top ${alternatives.size} alternatives targeting ${targetMusclesLabel(rx.exercise)} (using your owned equipment).",
+                    if (alternatives.all { it.exercise.focus == rx.exercise.focus })
+                        "Top ${alternatives.size} alternatives targeting ${targetMusclesLabel(rx.exercise)} (using your owned equipment)."
+                    else "Nothing else fits this area, so these work other muscles (using your owned equipment).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
