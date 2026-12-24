@@ -78,4 +78,17 @@ class GamificationTest {
         assertFalse(badges.getValue(BadgeId.THOUSAND_POINT_CLUB).unlocked)
         assertTrue(GamificationEngine.caloriesBurnedOnDate(state, today.toString()) > ride.caloriesBurned)
     }
+
+    @Test
+    fun balancedWeekNeedsThreeDaysAndEmptyWorkoutsEarnNothing() {
+        val today = LocalDate.now()
+        fun at(daysAgo: Long) = today.minusDays(daysAgo).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun route(id: String, daysAgo: Long) = GpsSession(id, GpsActivityKind.WALK, "Walk", at(daysAgo), 60, 100.0, 0)
+        fun week(state: FitnessState) = GamificationEngine.badges(state, today).first { it.id == BadgeId.BALANCED_WEEK }
+        assertFalse(week(FitnessState(gpsSessions = listOf(route("a", 0), route("b", 0), route("c", 0)))).unlocked)
+        assertTrue(week(FitnessState(gpsSessions = listOf(route("a", 0), route("b", 2), route("c", 4)))).unlocked)
+        val empty = Workout("e", at(0), SessionPlan(0, "Strength", 10, emptyList()), CheckIn(), finishedAt = at(0) + 1, endedEarly = true)
+        assertEquals(0, GamificationEngine.estimateWorkoutCalories(empty))
+        assertTrue(GamificationEngine.badges(FitnessState(history = listOf(empty)), today).none { it.unlocked })
+    }
 }

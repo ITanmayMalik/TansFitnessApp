@@ -273,7 +273,7 @@ class PlanningSimulationTest {
                 }
                 val at = (n + 1) * 100_000L
                 val logs = plan.exercises.flatMapIndexed { i, rx ->
-                    List(if (random.nextInt(10) == 0) 0 else rx.sets) { SetLog(i, rx.exercise, rx.load, rx.maximum, random.nextInt(4, 8), at + 1) }
+                    List(if (random.nextInt(10) == 0) 0 else rx.sets) { SetLog(i, rx.exercise, rx.load, rx.target(), random.nextInt(4, 8), at + 1) }
                 }
                 val vote = listOf(null, null, null, ExerciseReaction.LESS, ExerciseReaction.MORE).random(random)
                 val workout = Workout("w$n", at, plan, checkIn, logs, at + 2, feedback = listOf(-1, 0, 0, 1).random(random),

@@ -60,7 +60,7 @@ internal fun TodayScreen(
     onSetSteps: (String, Int) -> Unit,
 ) {
     val profile = state.profile ?: return
-    val today = remember { LocalDate.now() }
+    val today = rememberToday()
     val todayIso = remember(today) { today.toString() }
     val dateLabel = remember(today) { today.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())) }
     val points = remember(state, today) { GamificationEngine.pointsSummary(state, today) }
@@ -75,7 +75,7 @@ internal fun TodayScreen(
         val zone = ZoneId.systemDefault()
         val guidedTitles = guidedQuickWorkouts.mapTo(mutableSetOf()) { it.title }
         state.history.filter {
-            it.plan.guidedId == null && it.plan.title !in guidedTitles &&
+            it.sets.isNotEmpty() && it.plan.guidedId == null && it.plan.title !in guidedTitles &&
                 it.finishedAt != null && Instant.ofEpochMilli(it.finishedAt).atZone(zone).toLocalDate() == today
         }
             .map { it.plan.dayIndex }.toSet()
@@ -361,7 +361,7 @@ internal fun TodayScreen(
                             Text("%,d / %,d".format(todayLog.steps, stepGoal), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    TextButton(onClick = { stepsInput = todayLog.steps.toString(); showStepsDialog = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Edit") }
+                    TextButton(onClick = { stepsInput = todayLog.steps.takeIf { it > 0 }?.toString().orEmpty(); showStepsDialog = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Edit") }
                 }
                 LinearProgressIndicator(
                     progress = { (todayLog.steps.toFloat() / stepGoal.toFloat()).coerceIn(0f, 1f) },

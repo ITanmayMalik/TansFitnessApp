@@ -103,6 +103,8 @@ internal fun WorkoutScreen(
     var showOverviewSheet by rememberSaveable { mutableStateOf(false) }
     var showExercisePreferences by rememberSaveable(w.id, slot) { mutableStateOf(false) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
+    // With nothing logged there is nothing to rate or save.
+    val endWorkout = { if (w.sets.isEmpty()) onFinish(null) else showFeedback = true }
 
     var elapsedSec by remember(startedAt) { mutableIntStateOf(0) }
     LaunchedEffect(startedAt) {
@@ -722,8 +724,8 @@ internal fun WorkoutScreen(
                                         }
                                     })
                             }
-                            if (!allDone) DropdownMenuItem(text = { Text("End & save workout") },
-                                onClick = { showActions = false; showFeedback = true })
+                            if (!allDone) DropdownMenuItem(text = { Text(if (w.sets.isEmpty()) "End workout" else "End & save workout") },
+                                onClick = { showActions = false; endWorkout() })
                         }
                     }
                 }
@@ -793,7 +795,7 @@ internal fun WorkoutScreen(
             ) {
                 when {
                     allDone -> Button(
-                        onClick = { showFeedback = true },
+                        onClick = endWorkout,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                     ) { Text("Finish workout", fontWeight = FontWeight.ExtraBold) }
@@ -817,10 +819,10 @@ internal fun WorkoutScreen(
                 }
                 if (!allDone && !compact) {
                     TextButton(
-                        onClick = { showFeedback = true },
+                        onClick = endWorkout,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("End & save workout") }
+                    ) { Text(if (w.sets.isEmpty()) "End workout" else "End & save workout") }
                 }
             }
             }

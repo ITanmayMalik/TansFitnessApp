@@ -30,7 +30,7 @@ class RestTimerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val seconds = intent?.getIntExtra(EXTRA_SECONDS, 60)?.coerceIn(5, 120) ?: 60
+        val seconds = intent?.getIntExtra(EXTRA_SECONDS, 60)?.coerceIn(5, LONGEST_SECONDS) ?: 60
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Rest timer", NotificationManager.IMPORTANCE_LOW),
@@ -41,7 +41,7 @@ class RestTimerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Tans Fitness App rest timer")
+            .setContentTitle("Tan's Fitness App rest timer")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentIntent(openApp)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -90,6 +90,8 @@ class RestTimerService : Service() {
 
     companion object {
         private const val CHANNEL = "rest_timer"
+        /** The longest rest plus a few extra "+15 sec" taps, inside the three minutes Android allows. */
+        private const val LONGEST_SECONDS = 170
         private const val NOTIFICATION = 67
         private const val EXTRA_SECONDS = "seconds"
         private val runningDeadline = MutableStateFlow<Long?>(null)

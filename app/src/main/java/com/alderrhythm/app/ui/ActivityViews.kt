@@ -31,7 +31,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun TrainingCalendar(state: FitnessState) {
     val dark = LocalIsDark.current
-    val today = remember { LocalDate.now() }
+    val today = rememberToday()
     var offset by rememberSaveable { mutableIntStateOf(0) }
     val month = remember(today, offset) { YearMonth.from(today).plusMonths(offset.toLong()) }
     var selected by rememberSaveable(month.toString()) {
@@ -73,7 +73,7 @@ internal fun TrainingCalendar(state: FitnessState) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "$monthActiveCount active days",
+                        "$monthActiveCount active day${if (monthActiveCount == 1) "" else "s"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

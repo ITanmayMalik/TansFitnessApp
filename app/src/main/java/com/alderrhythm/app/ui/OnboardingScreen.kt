@@ -373,7 +373,7 @@ internal fun OnboardingScreen(
                         }
                         if (days > 7) {
                             Text(
-                                "With $days workouts a week, ${days - trainDays.size.coerceAtLeast(1)} of your days get two shorter workouts, one morning and one evening.",
+                                "With $days workouts a week, ${days - trainDays.size.coerceAtLeast(1)} of your days get two workouts, one morning and one evening.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

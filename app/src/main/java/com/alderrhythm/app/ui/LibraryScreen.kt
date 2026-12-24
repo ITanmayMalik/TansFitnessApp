@@ -318,7 +318,7 @@ internal fun LibraryScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (lead != null) {
-                                Text("Starts with ${lead.name}", style = MaterialTheme.typography.labelMedium)
+                                Text("Main exercise: ${lead.name}", style = MaterialTheme.typography.labelMedium)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (builtPlan != null) TextButton(

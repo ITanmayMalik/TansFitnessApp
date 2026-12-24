@@ -15,14 +15,17 @@ import java.time.*
 
 @Composable
 internal fun HistoryScreen(
-    state: FitnessState,
+    saved: FitnessState,
     busy: Boolean,
     onRateWorkout: (String, ExerciseReaction?) -> Unit,
 ) {
+    // Older versions also saved workouts that ended before the first set. They are not activity.
+    val state = remember(saved) { saved.copy(history = saved.history.filter { it.sets.isNotEmpty() }) }
     var view by rememberSaveable { mutableStateOf("Summary") }
+    val today = rememberToday()
     val points = remember(state) { GamificationEngine.pointsSummary(state) }
     val awards = remember(state) { GamificationEngine.activityAwards(state).values.associate { it.key to it.points } }
-    val days = remember(state) { GamificationEngine.lastSevenDays(state) }
+    val days = remember(state, today) { GamificationEngine.lastSevenDays(state, today) }
     val recentMinutes = remember(days) { days.sumOf { it.minutes } }
     val recentSteps = remember(days) { days.sumOf { it.steps } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),

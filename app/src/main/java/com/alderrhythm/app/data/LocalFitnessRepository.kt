@@ -392,6 +392,11 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             val current = records.snapshot().toFitnessState()
             if (current.history.any { it.id == workoutId }) return@withTransaction
             val workout = current.activeWorkout(workoutId)
+            // Nothing was done, so there is nothing to put in the history or tick off for the day.
+            if (workout.sets.isEmpty()) {
+                records.delete(workoutKey(workoutId))
+                return@withTransaction
+            }
             val incomplete = workout.plan.exercises.withIndex().any { (slot, prescription) ->
                 slot !in workout.skippedSlots && workout.sets.count { it.slot == slot } < prescription.sets
             }

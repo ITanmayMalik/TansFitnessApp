@@ -28,6 +28,13 @@ private const val PREFS = "step_counter"
 private const val LAST_TOTAL = "last_total"
 private const val SAVE_EVERY_MS = 3_000L
 
+/** Steps since [last]. The first reading only sets the start; a lower total means the phone restarted counting. */
+internal fun newSteps(last: Float?, total: Float): Int = when {
+    last == null -> 0
+    total >= last -> (total - last).toInt()
+    else -> total.toInt()
+}
+
 /**
  * Counts steps with the phone's own step sensor. The sensor reports a running total since boot, so
  * the last total is remembered on the device and only the new steps are added; steps taken while
@@ -63,9 +70,7 @@ internal fun StepCounterEffect(onAddSteps: (String, Int) -> Unit) {
                 override fun run() {
                     val total = latest ?: return
                     latest = null
-                    val last = if (prefs.contains(LAST_TOTAL)) prefs.getFloat(LAST_TOTAL, total) else total
-                    // A total lower than the last one means the phone restarted and counting began again.
-                    val delta = if (total >= last) (total - last).toInt() else total.toInt()
+                    val delta = newSteps(if (prefs.contains(LAST_TOTAL)) prefs.getFloat(LAST_TOTAL, total) else null, total)
                     prefs.edit().putFloat(LAST_TOTAL, total).apply()
                     if (delta > 0) add(LocalDate.now().toString(), delta)
                 }

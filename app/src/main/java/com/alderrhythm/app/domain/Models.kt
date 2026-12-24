@@ -247,13 +247,20 @@ fun Prescription.target(): Int {
     return if (exercise.targetUnit == TargetUnit.SECONDS) ((mid + 2) / 5 * 5).coerceAtLeast(5) else mid.coerceAtLeast(1)
 }
 
-/** Seconds actually spent: gaps between logged sets, each capped so a paused workout does not count the break. */
+/**
+ * Seconds actually spent: gaps between logged sets, each capped so a paused workout does not count the break.
+ * A timed set always counts in full, however long it was.
+ */
 fun Workout.activeSeconds(): Int {
     val end = finishedAt ?: sets.maxOfOrNull { it.loggedAt } ?: startedAt
-    val marks = (listOf(startedAt) + sets.map { it.loggedAt } + end).sorted()
+    var previous = beganAt ?: startedAt
     var total = 0L
-    for (i in 1 until marks.size) total += minOf((marks[i] - marks[i - 1]) / 1000L, 300L)
-    return total.toInt()
+    for (set in sets.sortedBy { it.loggedAt }) {
+        val timed = if (set.exercise.targetUnit == TargetUnit.SECONDS) set.amount else 0
+        total += ((set.loggedAt - previous) / 1000L).coerceIn(0L, 300L + timed)
+        previous = maxOf(previous, set.loggedAt)
+    }
+    return (total + ((end - previous) / 1000L).coerceIn(0L, 300L)).toInt()
 }
 
 fun Workout.activeMinutes(): Int = (activeSeconds() + 59) / 60

@@ -51,7 +51,7 @@ internal fun decodeBackup(contents: String): FitnessBackup {
     val backup = try {
         fitnessJson.decodeFromString<FitnessBackup>(contents)
     } catch (_: SerializationException) {
-        throw IllegalArgumentException("This is not a valid Tans Fitness App backup.")
+        throw IllegalArgumentException("This is not a valid Tan's Fitness App backup.")
     }
     require(backup.version == 1) { "This backup version is unsupported." }
     require(backup.restSeconds in 15..120) { "The backup has an invalid rest time." }
@@ -101,7 +101,7 @@ internal fun dailyLogsToImport(current: FitnessState, backup: FitnessBackup): Li
 
 internal fun validateProfile(profile: Profile) {
     require(profile.daysPerWeek in 1..14 && profile.minutesPerSession in 5..120) {
-        "Choose 1 to 7 days and 5 to 120 minutes per session."
+        "Choose 1 to 14 workouts a week and 5 to 120 minutes per session."
     }
     val personal = profile.personal
     require(personal.name.length <= 80 && personal.gender.length <= 40 &&

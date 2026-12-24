@@ -67,6 +67,7 @@ object GamificationEngine {
     )
 
     fun estimateWorkoutCalories(workout: Workout): Int {
+        if (workout.sets.isEmpty()) return 0
         val setMinutes = (workout.sets.size * 1.4).coerceAtLeast(if (workout.finishedAt != null) 3.0 else 0.0)
         val minutes = if (workout.endedEarly && workout.sets.isNotEmpty()) {
             minOf(workout.plan.minutes.toDouble(), setMinutes)
@@ -158,16 +159,14 @@ object GamificationEngine {
     fun badges(state: FitnessState, today: LocalDate = LocalDate.now()): List<BadgeProgress> {
         val zone = ZoneId.systemDefault()
         val weekAgo = today.minusDays(6)
-        val totalSessions = state.history.size + state.gpsSessions.size
+        val workouts = state.history.filter { it.sets.isNotEmpty() }
+        val totalSessions = workouts.size + state.gpsSessions.size
         val totalStrengthSets = (state.history + listOfNotNull(state.draft)).sumOf { it.sets.size }
         val bestSteps = state.dailyLogs.values.maxOfOrNull { it.steps } ?: 0
         val points = pointsSummary(state, today).totalPoints
-        val weeklySessions = state.history.count {
-            it.finishedAt?.toLocalDate(zone)?.let { d -> !d.isBefore(weekAgo) && !d.isAfter(today) } == true
-        } + state.gpsSessions.count {
-            it.startedAt.toLocalDate(zone).let { d -> !d.isBefore(weekAgo) && !d.isAfter(today) }
-        }
-        val hasShortSession = state.history.any { it.plan.minutes <= 10 }
+        val activeDaysThisWeek = (workouts.mapNotNull { it.finishedAt } + state.gpsSessions.map { it.startedAt })
+            .map { it.toLocalDate(zone) }.distinct().count { !it.isBefore(weekAgo) && !it.isAfter(today) }
+        val hasShortSession = workouts.any { it.plan.minutes <= 10 }
 
         return listOf(
             BadgeProgress(
@@ -214,8 +213,8 @@ object GamificationEngine {
                 BadgeId.BALANCED_WEEK,
                 "Balanced Week",
                 "3 active days in a week",
-                unlocked = weeklySessions >= 3,
-                current = weeklySessions.coerceAtMost(3),
+                unlocked = activeDaysThisWeek >= 3,
+                current = activeDaysThisWeek.coerceAtMost(3),
                 target = 3,
             ),
             BadgeProgress(

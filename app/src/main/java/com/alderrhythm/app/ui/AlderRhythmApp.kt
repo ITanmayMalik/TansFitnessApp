@@ -495,7 +495,7 @@ private fun AlderNavigation(
                                 timer.cancel()
                                 openTab(Routes.HISTORY, restore = false)
                                 when {
-                                    workout.sets.isEmpty() -> "Workout saved."
+                                    workout.sets.isEmpty() -> "Workout ended. Nothing was logged, so nothing was saved."
                                     claimed -> "Workout saved. You already earned today's workout points."
                                     else -> "Workout saved. +${GamificationEngine.POINTS_PER_WORKOUT + workout.sets.size * GamificationEngine.POINTS_PER_SET} workout points."
                                 }

@@ -670,7 +670,7 @@ class AlderPlanEngine : PlanEngine {
             return steady
         if (lastWorkout.endedEarly || lastWorkout.plan.lighter || lastWorkout.checkIn.jointPain >= Severity.MODERATE ||
             sets.size < previousTarget.sets ||
-            sets.any { it.load != last.load || it.effort > 6 || it.amount < previousTarget.maximum }
+            sets.any { it.load != last.load || it.effort > 6 || it.amount < previousTarget.target() }
         ) return steady
 
         val next = loads.getOrNull(priorIndex + 1)
