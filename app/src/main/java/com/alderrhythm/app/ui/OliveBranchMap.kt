@@ -40,6 +40,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 
+private const val MAP_TIMEOUT_MS = 22_000L
+private const val AUTO_RETRIES = 3
 private const val MAP_HOST = "appassets.androidplatform.net"
 private val MAP_ASSETS = mapOf(
     "/map/map.html" to "text/html",
@@ -79,6 +81,15 @@ private class FitnessMapGesture(private val onGesture: () -> Unit) {
 private fun routeJson(points: List<GpsPoint>) =
     JSONArray().apply { points.forEach { put(JSONArray().put(it.lat).put(it.lon).put(it.startsSegment)) } }.toString()
 
+/** What to tell the person when the map could not load. */
+internal fun mapProblemText(reason: String, online: Boolean): String = when {
+    !online -> "No internet. The map loads when you are back online."
+    reason == "network" -> "The map could not download. Check your connection, VPN or ad blocker."
+    reason == "refused" -> "The map service refused the request."
+    reason == "webgl" -> "This phone could not draw the map. Update Android System WebView in the Play Store."
+    else -> "The map is taking too long to load."
+}
+
 internal fun warmMap(activity: Activity) {
     val token = activity.getString(R.string.mapbox_public_token).trim()
     if (!token.startsWith("pk.") || !isNetworkAvailable(activity)) return
@@ -96,6 +107,7 @@ private object OliveMapSession {
     var token: String? = null
     var ready: Boolean = false
     var failed: Boolean = false
+    var reason: String = ""
     var onReadyChange: ((Boolean) -> Unit)? = null
     var onFailedChange: ((Boolean) -> Unit)? = null
     var onUserGesture: (() -> Unit)? = null
@@ -128,7 +140,7 @@ private object OliveMapSession {
         activeOwner = warmer
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         val main = Handler(Looper.getMainLooper())
-        val deadline = SystemClock.elapsedRealtime() + 20_000
+        val deadline = SystemClock.elapsedRealtime() + MAP_TIMEOUT_MS
         fun finish(keep: Boolean) = main.post {
             if (activeOwner === warmer) {
                 if (keep) releaseOwner(warmer, activity.applicationContext) else destroy()
@@ -202,7 +214,8 @@ private object OliveMapSession {
         failed = false
     }
 
-    private fun fail() {
+    fun fail(why: String) {
+        reason = why
         ready = false
         failed = true
         onReadyChange?.invoke(false)
@@ -217,6 +230,7 @@ private object OliveMapSession {
         hostContext: Context,
         mapboxToken: String,
         initialCenter: GpsPoint?,
+        lite: Boolean = false,
     ): WebView {
         activeOwner = owner
         val existing = webView
@@ -276,11 +290,9 @@ private object OliveMapSession {
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onReceivedTitle(view: WebView, title: String?) {
-                    when (title) {
-                        "olive-map-error" -> {
-                            fail()
-                        }
-                        "olive-map-ready" -> {
+                    when {
+                        title.orEmpty().startsWith("olive-map-error") -> fail(title.orEmpty().substringAfter(':', "slow"))
+                        title == "olive-map-ready" -> {
                             ready = true; failed = false
                             onReadyChange?.invoke(true)
                             onFailedChange?.invoke(false)
@@ -322,7 +334,7 @@ private object OliveMapSession {
                 }
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (request.isForMainFrame) {
-                        fail()
+                        fail("slow")
                     }
                 }
 
@@ -332,6 +344,7 @@ private object OliveMapSession {
                     val readyChanged = onReadyChange
                     val failedChanged = onFailedChange
                     destroy()
+                    reason = "slow"
                     readyChanged?.invoke(false)
                     failedChanged?.invoke(true)
                     return true
@@ -343,6 +356,7 @@ private object OliveMapSession {
             val hash = buildString {
                 append("mapbox=")
                 append(Uri.encode(mapboxToken))
+                if (lite) append("&lite=1")
                 if (initialCenter != null) {
                     append("&lat=")
                     append(initialCenter.lat)
@@ -375,6 +389,8 @@ internal fun OliveBranchMap(
     var failed by remember { mutableStateOf(OliveMapSession.token == token && OliveMapSession.failed) }
     var ready by remember { mutableStateOf(OliveMapSession.token == token && OliveMapSession.ready) }
     var attempt by remember { mutableIntStateOf(0) }
+    var lite by remember { mutableStateOf(false) }
+    var online by remember { mutableStateOf(true) }
     val currentGesture by rememberUpdatedState(onUserGesture)
 
     val position = remember(livePosition, accuracyMeters) {
@@ -416,10 +432,30 @@ internal fun OliveBranchMap(
 
     LaunchedEffect(attempt) {
         if (ready) return@LaunchedEffect
-        delay(14_000)
-        if (!ready) {
-            OliveMapSession.failed = true
-            failed = true
+        delay(MAP_TIMEOUT_MS)
+        if (!ready && !failed) OliveMapSession.fail("slow")
+    }
+
+    fun retry() {
+        // A weak connection needs another try; a phone that struggled needs the lighter map.
+        lite = online && OliveMapSession.reason != "network"
+        OliveMapSession.destroy()
+        ready = false
+        failed = false
+        attempt++
+    }
+
+    // Try again without being asked: at once the first time, then a few more times, and whenever the internet returns.
+    LaunchedEffect(failed, attempt) {
+        if (!failed) return@LaunchedEffect
+        online = isNetworkAvailable(context)
+        if (!online) {
+            while (!isNetworkAvailable(context)) delay(2_000)
+            retry()
+            online = true
+        } else if (attempt < AUTO_RETRIES) {
+            if (attempt > 0) delay(8_000)
+            retry()
         }
     }
 
@@ -434,7 +470,7 @@ internal fun OliveBranchMap(
             AndroidView(
                 modifier = Modifier.matchParentSize(),
                 factory = { ctx ->
-                    OliveMapSession.obtain(owner, ctx, token, livePosition ?: points.lastOrNull()).also { wv ->
+                    OliveMapSession.obtain(owner, ctx, token, livePosition ?: points.lastOrNull(), lite).also { wv ->
                         ready = OliveMapSession.ready
                         failed = OliveMapSession.failed
                         wv.visibility = android.view.View.VISIBLE
@@ -471,16 +507,11 @@ internal fun OliveBranchMap(
                 ) {
                     if (failed) {
                         Text(
-                            "Map unavailable",
+                            mapProblemText(OliveMapSession.reason, online),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        TextButton(onClick = {
-                            OliveMapSession.destroy()
-                            ready = false
-                            failed = false
-                            attempt++
-                        }) { Text("Retry") }
+                        TextButton(onClick = ::retry) { Text("Retry") }
                     } else {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Text("Loading map...", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)

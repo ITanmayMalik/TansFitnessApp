@@ -90,14 +90,17 @@ internal fun rememberStepAccess(ready: Boolean): StepAccess {
     }
 
     if (ready && !asked) {
+        val missing = remember { missingPermissions(context) }
         AlertDialog(
             onDismissRequest = ::markAsked,
             title = { Text("Allow three things") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PermissionReason("Physical activity", "Counts your steps for you.")
-                    PermissionReason("Location", "Draws your walks and rides on the map. Choose Precise.")
-                    PermissionReason("Notifications", "Shows the rest timer and route recording.")
+                    PermissionReason("Physical activity", "Counts your steps for you.", allowed)
+                    PermissionReason("Location", "Draws your walks and rides on the map. Choose Precise.",
+                        Manifest.permission.ACCESS_FINE_LOCATION !in missing)
+                    PermissionReason("Notifications", "Shows the rest timer and route recording.",
+                        Manifest.permission.POST_NOTIFICATIONS !in missing)
                     Text("Your data stays on this phone.", style = MaterialTheme.typography.bodySmall)
                 }
             },
@@ -127,9 +130,10 @@ internal fun rememberStepAccess(ready: Boolean): StepAccess {
 }
 
 @Composable
-private fun PermissionReason(name: String, reason: String) {
+private fun PermissionReason(name: String, reason: String, alreadyOn: Boolean) {
     Column {
-        Text(name, style = MaterialTheme.typography.titleSmall)
+        // Android can bring permissions over from an old phone, and then it does not ask again.
+        Text(if (alreadyOn) "$name: already on" else name, style = MaterialTheme.typography.titleSmall)
         Text(reason, style = MaterialTheme.typography.bodyMedium)
     }
 }

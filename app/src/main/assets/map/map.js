@@ -2,6 +2,7 @@
 const mapEl = document.getElementById('map');
 const hashParams = new URLSearchParams(location.hash.slice(1));
 const token = hashParams.get('mapbox');
+const liteStyle = hashParams.get('lite') === '1';
 const initialLat = parseFloat(hashParams.get('lat'));
 const initialLon = parseFloat(hashParams.get('lon'));
 const hasInitialCenter = Number.isFinite(initialLat) && Number.isFinite(initialLon) && Math.abs(initialLat) <= 90 && Math.abs(initialLon) <= 180;
@@ -41,8 +42,9 @@ let pendingRouteCall = null;
 let pendingSelectionCall = null;
 let pendingFollowCall = null;
 
-function reportError() {
-  document.title = 'olive-map-error';
+// The app reads the reason from the title: network, refused, webgl or slow.
+function reportError(reason) {
+  document.title = 'olive-map-error:' + (reason || 'slow');
 }
 
 function haversineMeters(lat1, lng1, lat2, lng2) {
@@ -637,15 +639,20 @@ window.oliveSetSelection = function (enabled, latitude, longitude) {
 };
 
 function startMap() {
-  if (!token || !token.startsWith('pk.') || !window.mapboxgl?.supported()) {
-    reportError();
+  if (!token || !token.startsWith('pk.')) {
+    reportError('refused');
+    return;
+  }
+  if (!window.mapboxgl?.supported()) {
+    reportError('webgl');
     return;
   }
   try {
     mbMap = new mapboxgl.Map({
       container: 'map',
       accessToken: token,
-      style: 'mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl',
+      // The backup style is flat and much lighter, for phones that cannot finish the 3D one.
+      style: liteStyle ? 'mapbox://styles/mapbox/light-v11' : 'mapbox://styles/tanmaymalik/cmwn3afx4002m01sr80u4bzdl',
       center: hasInitialCenter ? [initialLon, initialLat] : [-113.4938, 53.5461],
       zoom: hasInitialCenter ? 15.5 : 12,
       minZoom: 1,
@@ -664,11 +671,26 @@ function startMap() {
       performanceMetricsCollection: false
     });
   } catch (_) {
-    reportError();
+    reportError('webgl');
     return;
   }
 
-  const timeout = setTimeout(reportError, 14000);
+  let problem = 'slow';
+  const timeout = setTimeout(function () { reportError(problem); }, 20000);
+  let failTimer = 0;
+  mbMap.on('error', function (ev) {
+    if (styleLoaded || failTimer) return;
+    const status = ev?.error?.status;
+    if (status === 401 || status === 403) problem = 'refused';
+    else if (/fetch|network/i.test(ev?.error?.message || '')) problem = 'network';
+    else return;
+    // No need to wait out the full time once the download has clearly failed.
+    failTimer = setTimeout(function () {
+      if (styleLoaded) return;
+      clearTimeout(timeout);
+      reportError(problem);
+    }, 2500);
+  });
   let viewportReportTimer = 0;
 
   function onUserCameraGesture(ev) {
@@ -714,7 +736,7 @@ function startMap() {
   });
   mbMap.on('webglcontextlost', function () {
     clearTimeout(timeout);
-    reportError();
+    reportError('webgl');
   });
 
   mbMap.on('style.load', function () {
@@ -762,6 +784,8 @@ function startMap() {
     if (pendingRouteCall) window.oliveSetRoute(...pendingRouteCall);
     if (pendingSelectionCall) window.oliveSetSelection(...pendingSelectionCall);
     if (pendingFollowCall) window.oliveSetFollow(pendingFollowCall.enabled, pendingFollowCall.uid, pendingFollowCall.focusClose);
+    // A covered map may not draw any frames, and the cover only goes away once the map is ready.
+    setTimeout(revealMap, 600);
   });
 
   function revealMap() {
