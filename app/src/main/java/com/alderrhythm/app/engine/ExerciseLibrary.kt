@@ -31,7 +31,24 @@ internal data class GuidedQuickWorkout(
     val minutes: Int,
     val exerciseIds: List<String> = emptyList(),
     val slots: List<List<String>> = emptyList(),
-)
+    /** One easy set of each exercise. */
+    val gentle: Boolean = false,
+) {
+    /** Where extra exercises come from when equipment or joints rule some of the listed ones out. */
+    fun fillOrder(): List<Focus> {
+        val first = when (category) {
+            "Chest" -> listOf(Focus.PUSH, Focus.CORE)
+            "Back" -> listOf(Focus.PULL, Focus.CORE)
+            "Legs" -> listOf(Focus.LOWER_BODY, Focus.BALANCE)
+            "Arms", "Shoulders" -> listOf(Focus.PUSH, Focus.PULL)
+            "Core", "Mobility & Calm" -> listOf(Focus.CORE, Focus.BALANCE)
+            "Cardio" -> listOf(Focus.CARDIO, Focus.MOBILITY, Focus.BALANCE)
+            else -> emptyList()
+        }
+        val rest = listOf(Focus.CORE, Focus.LOWER_BODY, Focus.PULL, Focus.PUSH, Focus.BALANCE, Focus.MOBILITY, Focus.CARDIO)
+        return (first + rest).distinct()
+    }
+}
 
 private fun movement(
     id: String, name: String, focus: Focus, directions: String, vararg joints: Joint,
@@ -295,70 +312,105 @@ internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id)
     }
 }
 
-/** Curated 5-15 minute quick workouts tailored to user equipment & health rules. */
+/** Curated 10-40 minute workouts tailored to user equipment & health rules. */
 internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
     routine("chest", "Chest Day", "Chest", 30, "Horizontal presses and push-ups.",
         "dumbbell-bench barbell-bench dumbbell-floor pushup incline-push wall-press",
         "pushup incline-push wall-press band-press dumbbell-floor",
-        "band-press dumbbell-floor dumbbell-bench incline-push wall-press"),
+        "band-press dumbbell-floor dumbbell-bench incline-push wall-press",
+        "dumbbell-lateral-raise incline-push wall-press",
+        "dumbbell-triceps-extension wall-press incline-push",
+        "plank dead-bug bird-dog"),
     routine("back", "Back Day", "Back", 30, "Rows, upper-back work and trunk control.",
         "dumbbell-row one-arm-standing-row band-row prone-w",
         "dumbbell-reverse-fly band-pull prone-w superman",
-        "one-arm-standing-row band-row band-pull prone-w"),
+        "one-arm-standing-row band-row band-pull prone-w",
+        "superman prone-w",
+        "hammer-curl dumbbell-curl band-pull",
+        "bird-dog dead-bug"),
     routine("legs", "Leg Day", "Legs", 35, "Squats, single-leg strength and calves.",
         "kettlebell-goblet-squat dumbbell-goblet-squat bodyweight-squat dumbbell-stand goblet-stand chair-stand",
         "bulgarian-split-squat split-squat reverse-lunge",
         "barbell-deadlift dumbbell-rdl hip-thrust single-leg-bridge",
-        "standing-calf-raise"),
+        "standing-calf-raise",
+        "bodyweight-squat chair-stand reverse-lunge",
+        "single-leg-reach tandem"),
     routine("arms", "Arms Day", "Arms", 25, "Biceps, triceps and forearms.",
         "barbell-curl dumbbell-curl hammer-curl",
         "dumbbell-triceps-extension dumbbell-floor pushup incline-push wall-press",
-        "hammer-curl dumbbell-curl barbell-curl"),
+        "hammer-curl dumbbell-curl barbell-curl",
+        "standing-press overhead-press pushup incline-push wall-press",
+        "band-pull band-row prone-w",
+        "incline-push wall-press plank dead-bug"),
     routine("shoulders", "Shoulder Day", "Shoulders", 25, "Shoulder presses, raises and upper-back control.",
         "standing-press overhead-press band-press incline-push",
         "dumbbell-lateral-raise band-pull prone-w",
-        "dumbbell-reverse-fly band-pull prone-w"),
+        "dumbbell-reverse-fly band-pull prone-w",
+        "pushup incline-push wall-press",
+        "prone-w band-pull superman",
+        "plank dead-bug bird-dog"),
     routine("glutes", "Glutes & Hamstrings", "Legs", 30, "Hip hinges, glute strength and single-leg work.",
         "barbell-deadlift dumbbell-rdl hip-thrust single-leg-bridge",
         "bulgarian-split-squat split-squat reverse-lunge bodyweight-squat chair-stand",
-        "hip-thrust single-leg-bridge dumbbell-goblet-squat bodyweight-squat"),
+        "hip-thrust single-leg-bridge dumbbell-goblet-squat bodyweight-squat",
+        "reverse-lunge split-squat chair-stand",
+        "standing-calf-raise",
+        "bird-dog dead-bug"),
     routine("quads", "Quads & Calves", "Legs", 25, "Knee-dominant strength and calf raises.",
         "kettlebell-goblet-squat dumbbell-goblet-squat bodyweight-squat chair-stand",
         "bulgarian-split-squat split-squat reverse-lunge",
-        "standing-calf-raise"),
+        "standing-calf-raise",
+        "bodyweight-squat chair-stand",
+        "reverse-lunge split-squat",
+        "single-leg-reach tandem"),
     routine("core", "Core Stability", "Core", 20, "Work your front, side and cross-body trunk control.",
-        "plank dead-bug", "side-plank", "bird-dog dead-bug"),
+        "plank dead-bug", "side-plank", "bird-dog dead-bug",
+        "single-leg-reach tandem",
+        "superman prone-w",
+        "plank bird-dog dead-bug"),
     routine("push", "Push Day", "Chest", 35, "Chest, shoulders and triceps.",
         "barbell-bench dumbbell-bench dumbbell-floor pushup incline-push wall-press",
         "standing-press overhead-press band-press",
         "dumbbell-triceps-extension pushup incline-push wall-press",
-        "dumbbell-lateral-raise"),
+        "dumbbell-lateral-raise",
+        "incline-push wall-press",
+        "plank dead-bug"),
     routine("pull", "Pull Day", "Back", 35, "Back, rear shoulders and biceps.",
         "dumbbell-row one-arm-standing-row band-row prone-w",
         "dumbbell-reverse-fly band-pull prone-w superman",
-        "barbell-curl dumbbell-curl hammer-curl"),
+        "barbell-curl dumbbell-curl hammer-curl",
+        "band-pull prone-w superman",
+        "hammer-curl dumbbell-curl band-row",
+        "bird-dog dead-bug"),
     routine("upper", "Upper Body Strength", "Full Body", 35, "Horizontal push and pull with shoulder and arm work.",
         "dumbbell-bench dumbbell-floor pushup incline-push wall-press",
         "dumbbell-row one-arm-standing-row band-row prone-w",
         "standing-press overhead-press band-press",
-        "hammer-curl dumbbell-curl band-pull"),
+        "hammer-curl dumbbell-curl band-pull",
+        "prone-w band-pull superman",
+        "plank dead-bug"),
     routine("full", "Full Body Strength", "Full Body", 40, "Squat, hinge, push, pull and core.",
         "kettlebell-goblet-squat dumbbell-goblet-squat bodyweight-squat chair-stand",
         "barbell-deadlift dumbbell-rdl hip-thrust single-leg-bridge",
         "dumbbell-bench dumbbell-floor pushup incline-push wall-press",
         "dumbbell-row one-arm-standing-row band-row prone-w",
-        "side-plank plank bird-dog dead-bug"),
+        "side-plank plank bird-dog dead-bug",
+        "reverse-lunge split-squat standing-calf-raise",
+        "standing-press overhead-press band-press incline-push wall-press"),
     routine("balance", "Balance & Lower Body", "Core", 20, "Single-leg control and steady lower-body work.",
         "single-leg-reach tandem",
         "split-squat reverse-lunge chair-stand",
-        "standing-calf-raise", "dead-bug bird-dog"),
+        "standing-calf-raise", "dead-bug bird-dog",
+        "tandem single-leg-reach",
+        "bird-dog dead-bug"),
     GuidedQuickWorkout(
         id = "quick-5-spark",
-        title = "5-Min Morning Spark",
+        title = "10-Min Morning Spark",
         subtitle = "Wake up joints, posture & circulation",
-        category = "5-Min Quick",
-        minutes = 5,
-        exerciseIds = listOf("arm-circles", "chair-stand", "wall-press", "prone-w"),
+        category = "Quick",
+        minutes = 10,
+        gentle = true,
+        exerciseIds = listOf("arm-circles", "chair-stand", "wall-press", "prone-w", "standing-calf-raise", "dead-bug", "standing-ankle-rock", "Shoulder_Stretch"),
     ),
     GuidedQuickWorkout(
         id = "quick-10-bone",
@@ -366,7 +418,7 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Spine-neutral lower, push & pull",
         category = "Strength",
         minutes = 10,
-        exerciseIds = listOf("warmup-march", "dumbbell-stand", "wall-press", "band-row", "tandem", "cooldown-stretch"),
+        exerciseIds = listOf("warmup-march", "dumbbell-stand", "wall-press", "band-row", "standing-calf-raise", "dead-bug", "tandem", "cooldown-stretch"),
     ),
     GuidedQuickWorkout(
         id = "quick-12-upper",
@@ -374,7 +426,7 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Shoulder, chest & upper-back focus",
         category = "Strength",
         minutes = 12,
-        exerciseIds = listOf("arm-circles", "incline-push", "overhead-press", "band-pull", "prone-w"),
+        exerciseIds = listOf("arm-circles", "incline-push", "overhead-press", "band-pull", "prone-w", "wall-press", "dead-bug", "Shoulder_Stretch"),
     ),
     GuidedQuickWorkout(
         id = "quick-15-lower",
@@ -382,15 +434,16 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Steady leg strength & ankle support",
         category = "Strength",
         minutes = 15,
-        exerciseIds = listOf("warmup-march", "chair-stand", "glute-bridge", "reverse-lunge", "standing-calf-raise", "cooldown-stretch"),
+        exerciseIds = listOf("warmup-march", "glute-bridge", "chair-stand", "reverse-lunge", "standing-calf-raise", "single-leg-reach", "standing-ankle-rock", "tandem", "Hamstring_Stretch"),
     ),
     GuidedQuickWorkout(
         id = "quick-8-pelvic",
-        title = "8-Min Pelvic-Safe Core & Calm",
+        title = "10-Min Pelvic-Safe Core & Calm",
         subtitle = "Gentle low-strain breath & stability",
         category = "Mobility & Calm",
-        minutes = 8,
-        exerciseIds = listOf("arm-circles", "glute-bridge", "tandem", "standing-ankle-rock", "cooldown-stretch"),
+        minutes = 10,
+        gentle = true,
+        exerciseIds = listOf("arm-circles", "glute-bridge", "dead-bug", "tandem", "standing-ankle-rock", "chair-stand", "single-leg-reach", "standing-calf-raise", "cooldown-stretch"),
     ),
     GuidedQuickWorkout(
         id = "quick-15-walk",
@@ -398,7 +451,7 @@ internal val guidedQuickWorkouts: List<GuidedQuickWorkout> = listOf(
         subtitle = "Conversational cardio & joint ease",
         category = "Cardio",
         minutes = 15,
-        exerciseIds = listOf("warmup-march", "walk", "tandem", "standing-ankle-rock", "cooldown-stretch"),
+        exerciseIds = listOf("warmup-march", "walk", "tandem", "standing-ankle-rock", "chair-stand", "single-leg-reach", "standing-calf-raise", "cooldown-stretch"),
     ),
 )
 

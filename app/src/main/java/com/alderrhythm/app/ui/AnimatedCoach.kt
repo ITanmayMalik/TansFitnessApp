@@ -200,7 +200,10 @@ private fun rememberCoachPalette(): CoachPalette {
     }
 }
 
-/** Phase 0..1 of a looping routine, advanced smoothly every frame at display refresh rate. */
+/** On a 120 Hz screen, drawing every second frame is enough for this motion and halves the work. */
+private const val MIN_COACH_FRAME_NS = 10_000_000L
+
+/** Phase 0..1 of a looping routine, advanced smoothly. */
 @Composable
 private fun rememberCoachClock(
     routine: CoachRoutine,
@@ -227,6 +230,7 @@ private fun rememberCoachClock(
         var lastNs = 0L
         while (true) {
             withFrameNanos { nowNs ->
+                if (lastNs != 0L && nowNs - lastNs < MIN_COACH_FRAME_NS) return@withFrameNanos
                 if (lastNs != 0L) {
                     val delta = (nowNs - lastNs).coerceIn(0L, 100_000_000L)
                     phase.floatValue = (phase.floatValue + delta / durationNs) % 1f
@@ -408,7 +412,8 @@ internal fun AnimatedCoachThumbnail(
     if (videoDemo == null && routine == null) return
 
     val palette = rememberCoachPalette()
-    var thumbLoaded by remember(exerciseId, videoDemo?.videoId) { mutableStateOf(false) }
+    // A picture already in memory shows at once, so the coach is not drawn for a single frame first.
+    var thumbLoaded by remember(exerciseId, videoDemo?.videoId) { mutableStateOf(videoDemo != null && isThumbCached(videoDemo)) }
     val moving = animate && !reducedMotion && !thumbLoaded
     Box(
         modifier = modifier

@@ -23,7 +23,11 @@
       box-shadow:0 0 0 2px rgba(117,22,19,.5)}
     .olive-own-live-dot{border-radius:50%;background:#1a73e8;
       box-shadow:0 0 0 2px rgba(14,66,111,.45),0 2px 6px rgba(0,0,0,.35);
-      animation:oliveBluePulse 2.4s ease-in-out infinite}
+      animation:oliveBluePulse 2.4s ease-in-out infinite;will-change:transform}
+    /* The halo only fades, so the GPU can animate it without repainting. */
+    .olive-own-live-dot::after{content:'';position:absolute;inset:-3px;border-radius:50%;
+      box-shadow:0 0 0 9px rgba(26,115,232,.18);opacity:0;
+      animation:oliveHalo 2.4s ease-in-out infinite;will-change:opacity}
     .olive-contact-dot{border-radius:28%;background:#314b28;
       box-shadow:0 0 0 2px rgba(39,68,33,.35)}
     .olive-heading-cone{position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;
@@ -31,8 +35,8 @@
     .olive-heading-cone svg{width:100%;height:100%;display:block}
     @keyframes olivePulse{0%,100%{transform:scale(.95);box-shadow:0 0 0 2px rgba(117,22,19,.45)}
       50%{transform:scale(1.12);opacity:1;box-shadow:0 0 0 9px rgba(197,43,37,.12)}}
-    @keyframes oliveBluePulse{0%,100%{transform:scale(.95);box-shadow:0 0 0 2px rgba(14,66,111,.45)}
-      50%{transform:scale(1.12);opacity:1;box-shadow:0 0 0 9px rgba(26,115,232,.18)}}
+    @keyframes oliveBluePulse{0%,100%{transform:scale(.95)}50%{transform:scale(1.12)}}
+    @keyframes oliveHalo{0%,100%{opacity:0}50%{opacity:1}}
     .olive-service-marker{position:absolute;top:0;left:0;margin:0;padding:0;display:grid;place-items:center;width:28px;height:28px;background:transparent;
       border:0;cursor:pointer}
     .olive-service-dot{width:14px;height:14px;border:2px solid #fff;border-radius:50%;background:#258142;
@@ -40,7 +44,7 @@
     .olive-service-dot.olive-service-saved{width:16px;height:16px;background:#c62828;border:2px solid #fff;
       box-shadow:0 0 0 2.5px #ffd54f,0 2px 6px rgba(0,0,0,.35)}
     @keyframes oliveServiceBreath{0%,100%{opacity:.78;transform:scale(.94)}50%{opacity:1;transform:scale(1.04)}}
-    @media (prefers-reduced-motion:reduce){.olive-live-dot,.olive-own-live-dot,.olive-service-dot{animation:none}}
+    @media (prefers-reduced-motion:reduce){.olive-live-dot,.olive-own-live-dot,.olive-own-live-dot::after,.olive-service-dot{animation:none}}
   </style>
 </head>
 <body>

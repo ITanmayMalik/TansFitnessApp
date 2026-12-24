@@ -8,6 +8,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import java.time.LocalDate
 
 private const val PREFS = "step_counter"
 private const val LAST_TOTAL = "last_total"
+private const val SAVE_EVERY_MS = 3_000L
 
 /**
  * Counts steps with the phone's own step sensor. The sensor reports a running total since boot, so
@@ -53,19 +56,34 @@ internal fun StepCounterEffect(onAddSteps: (String, Int) -> Unit) {
             onDispose {}
         } else {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val listener = object : SensorEventListener {
-                override fun onSensorChanged(event: SensorEvent) {
-                    val total = event.values.firstOrNull() ?: return
+            val main = Handler(Looper.getMainLooper())
+            var latest: Float? = null
+            // Saving rereads the app's data, so steps are saved together every few seconds rather than one by one.
+            val save = object : Runnable {
+                override fun run() {
+                    val total = latest ?: return
+                    latest = null
                     val last = if (prefs.contains(LAST_TOTAL)) prefs.getFloat(LAST_TOTAL, total) else total
                     // A total lower than the last one means the phone restarted and counting began again.
                     val delta = if (total >= last) (total - last).toInt() else total.toInt()
                     prefs.edit().putFloat(LAST_TOTAL, total).apply()
                     if (delta > 0) add(LocalDate.now().toString(), delta)
                 }
+            }
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    val total = event.values.firstOrNull() ?: return
+                    if (latest == null) main.postDelayed(save, SAVE_EVERY_MS)
+                    latest = total
+                }
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
             }
-            runCatching { manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL) }
-            onDispose { runCatching { manager.unregisterListener(listener) } }
+            runCatching { manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, main) }
+            onDispose {
+                runCatching { manager.unregisterListener(listener) }
+                // Anything unsaved is still in the sensor's running total, so the next launch adds it.
+                main.removeCallbacks(save)
+            }
         }
     }
 }

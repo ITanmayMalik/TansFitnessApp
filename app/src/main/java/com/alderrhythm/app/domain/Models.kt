@@ -188,6 +188,8 @@ data class Prescription(
     val maximum: Int,
     val tempo: String? = null,
     val loadDifficultyAdjustment: Double = 0.0,
+    /** Rest after each set when the plan needs it shorter than the user's own rest time. */
+    val restSeconds: Int? = null,
 )
 
 @Serializable

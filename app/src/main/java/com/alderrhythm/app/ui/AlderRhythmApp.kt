@@ -38,6 +38,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.createGraph
 import androidx.navigation.navArgument
+import com.alderrhythm.app.AlderRhythmApplication
 import com.alderrhythm.app.RestTimer
 import com.alderrhythm.app.Routes
 import com.alderrhythm.app.domain.*
@@ -128,6 +129,9 @@ private fun AlderNavigation(
     val activity = LocalActivity.current
     LaunchedEffect(profile != null, activity) {
         if (profile == null || activity == null) return@LaunchedEffect
+        // Opening straight onto the map needs the browser at once; otherwise the first screen goes first.
+        if (!openGps) repeat(2) { withFrameNanos { } }
+        (activity.application as? AlderRhythmApplication)?.warmBrowser()
         delay(900)
         warmMap(activity)
         delay(1_500)
@@ -282,6 +286,7 @@ private fun AlderNavigation(
         )
     }
 
+    val lastPlan = remember { LastPlan() }
     val graph = remember(controller) {
         controller.createGraph(startDestination = Routes.PLAN) {
             composable(Routes.PLAN) {
@@ -290,8 +295,10 @@ private fun AlderNavigation(
                 if (currentProfile == null) {
                     onboardingContent(false)
                 } else {
-                    val plan = remember(currentProfile, current.history) { engine.weekly(currentProfile, current.history) }
-                    val previewPlan = remember(currentProfile, current.history) { engine.previewWeekly(currentProfile, current.history) }
+                    val plan = remember(currentProfile, current.history) { lastPlan.get(engine, currentProfile, current.history) }
+                    // The preview only differs when there is no plan to train from yet.
+                    val previewPlan = if (plan.days.isNotEmpty()) plan
+                    else remember(currentProfile, current.history) { engine.previewWeekly(currentProfile, current.history) }
                     TodayScreen(
                         plan = plan,
                         previewPlan = previewPlan,
@@ -511,6 +518,9 @@ private fun AlderNavigation(
                 SnackbarHost(messages)
                 if (!WindowInsets.isImeVisible && profile != null && RhythmTab.entries.any { it.route == activeRoute }) {
                     RhythmNavigation(activeRoute) { openTab(it) }
+                } else {
+                    // An empty bar counts as zero height, which would put buttons under the phone's own ones.
+                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
                 }
             }
         },
@@ -528,6 +538,22 @@ private fun AlderNavigation(
                 popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(240)) { -it / 16 } },
                 popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(220)) { it / 16 } },
             )
+        }
+    }
+}
+
+/** Keeps the latest weekly plan while other tabs are open, so coming back to Plan does not build it again. */
+private class LastPlan {
+    private var profile: Profile? = null
+    private var history: List<Workout>? = null
+    private var plan: WeeklyPlan? = null
+
+    fun get(engine: PlanEngine, profile: Profile, history: List<Workout>): WeeklyPlan {
+        plan?.takeIf { this.profile == profile && this.history == history }?.let { return it }
+        return engine.weekly(profile, history).also {
+            this.profile = profile
+            this.history = history
+            plan = it
         }
     }
 }
@@ -640,7 +666,7 @@ private fun PreviewScreen(
                     onClick = onStart,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = if (isShortLandscape()) 6.dp else 12.dp)
+                        .padding(horizontal = 24.dp, vertical = if (isShortLandscape()) 8.dp else 16.dp)
                         .heightIn(min = if (isShortLandscape()) 48.dp else 54.dp),
                 ) { Text(if (busy) "Starting…" else "Start workout", fontWeight = FontWeight.Bold) }
             }

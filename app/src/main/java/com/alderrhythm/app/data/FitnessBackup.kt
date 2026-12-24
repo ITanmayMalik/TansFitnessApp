@@ -189,6 +189,7 @@ private fun validateWorkout(workout: Workout) {
             sets in 1..12 && minimum <= maximum && validAmount(minimum, exercise.targetUnit) &&
             validAmount(maximum, exercise.targetUnit) && loads.size in 1..MAX_PRESCRIPTION_LOAD_OPTIONS &&
             load in loads && loads.all(::validLoad) &&
+            (prescription.restSeconds == null || prescription.restSeconds in 5..120) &&
             prescription.loadDifficultyAdjustment.isFinite() && prescription.loadDifficultyAdjustment in -3.0..3.0) {
             "The backup has an invalid exercise or load."
         }

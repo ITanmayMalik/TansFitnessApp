@@ -38,6 +38,10 @@ import com.alderrhythm.app.engine.HomeTraining
 import com.alderrhythm.app.engine.guidedQuickWorkouts
 import com.alderrhythm.app.engine.movements
 import com.alderrhythm.app.engine.targetMusclesLabel
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 private data class LibrarySheetEntry(
     val id: String,
@@ -46,6 +50,9 @@ private data class LibrarySheetEntry(
     val cues: List<String>,
     val reference: Boolean = false,
 )
+
+/** Null when no session suits the profile. */
+private class BuiltSession(val plan: SessionPlan?)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -97,6 +104,20 @@ internal fun LibraryScreen(
         guidedQuickWorkouts.filter { selectedCategory == "All" || it.category == selectedCategory }
     }
 
+    // Building a session is too slow to do while a card scrolls into view, so they are made ahead in the background.
+    val builtSessions = remember(profile, history) { ConcurrentHashMap<String, BuiltSession>() }
+    fun sessionFor(quick: GuidedQuickWorkout): SessionPlan? = builtSessions.getOrPut(quick.id) {
+        BuiltSession(engine.buildGuidedSession(quick, profile ?: Profile(), history))
+    }.plan
+    LaunchedEffect(builtSessions) {
+        withContext(Dispatchers.Default) {
+            guidedQuickWorkouts.forEach {
+                ensureActive()
+                sessionFor(it)
+            }
+        }
+    }
+
     val filteredCurated = remember(searchTerms, selectedFocus, homeMovements, profile, tab, librarySection) {
         homeMovements.filter { m ->
             val focusMatch = selectedFocus == null || m.exercise.focus.name == selectedFocus
@@ -133,7 +154,7 @@ internal fun LibraryScreen(
     }
 
     routinePreview?.let { quick ->
-        val plan = remember(quick, profile, history) { engine.buildGuidedSession(quick, profile ?: Profile(), history) }
+        val plan = remember(quick, builtSessions) { sessionFor(quick) }
         if (plan != null) ModalBottomSheet(onDismissRequest = { routinePreview = null }) {
             Column(
                 Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
@@ -244,7 +265,7 @@ internal fun LibraryScreen(
         if (tab == 0) {
             item(contentType = "filters") {
                 val cats = listOf("All", "Chest", "Back", "Legs", "Arms", "Shoulders", "Core", "Full Body",
-                    "5-Min Quick", "Strength", "Mobility & Calm", "Cardio")
+                    "Quick", "Strength", "Mobility & Calm", "Cardio")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     cats.forEach { cat ->
                         SelectionChip(
@@ -257,9 +278,7 @@ internal fun LibraryScreen(
                 }
             }
             items(guidedList, key = GuidedQuickWorkout::id, contentType = { "guided" }) { quick ->
-                val builtPlan = remember(quick, profile, history) {
-                    engine.buildGuidedSession(quick, profile ?: Profile(), history)
-                }
+                val builtPlan = remember(quick, builtSessions) { sessionFor(quick) }
                 val lead = builtPlan?.exercises?.firstOrNull { com.alderrhythm.app.engine.sessionPhase(it.exercise) == SessionPhase.STRENGTH }?.exercise ?: builtPlan?.exercises?.firstOrNull()?.exercise
                 Surface(
                     modifier = Modifier.fillMaxWidth(),

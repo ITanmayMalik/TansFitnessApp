@@ -143,6 +143,9 @@ private fun decodeSampled(file: File, maxDim: Int = 320): ImageBitmap? {
     }
 }
 
+internal fun isThumbCached(demo: ExerciseVideoDemo): Boolean =
+    synchronized(ytThumbCache) { ytThumbCache.get(demo.thumbKey) != null }
+
 private fun fetchYouTubeThumb(context: Context, demo: ExerciseVideoDemo): ImageBitmap? {
     if (demo.thumb.isEmpty()) return null
     val videoId = demo.thumbKey

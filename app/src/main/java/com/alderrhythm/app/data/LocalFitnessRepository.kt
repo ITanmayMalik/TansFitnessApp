@@ -78,6 +78,9 @@ internal interface FitnessRecords {
     @Query("SELECT * FROM fitness_records")
     suspend fun snapshot(): List<FitnessRecord>
 
+    @Query("SELECT * FROM fitness_records WHERE `key` = :key")
+    suspend fun find(key: String): FitnessRecord?
+
     @Query("DELETE FROM fitness_records WHERE `key` = :key")
     suspend fun delete(key: String)
 
@@ -391,7 +394,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         val safeSteps = steps.coerceIn(0, 200_000)
         val goal = prefsFlow.first()[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
         database.withTransaction {
-            val existing = records.snapshot().firstOrNull { it.key == dailyKey(isoDate) }
+            val existing = records.find(dailyKey(isoDate))
                 ?.let { runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull() }
                 ?: DailyWellnessLog(isoDate = isoDate, stepGoal = goal)
             records.put(FitnessRecord(dailyKey(isoDate), fitnessJson.encodeToString(existing.copy(steps = safeSteps, stepGoal = goal))))
@@ -401,7 +404,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
     override suspend fun addSteps(isoDate: String, delta: Int) {
         val goal = prefsFlow.first()[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
         database.withTransaction {
-            val existing = records.snapshot().firstOrNull { it.key == dailyKey(isoDate) }
+            val existing = records.find(dailyKey(isoDate))
                 ?.let { runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull() }
                 ?: DailyWellnessLog(isoDate = isoDate, stepGoal = goal)
             val updated = existing.copy(steps = (existing.steps + delta).coerceIn(0, 200_000), stepGoal = goal)
@@ -418,7 +421,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         val safe = calories.coerceIn(0, 15_000)
         val goal = prefsFlow.first()[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
         database.withTransaction {
-            val existing = records.snapshot().firstOrNull { it.key == dailyKey(isoDate) }
+            val existing = records.find(dailyKey(isoDate))
                 ?.let { runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull() }
                 ?: DailyWellnessLog(isoDate = isoDate, stepGoal = goal)
             records.put(FitnessRecord(dailyKey(isoDate), fitnessJson.encodeToString(existing.copy(caloriesIntake = safe, stepGoal = goal))))
@@ -428,7 +431,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
     override suspend fun addCaloriesIntake(isoDate: String, delta: Int) {
         val goal = prefsFlow.first()[stepGoalKey]?.coerceIn(1_000, 30_000) ?: 7_500
         database.withTransaction {
-            val existing = records.snapshot().firstOrNull { it.key == dailyKey(isoDate) }
+            val existing = records.find(dailyKey(isoDate))
                 ?.let { runCatching { fitnessJson.decodeFromString<DailyWellnessLog>(it.json) }.getOrNull() }
                 ?: DailyWellnessLog(isoDate = isoDate, stepGoal = goal)
             val updated = existing.copy(caloriesIntake = (existing.caloriesIntake + delta).coerceIn(0, 15_000), stepGoal = goal)

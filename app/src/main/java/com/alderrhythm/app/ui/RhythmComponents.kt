@@ -328,13 +328,16 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
     ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+            contentAlignment = Alignment.Center,
+        ) {
         Row(
             Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 4.dp, vertical = if (iconsOnly) 2.dp else 8.dp),
+                .padding(start = 16.dp, end = 16.dp, top = if (iconsOnly) 4.dp else 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (tab in RhythmTab.entries) {

@@ -233,6 +233,10 @@ class GpsTrackingService : Service() {
         } catch (_: IllegalArgumentException) {
             recording.mark(GpsStatus.UNAVAILABLE)
             stopSelf(startId)
+        } catch (_: IllegalStateException) {
+            // Android refuses a recording that starts while the app is out of sight.
+            recording.mark(GpsStatus.UNAVAILABLE)
+            stopSelf(startId)
         }
         return START_NOT_STICKY
     }

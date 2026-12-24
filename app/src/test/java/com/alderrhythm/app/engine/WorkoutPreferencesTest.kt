@@ -18,9 +18,9 @@ class WorkoutPreferencesTest {
         )
 
         val short20 = requireNotNull(engine.session(base.copy(minutesPerSession = 20), 0, CheckIn(), emptyList()))
-        assertEquals(1, short20.exercises.count { sessionPhase(it.exercise) == SessionPhase.WARM_UP })
+        assertEquals(2, short20.exercises.count { sessionPhase(it.exercise) == SessionPhase.WARM_UP })
         assertEquals(1, short20.exercises.count { sessionPhase(it.exercise) == SessionPhase.COOL_DOWN })
-        assertEquals(4, short20.exercises.count { sessionPhase(it.exercise) !in setOf(SessionPhase.WARM_UP, SessionPhase.COOL_DOWN) })
+        assertEquals(6, short20.exercises.count { sessionPhase(it.exercise) !in setOf(SessionPhase.WARM_UP, SessionPhase.COOL_DOWN) })
 
         val mid30 = requireNotNull(engine.session(base.copy(minutesPerSession = 30), 0, CheckIn(), emptyList()))
         val midWarmUps = mid30.exercises.filter { sessionPhase(it.exercise) == SessionPhase.WARM_UP }
@@ -28,19 +28,77 @@ class WorkoutPreferencesTest {
         val midMain = mid30.exercises.filter { sessionPhase(it.exercise) !in setOf(SessionPhase.WARM_UP, SessionPhase.COOL_DOWN) }
         assertEquals(2, midWarmUps.size)
         assertEquals(2, midWarmUps.map { it.exercise.id }.toSet().size)
-        assertEquals(4, midMain.size)
-        assertEquals(2, midCoolDowns.size)
-        assertEquals(2, midCoolDowns.map { it.exercise.id }.toSet().size)
+        assertEquals(6, midMain.size)
+        assertEquals(1, midCoolDowns.size)
 
         val long45 = requireNotNull(engine.session(base.copy(minutesPerSession = 45), 0, CheckIn(), emptyList()))
         val longWarmUps = long45.exercises.filter { sessionPhase(it.exercise) == SessionPhase.WARM_UP }
         val longCoolDowns = long45.exercises.filter { sessionPhase(it.exercise) == SessionPhase.COOL_DOWN }
         val longMain = long45.exercises.filter { sessionPhase(it.exercise) !in setOf(SessionPhase.WARM_UP, SessionPhase.COOL_DOWN) }
         assertEquals(2, longWarmUps.size)
-        assertEquals(5, longMain.size)
-        assertEquals(2, longCoolDowns.size)
+        assertEquals(7, longMain.size)
+        assertEquals(1, longCoolDowns.size)
         assertEquals(SessionPhase.WARM_UP, sessionPhase(long45.exercises.first().exercise))
         assertEquals(SessionPhase.COOL_DOWN, sessionPhase(long45.exercises.last().exercise))
+    }
+
+    @Test
+    fun everyWorkoutHasOneOrTwoWarmUpsSixOrSevenExercisesAndOneCoolDown() {
+        val kits = listOf(
+            Equipment(),
+            Equipment(bands = setOf(BandStrength.LIGHT)),
+            Equipment(dumbbells = listOf(WeightStock(5_000, 2), WeightStock(8_000, 2)),
+                kettlebells = listOf(WeightStock(8_000, 2)), bands = setOf(BandStrength.MEDIUM), bench = true),
+        )
+        val healths = listOf(HealthFlags(), HealthFlags(boneDensityConcern = true), HealthFlags(pelvicFloorSymptoms = true),
+            HealthFlags(cardiovascularConcern = true, cardiovascularCleared = true))
+        var checked = 0
+        val fit = sortedMapOf<String, MutableList<Double>>()
+        for (kit in kits) for (health in healths) for (level in 0..3) for (style in WorkoutStyle.entries) for (minutes in listOf(5, 25, 45, 60)) {
+            val profile = Profile(experience = Experience.entries[level.coerceAtMost(2)], difficulty = level, daysPerWeek = 4,
+                minutesPerSession = minutes, workoutStyle = style, equipment = kit, health = health)
+            val lighter = (0..3).mapNotNull { engine.session(profile, it, CheckIn(sleep = Severity.MODERATE), emptyList()) }
+            val guided = if (style == WorkoutStyle.BALANCED && minutes == 25) {
+                guidedQuickWorkouts.mapNotNull { engine.buildGuidedSession(it, profile, emptyList()) }
+            } else emptyList()
+            val weekly = engine.weekly(profile, emptyList()).days
+            assertEquals(4, weekly.size)
+            assertEquals(4, lighter.size)
+            for (plan in weekly + lighter + guided) {
+                val label = "${plan.title} level=$level style=$style minutes=$minutes kit=${kits.indexOf(kit)} $health: " +
+                    plan.exercises.joinToString { it.exercise.id }
+                val phases = plan.exercises.map { sessionPhase(it.exercise) }
+                val warmUps = phases.takeWhile { it == SessionPhase.WARM_UP }.size
+                assertTrue(label, warmUps in 1..2)
+                assertEquals(label, SessionPhase.COOL_DOWN, phases.last())
+                val main = phases.subList(warmUps, phases.lastIndex)
+                assertTrue(label, main.size in 6..7)
+                assertTrue(label, main.none { it == SessionPhase.WARM_UP || it == SessionPhase.COOL_DOWN })
+                assertEquals(label, plan.exercises.size, plan.exercises.map { it.exercise.id }.toSet().size)
+                val seconds = plan.exercises.map { it.plannedSeconds() }
+                val total = seconds.sum().toDouble()
+                val split = listOf(seconds.take(warmUps).sum() / total, seconds.subList(warmUps, seconds.lastIndex).sum() / total, seconds.last() / total)
+                assertEquals("$label $split", WARM_UP_SHARE, split[0], 0.03)
+                assertEquals("$label $split", MAIN_SHARE, split[1], 0.03)
+                assertEquals("$label $split", COOL_DOWN_SHARE, split[2], 0.03)
+                fit.getOrPut("${plan.minutes} min ${if (plan.lighter) "lighter" else "level $level"}") { mutableListOf() } += total / 60
+                checked++
+            }
+        }
+        fit.forEach { (k, v) -> println("FIT $k: %.1f avg, %.1f to %.1f".format(v.average(), v.min(), v.max())) }
+        assertTrue(checked > 6_000)
+    }
+
+    @Test
+    fun jointLimitsWinOverTheExerciseCount() {
+        val profile = Profile(experience = Experience.REGULAR, health = HealthFlags(painfulJoints = setOf(Joint.SHOULDER, Joint.KNEE)))
+        val plans = engine.weekly(profile, emptyList()).days +
+            guidedQuickWorkouts.mapNotNull { engine.buildGuidedSession(it, profile, emptyList()) }
+        assertTrue(plans.isNotEmpty())
+        for (rx in plans.flatMap { it.exercises }) {
+            val joints = requireNotNull(plannableMovementById(rx.exercise.id)).joints
+            assertTrue(rx.exercise.id, joints.none { it in profile.health.painfulJoints })
+        }
     }
 
     @Test

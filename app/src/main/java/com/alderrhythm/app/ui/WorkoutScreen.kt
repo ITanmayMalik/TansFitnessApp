@@ -130,11 +130,6 @@ internal fun WorkoutScreen(
         }
     }
 
-    // Top 5 recommended alternatives targeting the same muscles
-    val alternatives = remember(p, w, slot, history) {
-        engine.alternatives(p, w, slot, history).take(5)
-    }
-
     val totalSetsPlanned = exercises.indices.filter { it !in w.skippedSlots }.sumOf { exercises[it].sets }.coerceAtLeast(1)
     val completedSetsTotal = w.sets.size
     val allDone = exercises.indices.all { idx -> idx in w.skippedSlots || w.sets.count { it.slot == idx } >= exercises[idx].sets }
@@ -207,6 +202,10 @@ internal fun WorkoutScreen(
     }
 
     if (showSwapSheet) {
+        // Top 5 recommended alternatives targeting the same muscles
+        val alternatives = remember(p, w, slot, history) {
+            engine.alternatives(p, w, slot, history).take(5)
+        }
         ModalBottomSheet(
             onDismissRequest = { showSwapSheet = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -352,6 +351,8 @@ internal fun WorkoutScreen(
     val restPending = deadline?.let { it > SystemClock.elapsedRealtime() } == true
     val working = !slotComplete && !slotSkipped && !restPending
 
+    val setRest = minOf(rest, rx.restSeconds ?: rest)
+
     fun completeSet(amount: Int, effort: Int?) {
         if (!working || !readyToExercise || busy) return
         onSet(slot, loggedCount, chosenLoad, amount, effort)
@@ -359,7 +360,7 @@ internal fun WorkoutScreen(
         val finishesWorkout = finishesSlot && exercises.indices.none { idx ->
             idx != slot && idx !in w.skippedSlots && w.sets.count { it.slot == idx } < exercises[idx].sets
         }
-        if (!finishesWorkout) timer.start(rest)
+        if (!finishesWorkout) timer.start(setRest)
     }
     val latestComplete by rememberUpdatedState(::completeSet)
 
@@ -518,7 +519,7 @@ internal fun WorkoutScreen(
         FlowRow(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -564,7 +565,7 @@ internal fun WorkoutScreen(
             trackColor = MaterialTheme.colorScheme.primaryContainer,
         )
 
-        WorkoutMusicControls(Modifier.align(Alignment.End).padding(horizontal = 12.dp))
+        WorkoutMusicControls(Modifier.align(Alignment.End).padding(horizontal = 20.dp))
 
         if (resting) {
             val upNextSlot = if (slotComplete) nextSlot ?: slot else slot
@@ -614,7 +615,7 @@ internal fun WorkoutScreen(
             }
             Surface(tonalElevation = 4.dp, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
                 Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     OutlinedButton(onClick = { timer.start(restRemaining + 15) }, modifier = Modifier.weight(1f).heightIn(min = 54.dp),
@@ -676,7 +677,7 @@ internal fun WorkoutScreen(
                                 style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleMedium)
                         }
                         Text(
-                            "$rest sec rest",
+                            "$setRest sec rest",
                             style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -780,7 +781,7 @@ internal fun WorkoutScreen(
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = if (sideways) 4.dp else 10.dp),
+                    .padding(horizontal = 24.dp, vertical = if (sideways) 8.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 when {
@@ -867,37 +868,27 @@ internal fun WorkoutScreen(
                 .background(Color(0x4A0C0B16)),
             contentAlignment = Alignment.Center,
         ) {
-            if (flashAlpha.value > 0.005f) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    pulseColor.copy(alpha = flashAlpha.value),
-                                    pulseColor.copy(alpha = flashAlpha.value * 0.35f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        ),
+            // The fades are read only while drawing, so they never rebuild the workout screen behind them.
+            Canvas(Modifier.fillMaxSize()) {
+                val flash = flashAlpha.value
+                if (flash > 0.005f) drawRect(
+                    Brush.radialGradient(listOf(pulseColor.copy(alpha = flash), pulseColor.copy(alpha = flash * 0.35f), Color.Transparent)),
                 )
             }
-            if (ringAlpha.value > 0.01f) {
-                Canvas(
-                    Modifier
-                        .size(220.dp)
-                        .graphicsLayer {
-                            scaleX = ringScale.value
-                            scaleY = ringScale.value
-                            alpha = ringAlpha.value
-                        },
-                ) {
-                    drawCircle(
-                        color = if (isGoBeat) Color.White else PumpCoral,
-                        radius = size.minDimension * 0.44f,
-                        style = Stroke(width = if (isGoBeat) 12.dp.toPx() else 9.dp.toPx()),
-                    )
-                }
+            Canvas(
+                Modifier
+                    .size(220.dp)
+                    .graphicsLayer {
+                        scaleX = ringScale.value
+                        scaleY = ringScale.value
+                        alpha = ringAlpha.value
+                    },
+            ) {
+                drawCircle(
+                    color = if (isGoBeat) Color.White else PumpCoral,
+                    radius = size.minDimension * 0.44f,
+                    style = Stroke(width = if (isGoBeat) 12.dp.toPx() else 9.dp.toPx()),
+                )
             }
             Box(
                 modifier = Modifier

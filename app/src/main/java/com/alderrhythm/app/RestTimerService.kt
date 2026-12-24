@@ -30,7 +30,7 @@ class RestTimerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val seconds = intent?.getIntExtra(EXTRA_SECONDS, 60)?.coerceIn(15, 120) ?: 60
+        val seconds = intent?.getIntExtra(EXTRA_SECONDS, 60)?.coerceIn(5, 120) ?: 60
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Rest timer", NotificationManager.IMPORTANCE_LOW),
@@ -99,9 +99,13 @@ class RestTimerService : Service() {
             override val deadlineElapsedMs: StateFlow<Long?> = runningDeadline
 
             override fun start(seconds: Int) {
-                appContext.startForegroundService(
-                    Intent(appContext, RestTimerService::class.java).putExtra(EXTRA_SECONDS, seconds),
-                )
+                try {
+                    appContext.startForegroundService(
+                        Intent(appContext, RestTimerService::class.java).putExtra(EXTRA_SECONDS, seconds),
+                    )
+                } catch (_: IllegalStateException) {
+                    // A timed set can end with the screen locked, when Android refuses new timers. Skip the rest, keep the set.
+                }
             }
 
             override fun cancel() {

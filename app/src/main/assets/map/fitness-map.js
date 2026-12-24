@@ -10,6 +10,7 @@ let fitnessRoute = [];
 let fitnessLiveAt = 0;
 let fitnessEaseUntil = 0;
 let fitnessGlide = 0;
+let fitnessDrawnAt = 0;
 let fitnessAccuracy = null;
 const FITNESS_TICK_MS = 100;
 
@@ -34,6 +35,12 @@ window.fitnessMove = function(lat, lon, accuracy, bearing) {
   const far = haversineMeters(start.lat, start.lng, lat, lon) > 200;
   function frame(at) {
     const k = far ? 1 : Math.min(1, Math.max(0, (at - now) / FITNESS_TICK_MS));
+    // A 120 Hz screen gains nothing from redrawing the whole map on every refresh, so use every second one.
+    if (k < 1 && at - fitnessDrawnAt < 10) {
+      fitnessGlide = requestAnimationFrame(frame);
+      return;
+    }
+    fitnessDrawnAt = at;
     const here = [start.lng + (lon - start.lng) * k, start.lat + (lat - start.lat) * k];
     marker._mb.setLngLat(here);
     markerCoords['fitness-self'] = { lat: here[1], lng: here[0] };

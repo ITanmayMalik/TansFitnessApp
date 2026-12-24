@@ -1,0 +1,2 @@
+HSPLcom/alderrhythm/app/**->**(**)**
+Lcom/alderrhythm/app/**;

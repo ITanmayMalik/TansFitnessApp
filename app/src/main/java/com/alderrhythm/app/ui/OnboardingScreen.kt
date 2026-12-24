@@ -564,7 +564,7 @@ internal fun OnboardingScreen(
 
         if (!WindowInsets.isImeVisible) Row(
             Modifier.fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = if (short) 6.dp else 12.dp),
+                .padding(horizontal = 24.dp, vertical = if (short) 8.dp else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

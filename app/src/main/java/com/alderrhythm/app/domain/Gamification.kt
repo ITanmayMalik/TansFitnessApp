@@ -220,7 +220,7 @@ object GamificationEngine {
             ),
             BadgeProgress(
                 BadgeId.FIVE_MIN_SPARK,
-                "5-Min Spark",
+                "Quick Spark",
                 "Complete a quick session",
                 unlocked = hasShortSession,
                 current = if (hasShortSession) 1 else 0,

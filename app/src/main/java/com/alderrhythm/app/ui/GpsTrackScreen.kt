@@ -252,7 +252,7 @@ internal fun GpsTrackScreen(
             Surface(Modifier.fillMaxSize()) {
                 Column(Modifier.safeDrawingPadding()) {
                     FlowRow(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
@@ -267,10 +267,10 @@ internal fun GpsTrackScreen(
                         FloatingRecenterButton(
                             visible = !follow || (!hasLocationPermission && livePosition == null),
                             onClick = ::recenter,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 42.dp),
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 42.dp),
                         )
                     }
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(locationMessage ?: statusText, style = MaterialTheme.typography.bodyMedium)
                         Button(
                             onClick = ::toggleRecording, enabled = !busy && draft.status != GpsStatus.STARTING,
@@ -298,7 +298,7 @@ internal fun GpsTrackScreen(
             FloatingRecenterButton(
                 visible = !follow || (!hasLocationPermission && livePosition == null),
                 onClick = ::recenter,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 42.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 42.dp),
             )
         }
     }
