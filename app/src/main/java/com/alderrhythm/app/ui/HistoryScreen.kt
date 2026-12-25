@@ -48,7 +48,7 @@ internal fun HistoryScreen(
                     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = MaterialTheme.shapes.large) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(workout.title, style = MaterialTheme.typography.titleMedium)
+                            Text(workout.title, style = MaterialTheme.typography.titleMedium, translate = workout.title == workout.kind.label)
                             Text("${formatClock(workout.durationSeconds)} · ${"%.2f".format(workout.distanceMeters / 1000)} km")
                         }
                     }

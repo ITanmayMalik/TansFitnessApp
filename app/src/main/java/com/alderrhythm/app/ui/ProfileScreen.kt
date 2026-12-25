@@ -3,6 +3,8 @@ package com.alderrhythm.app.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.alderrhythm.app.i18n.AppLanguage
+import com.alderrhythm.app.i18n.LanguageChoice
 import com.alderrhythm.app.engine.difficultyPreset
 import com.alderrhythm.app.engine.suggestedLevel
 import kotlinx.coroutines.launch
@@ -140,7 +142,7 @@ internal fun ProfileScreen(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 ProfileAvatar(photo, Modifier.size(64.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name.ifBlank { "Your profile" }, style = MaterialTheme.typography.titleLarge)
+                    Text(name.ifBlank { "Your profile" }, translate = name.isBlank(), style = MaterialTheme.typography.titleLarge)
                     Text("Tan's Fitness App", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -185,7 +187,7 @@ internal fun ProfileScreen(
                 ProfileMenuRow("Health & comfort", "Life stage, experience & joint preferences") { section = "Health & joint comfort" }
             }
             ProfilePanel("App", compact = true) {
-                ProfileMenuRow("Appearance", "Light, dark or system theme") { section = "App settings" }
+                ProfileMenuRow("Appearance & language", "Theme and app language") { section = "App settings" }
                 HorizontalDivider()
                 ProfileMenuRow("Local backups", "Export or restore your data") { section = "Local backups" }
             }
@@ -600,6 +602,22 @@ internal fun ProfileScreen(
                     SelectionChip(
                         selected = themeMode == mode,
                         onClick = { onThemeModeChange(mode) },
+                        label = { Text(label) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+
+            Text("Language", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    LanguageChoice.PHONE to "Same as phone",
+                    LanguageChoice.ENGLISH to "English",
+                    LanguageChoice.HINGLISH to "Hinglish",
+                ).forEach { (language, label) ->
+                    SelectionChip(
+                        selected = AppLanguage.choice == language,
+                        onClick = { AppLanguage.choose(context, language) },
                         label = { Text(label) },
                         modifier = Modifier.heightIn(min = 48.dp),
                     )

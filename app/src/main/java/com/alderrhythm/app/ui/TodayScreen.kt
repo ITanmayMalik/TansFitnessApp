@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import com.alderrhythm.app.i18n.AppLanguage
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -46,7 +47,6 @@ import com.alderrhythm.app.engine.sessionPhase
 import com.alderrhythm.app.engine.targetMusclesLabel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 internal fun TodayScreen(
@@ -63,7 +63,7 @@ internal fun TodayScreen(
     val profile = state.profile ?: return
     val today = rememberToday()
     val todayIso = remember(today) { today.toString() }
-    val dateLabel = remember(today) { today.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())) }
+    val dateLabel = remember(today) { today.format(DateTimeFormatter.ofPattern("EEE, d MMM", AppLanguage.locale)) }
     val points = remember(state, today) { GamificationEngine.pointsSummary(state, today) }
     val todayLog = state.dailyLogs[todayIso] ?: DailyWellnessLog(todayIso, stepGoal = state.stepGoal)
     val stepGoal = state.stepGoal.coerceAtLeast(1)
@@ -151,8 +151,8 @@ internal fun TodayScreen(
             activeDraft != null -> "${activeDraft.sets.size} ${if (activeDraft.sets.size == 1) "set" else "sets"} logged · Ready to resume"
             nextToday != null -> "${nextToday.minutes} min · ${nextToday.exercises.size} exercises" +
                 if (todayDay.sessions.size > 1) " · session ${todayDay.sessions.indexOf(nextToday) + 1} of ${todayDay.sessions.size}" else ""
-            todayDay.isRest -> nextWorkoutDay?.let { "Recover well. Next workout: ${it.date.format(DateTimeFormatter.ofPattern("EEEE", Locale.getDefault()))}" } ?: "Recover well"
-            else -> "Great work. Your next workout is ${nextWorkoutDay?.date?.format(DateTimeFormatter.ofPattern("EEEE", Locale.getDefault())) ?: "coming up"}."
+            todayDay.isRest -> nextWorkoutDay?.let { "Recover well. Next workout: ${it.date.format(DateTimeFormatter.ofPattern("EEEE", AppLanguage.locale))}" } ?: "Recover well"
+            else -> "Great work. Your next workout is ${nextWorkoutDay?.date?.format(DateTimeFormatter.ofPattern("EEEE", AppLanguage.locale)) ?: "coming up"}."
         }
         val heroExercise = (activeDraft?.plan ?: nextToday ?: nextWorkoutDay?.sessions?.firstOrNull())?.exercises?.getOrNull(1)
             ?: (activeDraft?.plan ?: nextToday ?: nextWorkoutDay?.sessions?.firstOrNull())?.exercises?.firstOrNull()
@@ -255,7 +255,7 @@ internal fun TodayScreen(
                     Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.width(54.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                day.date.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())),
+                                day.date.format(DateTimeFormatter.ofPattern("EEE", AppLanguage.locale)),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (!isToday && isRest) restAccent else MaterialTheme.colorScheme.primary,
                             )

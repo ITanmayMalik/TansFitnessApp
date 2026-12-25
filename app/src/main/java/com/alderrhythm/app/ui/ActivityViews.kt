@@ -1,5 +1,7 @@
 package com.alderrhythm.app.ui
 
+import com.alderrhythm.app.i18n.AppLanguage
+import com.alderrhythm.app.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -71,7 +73,7 @@ internal fun TrainingCalendar(state: FitnessState) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { offset-- }) { RhythmIcon(RhythmSymbol.BACK) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), style = MaterialTheme.typography.titleMedium)
+                    Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", AppLanguage.locale)), style = MaterialTheme.typography.titleMedium)
                     Text(
                         "$monthActiveCount active day${if (monthActiveCount == 1) "" else "s"}",
                         style = MaterialTheme.typography.bodySmall,
@@ -107,7 +109,7 @@ internal fun TrainingCalendar(state: FitnessState) {
                             Surface(
                                 onClick = { selected = date.toString() },
                                 modifier = Modifier.weight(1f).heightIn(min = 46.dp).aspectRatio(0.84f)
-                                    .semantics { contentDescription = "$date, $dayStatus" },
+                                    .semantics { contentDescription = tr("$date, $dayStatus") },
                                 shape = RoundedCornerShape(12.dp),
                                 color = when {
                                     done -> completedColor
@@ -152,7 +154,7 @@ internal fun TrainingCalendar(state: FitnessState) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE, MMM d")), style = MaterialTheme.typography.titleSmall)
+                Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE, MMM d", AppLanguage.locale)), style = MaterialTheme.typography.titleSmall)
                 val selectedDone = selectedDay in completed
                 val selectedPlanned = isPlanned(selectedDay)
                 Surface(
@@ -206,7 +208,7 @@ internal fun TrainingCalendar(state: FitnessState) {
             }
             if (workouts.isNotEmpty() || routes.isNotEmpty()) {
                 workouts.forEach { Text(it.plan.title, style = MaterialTheme.typography.bodyMedium) }
-                routes.forEach { Text(it.title, style = MaterialTheme.typography.bodyMedium) }
+                routes.forEach { Text(it.title, style = MaterialTheme.typography.bodyMedium, translate = it.title == it.kind.label) }
             } else {
                 Text(
                     if (isPlanned(selectedDay)) "Scheduled workout" else "Rest & recovery",

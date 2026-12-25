@@ -6,6 +6,7 @@ import com.alderrhythm.app.coach.CoachCatalog
 import com.alderrhythm.app.data.LocalFitnessRepository
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.ExerciseDifficultyCatalog
+import com.alderrhythm.app.i18n.AppLanguage
 import com.alderrhythm.app.ui.preloadVideoDemoCatalog
 import com.alderrhythm.app.ui.warmMapAssets
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,7 @@ class AlderRhythmApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.load(this)
         // Pre-warm catalogs and local map assets off the main thread for instant tab switching.
         backgroundScope.launch {
             // The first screen needs these two; the reference library is only for Workouts.

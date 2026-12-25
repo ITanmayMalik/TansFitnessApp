@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import com.alderrhythm.app.i18n.tr
 import com.alderrhythm.app.data.trainingInputs
 import com.alderrhythm.app.engine.difficultyPreset
 import java.time.LocalDate
@@ -121,7 +122,7 @@ private fun AlderNavigation(
             } finally {
                 busy = false
             }
-            message?.let { messages.showSnackbar(it) }
+            message?.let { messages.showSnackbar(tr(it)) }
         }
     }
 
@@ -384,7 +385,7 @@ private fun AlderNavigation(
                             val current = latestState.value
                             val plan = current.profile?.let { engine.session(it, day, checkIn, current.history) }
                             if (plan == null) {
-                                scope.launch { messages.showSnackbar("Take a rest day if joint pain is high. If symptoms persist, check with your clinician.") }
+                                scope.launch { messages.showSnackbar(tr("Take a rest day if joint pain is high. If symptoms persist, check with your clinician.")) }
                             } else {
                                 pendingCheckIn = checkIn
                                 controller.navigate(Routes.preview(day)) { launchSingleTop = true }

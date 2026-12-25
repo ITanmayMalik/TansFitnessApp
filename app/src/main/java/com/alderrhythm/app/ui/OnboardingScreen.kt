@@ -1,5 +1,9 @@
 package com.alderrhythm.app.ui
 
+import com.alderrhythm.app.i18n.AppLanguage
+import com.alderrhythm.app.i18n.LanguageChoice
+import com.alderrhythm.app.i18n.tr
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -250,6 +254,7 @@ internal fun OnboardingScreen(
         if (step == from && !busy) advanceNow()
     }
 
+    val context = LocalContext.current
     BackHandler(enabled = index > 0) { back() }
     val short = isShortScreen()
     val sideways = isShortLandscape()
@@ -268,7 +273,7 @@ internal fun OnboardingScreen(
                     .padding(horizontal = 8.dp)
                     .height(8.dp)
                     .clip(CircleShape)
-                    .semantics { contentDescription = if (last) "Review your answers" else "Question ${index + 1} of ${steps.size - 1}" },
+                    .semantics { contentDescription = tr(if (last) "Review your answers" else "Question ${index + 1} of ${steps.size - 1}") },
                 color = PumpCoral,
                 trackColor = MaterialTheme.colorScheme.primaryContainer,
             )
@@ -278,7 +283,7 @@ internal fun OnboardingScreen(
                 if (index > 0) {
                     IconButton(
                         onClick = { back() },
-                        modifier = Modifier.semantics { contentDescription = "Back" },
+                        modifier = Modifier.semantics { contentDescription = tr("Go back") },
                     ) { RhythmIcon(RhythmSymbol.BACK) }
                 }
                 if (sideways) progressBar(Modifier.weight(1f)) else Text(
@@ -288,6 +293,11 @@ internal fun OnboardingScreen(
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp).clearAndSetSemantics { },
                 )
                 if (!isRevisit && index == 0) {
+                    val hinglish = AppLanguage.isHinglish
+                    TextButton(
+                        onClick = { AppLanguage.choose(context, if (hinglish) LanguageChoice.ENGLISH else LanguageChoice.HINGLISH) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(if (hinglish) "English" else "Hinglish") }
                     TextButton(onClick = onImport, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import backup") }
                 }
                 if (onCancel != null) {

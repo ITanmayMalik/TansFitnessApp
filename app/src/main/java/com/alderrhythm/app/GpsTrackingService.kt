@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
+import com.alderrhythm.app.i18n.tr
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -249,7 +250,7 @@ class GpsTrackingService : Service() {
 
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "GPS tracking", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, tr("GPS tracking"), NotificationManager.IMPORTANCE_LOW),
         )
         val openApp = PendingIntent.getActivity(
             this, 243, Intent(this, MainActivity::class.java)
@@ -265,11 +266,11 @@ class GpsTrackingService : Service() {
         val title = "Recording " + recording.state.value.kind.label.lowercase() + " with GPS"
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle(title)
+            .setContentTitle(tr(title))
             .setContentIntent(openApp)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Pause", pause).build())
+            .addAction(Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause), tr("Pause"), pause).build())
             .build()
     }
 

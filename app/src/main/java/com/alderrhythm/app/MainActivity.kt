@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import com.alderrhythm.app.i18n.AppLanguage
 import com.alderrhythm.app.ui.AlderRhythmApp
 
 internal const val ACTION_OPEN_GPS = "com.alderrhythm.app.OPEN_GPS"
@@ -28,6 +29,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Again here, because the phone's language can change while the app is open.
+        AppLanguage.load(this)
         handleGpsIntent(intent)
         val app = application as AlderRhythmApplication
         setContent {
