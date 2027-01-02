@@ -243,6 +243,24 @@ internal fun TodayScreen(
                 }
             }
         }
+        // The next training days, each opening to exactly what is in it.
+        val upcoming = WeekSchedule.week(profile, displayPlan.days, today.plusDays(1))
+            .flatMap { day -> day.sessions.map { day.date to it } }.take(UPCOMING_SHOWN)
+        if (upcoming.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                SectionHeader("Upcoming plans")
+                upcoming.forEach { (date, session) ->
+                    AppCard(onClick = { overviewIndex = session.dayIndex; overviewDate = date.toString() }) {
+                        Text(date.format(DateTimeFormatter.ofPattern("EEEE, d MMM", AppLanguage.locale)),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                            translate = false)
+                        Text(session.title, style = MaterialTheme.typography.titleMedium)
+                        Text("${session.overviewMinutes(LocalRestPreference.current)} min · ${session.exercises.size} exercises",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
         AppCard {
             SectionHeader("Steps", trailing = {
                 TextButton(onClick = { stepsInput = todayLog.steps.toString(); showStepsDialog = true }) { Text("Edit") }
@@ -328,6 +346,8 @@ private fun PastActivityDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+private const val UPCOMING_SHOWN = 3
 
 private val pastActivities = listOf(
     "Yoga" to Focus.MOBILITY,

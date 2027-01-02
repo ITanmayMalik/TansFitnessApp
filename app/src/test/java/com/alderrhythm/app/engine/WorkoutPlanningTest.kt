@@ -14,6 +14,14 @@ class WorkoutPlanningTest {
             bands = BandStrength.entries.toSet(), dumbbells = (1..15).map { WeightStock(it * 1000, 2) }))
     private val chosen = setOf(MuscleGroup.CHEST, MuscleGroup.BICEPS, MuscleGroup.CALVES)
 
+    @Test fun newChestDayRunsEveryWarmUpAndCoolDownMoveOnce() {
+        val quick = guidedQuickWorkouts.first { it.title == "Chest Day" }
+        val plan = requireNotNull(engine.buildGuidedSession(quick, profile, emptyList()))
+        val support = plan.exercises.filter { plannableMovementById(it.exercise.id)!!.role != MovementRole.MAIN }
+        assertTrue(support.isNotEmpty())
+        assertEquals(emptyList<String>(), support.filter { it.sets != 1 }.map { it.exercise.id })
+    }
+
     @Test fun startingWeightsRespectAgeKnownLiftsPairsAndHomeGymSettings() {
         val p = profile.copy(experience = Experience.NEW, difficulty = 1,
             personal = PersonalDetails(bodyWeightGrams = 50000, ageYears = 40))

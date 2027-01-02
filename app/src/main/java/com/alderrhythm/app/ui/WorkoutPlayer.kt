@@ -266,6 +266,8 @@ internal fun SetRows(
     onWeight: () -> Unit,
     /** Opens a logged set (by its number within this exercise) to correct or remove it. */
     onEdit: (Int) -> Unit,
+    /** Shown right under the current set, so it is never the part cut off at the bottom of the panel. */
+    belowCurrent: @Composable () -> Unit = {},
 ) {
     val timed = rx.exercise.targetUnit == TargetUnit.SECONDS
     val step = if (timed) 5 else 1
@@ -317,6 +319,7 @@ internal fun SetRows(
                     }
                 }
             }
+            if (current) belowCurrent()
         }
     }
 }

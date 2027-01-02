@@ -617,8 +617,11 @@ internal fun WorkoutScreen(
                 onAmount = ::changeAmount,
                 onWeight = { showLoads = true },
                 onEdit = { editing = it },
+                belowCurrent = {
+                    // Effort is not asked for warm-ups and cool-downs: it never changes their plan.
+                    if (working && ready && cuePhase(rx.exercise) == CuePhase.MAIN) FeltRow(felt) { felt = it }
+                },
             )
-            if (working && ready) FeltRow(felt) { felt = it }
             ExerciseStrip(w, slot, reducedMotion, ::goTo)
             PlayerActions {
                 TextButton(onClick = { showAdjust = true }, enabled = !busy && !allDone) { Text("Adjust today") }
