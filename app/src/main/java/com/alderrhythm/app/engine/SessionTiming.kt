@@ -31,7 +31,7 @@ internal fun List<Prescription>.plannedSeconds(): Int =
     sumOf { it.plannedSeconds() } - (lastOrNull()?.changeoverSeconds() ?: 0)
 
 /** Sets that were deliberately kept low (easier day, last time was hard, or an older beginner) are never added to. */
-private fun Prescription.setLimit(profile: Profile, lighter: Boolean): Int = when {
+internal fun Prescription.setLimit(profile: Profile, lighter: Boolean): Int = when {
     exercise.focus == Focus.CARDIO -> 1
     exercise.focus in strengthFocus && (lighter || sets == 1 && maximum <= 6 || profile.startingAgeAdjustment() > 0.0) -> sets
     lighter -> 2

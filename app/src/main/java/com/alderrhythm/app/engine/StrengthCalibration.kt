@@ -37,11 +37,14 @@ internal fun Profile.estimatedMaxGrams(exerciseId: String): Double? {
     val bodyWeight = personal.bodyWeightGrams ?: return null
     if (ExerciseDifficultyCatalog.find(exerciseId)?.type != ScalingType.WEIGHTED) return null
     val movement = plannableMovementById(exerciseId)
+    val station = movement?.machine == Machine.HOME_GYM
     val lowerCompound = exerciseId == "Barbell_Squat" || (movement?.exercise?.focus == Focus.LOWER_BODY &&
-        exerciseId != "standing-calf-raise")
+        exerciseId != "standing-calf-raise" && !(station && movement.exercise.isIsolation()))
     val horizontalPress = exerciseId.contains("bench", ignoreCase = true) ||
-        exerciseId == "dumbbell-floor"
+        exerciseId == "dumbbell-floor" || exerciseId in setOf("home-gym-chest-press", "home-gym-paused-press")
     val upperCompound = horizontalPress || exerciseId in setOf(
+        "home-gym-lat-pulldown", "home-gym-close-grip-pulldown", "home-gym-underhand-pulldown",
+        "home-gym-seated-row", "home-gym-wide-row", "home-gym-underhand-row", "home-gym-high-row",
         "Standing_Military_Press", "overhead-press", "standing-press",
         "dumbbell-row", "one-arm-standing-row", "band-row", "band-press",
         "Arnold_Dumbbell_Press", "Close-Grip_Dumbbell_Press", "Bent_Over_Two-Dumbbell_Row", "Bent_Over_Barbell_Row",
@@ -64,7 +67,8 @@ internal fun Profile.estimatedMaxGrams(exerciseId: String): Double? {
         }
     }
     // One leg does most of the work here, so the first weight is far below a two-legged lift.
-    val singleLeg = exerciseId in setOf("Dumbbell_Lunges", "bulgarian-split-squat")
+    val singleLeg = exerciseId in setOf("Dumbbell_Lunges", "bulgarian-split-squat", "home-gym-front-lunge",
+        "home-gym-split-squat", "home-gym-side-lunge")
     return bodyWeight * ratio * (if (singleLeg) 0.3 else 1.0)
 }
 

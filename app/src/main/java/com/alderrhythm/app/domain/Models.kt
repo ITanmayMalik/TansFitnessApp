@@ -136,11 +136,15 @@ data class Profile(
 enum class Severity { NONE, MILD, MODERATE, HIGH }
 
 @Serializable
+enum class WorkoutAdjustment { EASIER, HARDER, LIGHTER_MORE_REPS, HEAVIER_FEWER_REPS }
+
+@Serializable
 data class CheckIn(
     val sleep: Severity = Severity.NONE,
     val lowEnergy: Severity = Severity.NONE,
     val hotFlashes: Severity = Severity.NONE,
     val jointPain: Severity = Severity.NONE,
+    val adjustment: WorkoutAdjustment? = null,
 )
 
 @Serializable
@@ -190,7 +194,7 @@ data class Prescription(
     val maximum: Int,
     val tempo: String? = null,
     val loadDifficultyAdjustment: Double = 0.0,
-    /** Rest after each set when the plan needs it shorter than the user's own rest time. */
+    /** Prescribed rest between sets, independent of the fallback timer setting. */
     val restSeconds: Int? = null,
 )
 
@@ -204,6 +208,9 @@ data class SessionPlan(
     val guidedId: String? = null,
     val plannedDifficulty: Double? = null,
     val difficultyTarget: Double? = null,
+    /** Stable muscle keys and original inputs for revalidation at start. */
+    val customMuscles: Set<String> = emptySet(),
+    val initialCheckIn: CheckIn = CheckIn(),
 )
 
 data class WeeklyPlan(

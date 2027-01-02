@@ -22,7 +22,7 @@ internal fun Profile.rememberLoad(exerciseId: String, before: Load, chosen: Load
 )
 internal fun Prescription.withPreferredLoad(profile: Profile): Prescription {
     val preferred = profile.preferredLoads["exercise:${exercise.id}"]
-        ?: profile.preferredLoads[load.preferenceKey()]
+        ?: profile.preferredLoads[load.preferenceKey()]?.takeUnless { load.machine == Machine.HOME_GYM }
         ?: return this
     if (preferred !in loadOptions) return this
     if (preferred == load) return this

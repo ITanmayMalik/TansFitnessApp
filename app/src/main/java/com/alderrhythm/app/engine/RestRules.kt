@@ -18,7 +18,7 @@ private val isolationWords = listOf(
 )
 
 /** Single-joint moves, told apart by their stable id. */
-private fun Exercise.isIsolation(): Boolean {
+internal fun Exercise.isIsolation(): Boolean {
     val key = id.lowercase().replace('_', '-')
     return "step-up" !in key && isolationWords.any { it in key }
 }

@@ -1,5 +1,8 @@
 package com.alderrhythm.app.data
 
+import com.alderrhythm.app.engine.adjusted
+import com.alderrhythm.app.engine.MuscleGroup
+import com.alderrhythm.app.engine.withRest
 import com.alderrhythm.app.engine.rememberLoad
 import com.alderrhythm.app.engine.ratedExerciseIds
 import com.alderrhythm.app.engine.exercisePreferenceId
@@ -143,8 +146,14 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
                         putWorkout(draft.finish(endedEarly = true))
                     } else {
                         val guided = guidedQuickWorkouts.firstOrNull { it.id == draft.plan.guidedId || it.title == draft.plan.title }
-                        val refreshed = if (guided != null) engine.buildGuidedSession(guided, profile, current.history)
-                            else engine.session(profile, draft.plan.dayIndex, draft.checkIn, current.history)
+                        val refreshed = when {
+                            draft.plan.customMuscles.isNotEmpty() -> engine.customWorkout(
+                                profile, draft.plan.customMuscles.mapNotNull(MuscleGroup::fromKey).toSet(),
+                                draft.plan.minutes, current.history, draft.checkIn,
+                            ).plan
+                            guided != null -> engine.buildGuidedSession(guided, profile, current.history, draft.checkIn)
+                            else -> engine.session(profile, draft.plan.dayIndex, draft.checkIn, current.history)
+                        }
                         if (refreshed != null) putWorkout(draft.copy(plan = refreshed, skippedSlots = emptySet()))
                         else records.delete(workoutKey(draft.id))
                     }
@@ -234,20 +243,24 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         val current = records.snapshot().toFitnessState()
         check(current.draft == null) { "Finish the active workout before starting another." }
         val currentPlan = current.validateGuidedPlan(plan, engine)
-        Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), currentPlan, CheckIn()).also { putWorkout(it) }
+        Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), currentPlan, currentPlan.initialCheckIn).also { putWorkout(it) }
     }
 
     override suspend fun startRestorativeSession(): Workout = database.withTransaction {
         val current = records.snapshot().toFitnessState()
         check(current.draft == null) { "Finish the active workout before starting another." }
         val profile = checkNotNull(current.profile) { "Save your profile before starting a workout." }
+        check(!profile.health.requiresCardiovascularClearance())
         val circles = movements.first { it.exercise.id == "arm-circles" }
-        val stretch = movements.first { it.exercise.id == "cooldown-stretch" }.exercise
+        val stretch = movements.first { it.exercise.id == "cooldown-stretch" }
         val items = buildList {
             if (circles.joints.none { it in profile.health.painfulJoints }) {
                 add(Prescription(circles.exercise, Load(), listOf(Load()), 1, 45, 60))
             }
-            add(Prescription(stretch, Load(), listOf(Load()), 1, 60, 120))
+            if (stretch.joints.none { it in profile.health.painfulJoints }) {
+                add(Prescription(stretch.exercise, Load(), listOf(Load()), 1, 60, 120))
+            }
+            check(isNotEmpty())
         }
         val plan = SessionPlan(
             dayIndex = 0,
@@ -326,6 +339,14 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         }
     }
 
+    override suspend fun adjustWorkout(workoutId: String, adjustment: WorkoutAdjustment) {
+        database.withTransaction {
+            val state = records.snapshot().toFitnessState()
+            val workout = state.activeWorkout(workoutId)
+            putWorkout(workout.adjusted(checkNotNull(state.profile), adjustment))
+        }
+    }
+
     override suspend fun updateWorkoutLoad(workoutId: String, slot: Int, expectedExerciseId: String, load: Load) {
         database.withTransaction {
             val current = records.snapshot().toFitnessState()
@@ -336,16 +357,9 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             }
             val profile = requireNotNull(current.profile).rememberLoad(rx.exercise.id, rx.load, load)
             validateProfile(profile)
-            val guided = guidedQuickWorkouts.firstOrNull { it.id == workout.plan.guidedId }
-            val refreshed = if (guided != null) engine.buildGuidedSession(guided, profile, current.history)
-                else engine.session(profile, workout.plan.dayIndex, workout.checkIn, current.history)
+            // A weight edit must not regenerate the remaining sets or undo a feeling adjustment.
             val revised = workout.plan.exercises.mapIndexed { index, existing ->
-                if (index < slot || workout.sets.any { it.slot == index }) {
-                    if (index == slot) existing.withPreferredLoad(profile) else existing
-                } else {
-                    val updated = if (index > slot) refreshed?.exercises?.firstOrNull { it.exercise.id == existing.exercise.id } else null
-                    (updated ?: existing).withPreferredLoad(profile)
-                }
+                if (index == slot) profile.withRest(existing.withPreferredLoad(profile)) else existing
             }
             records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile)))
             val plan = workout.plan.copy(exercises = revised)
@@ -571,8 +585,12 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
 }
 
 private fun List<FitnessRecord>.toFitnessState(): FitnessState {
-    val profile = firstOrNull { it.key == profileKey }?.let { fitnessJson.decodeFromString<Profile>(it.json) }
-    val workouts = filter { it.key.startsWith("workout/") }.map { fitnessJson.decodeFromString<Workout>(it.json) }
+    val profile = firstOrNull { it.key == profileKey }?.let {
+        runCatching { fitnessJson.decodeFromString<Profile>(it.json) }.getOrNull()
+    }
+    val workouts = filter { it.key.startsWith("workout/") }.mapNotNull {
+        runCatching { fitnessJson.decodeFromString<Workout>(it.json) }.getOrNull()
+    }
     val gps = filter { it.key.startsWith("gps/") }.mapNotNull {
         runCatching { fitnessJson.decodeFromString<GpsSession>(it.json) }.getOrNull()
     }.sortedByDescending { it.startedAt }
@@ -611,9 +629,17 @@ internal fun FitnessState.validateGuidedPlan(requested: SessionPlan, engine: Ald
     check(!profile.health.requiresCardiovascularClearance()) {
         "Get clinician clearance before starting a guided workout, then update your profile."
     }
+    val checkIn = requested.initialCheckIn
+    require(checkIn.jointPain != Severity.HIGH)
+    if (requested.customMuscles.isNotEmpty()) {
+        val chosen = requested.customMuscles.mapNotNull(MuscleGroup::fromKey).toSet()
+        val regenerated = engine.customWorkout(profile, chosen, requested.minutes, history, checkIn).plan
+        require(regenerated == requested)
+        return requested
+    }
     val currentPlan = guidedQuickWorkouts.asSequence()
         .filter { it.title == requested.title }
-        .mapNotNull { engine.buildGuidedSession(it, profile, history) }
+        .mapNotNull { engine.buildGuidedSession(it, profile, history, checkIn) }
         .firstOrNull { it == requested }
     return requireNotNull(currentPlan) { "This guided workout is no longer available for your current selections." }
 }

@@ -183,7 +183,8 @@ private fun validateWorkout(workout: Workout) {
         "The backup has an invalid planned difficulty."
     }
     require(plan.dayIndex in 0..13 && plan.title.isNotBlank() && plan.title.length <= 256 &&
-        plan.minutes in 3..120 && plan.exercises.size in 1..12) { "The backup has an invalid workout plan." }
+        plan.minutes in 3..120 && plan.exercises.size in 1..(if (plan.customMuscles.isEmpty()) 12 else 24) &&
+        plan.customMuscles.size <= 24 && plan.customMuscles.all { it.length in 1..64 }) { "The backup has an invalid workout plan." }
     require(workout.skippedSlots.all { it in plan.exercises.indices }) { "The backup has an invalid skipped movement." }
     for (prescription in plan.exercises) {
         val (exercise, load, loads, sets, minimum, maximum, tempo) = prescription

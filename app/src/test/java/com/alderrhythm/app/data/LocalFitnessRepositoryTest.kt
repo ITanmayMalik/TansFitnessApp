@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.AlderPlanEngine
+import com.alderrhythm.app.engine.MuscleGroup
 import com.alderrhythm.app.engine.guidedQuickWorkouts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -43,6 +44,29 @@ class LocalFitnessRepositoryTest {
     private suspend fun refuses(what: String, block: suspend () -> Unit) {
         val failed = try { block(); false } catch (_: IllegalStateException) { true } catch (_: IllegalArgumentException) { true }
         assertTrue("$what should be refused", failed)
+    }
+
+    @Test fun customDraftRetainsSelectionCheckInAndAdjustedSetsAcrossReopen() = runBlocking {
+        repo.saveProfile(profile)
+        val checkIn = CheckIn(sleep = Severity.MILD)
+        val planned = requireNotNull(engine.customWorkout(
+            profile, setOf(MuscleGroup.CHEST), 25, checkIn = checkIn,
+        ).plan)
+        val started = repo.startCustomWorkout(planned)
+        assertEquals(checkIn, started.checkIn)
+        repo.saveProfile(profile.copy(daysPerWeek = 4))
+        val refreshed = state().draft!!
+        assertEquals(planned.customMuscles, refreshed.plan.customMuscles)
+        repo.beginWorkout(started.id)
+        logAll(refreshed, listOf(0))
+        val logged = state().draft!!
+        repo.adjustWorkout(started.id, WorkoutAdjustment.EASIER)
+        val adjusted = state().draft!!
+        assertEquals(logged.sets, adjusted.sets)
+        assertNotEquals(logged.plan.exercises, adjusted.plan.exercises)
+        repo = LocalFitnessRepository(ApplicationProvider.getApplicationContext(), engine)
+        assertEquals(adjusted, state().draft)
+        assertEquals(adjusted, decodeBackup(repo.exportBackup().contents).workouts.single())
     }
 
     @Test fun aFullWorkoutIsSavedWithPointsAndFeedback() = runBlocking {
