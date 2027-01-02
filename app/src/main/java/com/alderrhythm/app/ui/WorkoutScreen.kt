@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import android.media.AudioManager
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.alderrhythm.app.AlderRhythmApplication
 import com.alderrhythm.app.RestTimer
 import com.alderrhythm.app.audio.CuePhase
@@ -44,6 +48,10 @@ import kotlinx.coroutines.launch
 
 private const val GET_READY_SECONDS = 3
 private const val SWITCH_SIDES_SECONDS = 5
+/** Time to get back into position when the next round starts by itself. */
+private const val AUTO_READY_SECONDS = 5
+/** Effort 1..5 on the log's 1..10 scale. Only a 5 counts as a struggle. */
+private val LOGGED_EFFORT = intArrayOf(2, 4, 6, 7, 9)
 
 private fun cuePhase(exercise: Exercise): CuePhase = when (sessionPhase(exercise)) {
     SessionPhase.WARM_UP -> CuePhase.WARM_UP
@@ -189,15 +197,42 @@ internal fun WorkoutScreen(
     val overlayOpen = showSwap || showForm || showLoads || showOverview || showPreferences || showFeedback ||
         showAdjust || showHistory || showNote || editing >= 0
     val running = startKey == setKey && !overlayOpen && !paused
+    // The set that may follow a rest without another tap, and whether that rest has been seen running.
+    var armedKey by remember(w.id) { mutableStateOf<String?>(null) }
+    var armedRested by remember(w.id) { mutableStateOf(false) }
     // Opening anything over the player holds the clock until the user taps Resume.
     LaunchedEffect(overlayOpen) {
         if (overlayOpen) {
             startKey = null
             starting = false
+            armedKey = null
         }
     }
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val power = context.getSystemService(PowerManager::class.java)
+    val audio = context.getSystemService(AudioManager::class.java)
+    // Leaving the app holds everything. Locking the screen lets a set the user already started finish,
+    // but nothing new starts. Screens are not redrawn while stopped, so the timers re-read this state.
+    DisposableEffect(lifecycle, w.id) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                armedKey = null
+                starting = false
+                count = GET_READY_SECONDS
+                if (power?.isInteractive != false) {
+                    startKey = null
+                    browsing = true
+                    coach.stopReps()
+                }
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
     fun goTo(index: Int) {
+        armedKey = null
         startKey = null
         starting = false
         browsing = true
@@ -211,7 +246,7 @@ internal fun WorkoutScreen(
         startKey = null
         browsing = false
         // The log keeps effort on a 1..10 scale; nothing is reported unless the user chose it.
-        onSet(slot, loggedCount, rx.load, done, (felt * 2).takeIf { felt > 0 })
+        onSet(slot, loggedCount, rx.load, done, LOGGED_EFFORT.getOrNull(felt - 1))
         coach.setDone()
         val finishesSlot = loggedCount + 1 >= rx.sets
         if (finishesSlot) advanceFrom = slot
@@ -220,6 +255,15 @@ internal fun WorkoutScreen(
             timer.start(seconds)
             // Scheduled here as well as from the screen, which does not redraw while the phone is locked.
             coach.restDeadline(SystemClock.elapsedRealtime() + seconds * 1000L)
+            // Only with the app in front: the same move's next round, or a prompt to start a new move.
+            val upNext = if (finishesSlot) nextSlot else slot
+            if (upNext != null && (!finishesSlot || logged(upNext) == 0) && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                exercises[upNext].exercise.targetUnit == TargetUnit.SECONDS
+            ) {
+                val sets = if (finishesSlot) logged(upNext) else loggedCount + 1
+                armedRested = false
+                armedKey = "$upNext:$sets:${exercises[upNext].exercise.id}"
+            }
         }
         if (finishesSlot && nextSlot != null) {
             val next = exercises[nextSlot].exercise
@@ -243,11 +287,51 @@ internal fun WorkoutScreen(
         nextSlot?.let { activeSlot = it }
     }
 
+    // After the rest, the next round of a move the user started runs on its own with a short get-ready.
+    // A move not yet started always waits for Start, so nothing is logged for it by mistake.
+    // The rest timer starts a moment after the set is logged, so it must be seen running before it can end.
+    LaunchedEffect(armedKey, setKey, resting, paused, overlayOpen, busy) {
+        if (armedKey != setKey || paused || overlayOpen || busy) return@LaunchedEffect
+        if (resting) {
+            armedRested = true
+            return@LaunchedEffect
+        }
+        if (!armedRested || !working || !ready || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            return@LaunchedEffect
+        }
+        armedKey = null
+        if (loggedCount == 0) {
+            coach.announce("Tap Start when you are ready")
+        } else {
+            coach.announce("Get ready. Set ${loggedCount + 1}")
+            lead = AUTO_READY_SECONDS
+            browsing = false
+            startKey = setKey
+        }
+    }
+
     LaunchedEffect(slot, rx.exercise.id, rx.target(), loggedCount, working, running, busy, ready) {
         if (!isTimed || !working || !running || !ready || busy) return@LaunchedEffect
+        // Checked every second: a phone call or leaving the app holds the set, even with no redraw.
+        fun held(): Boolean {
+            val call = audio != null && audio.mode != AudioManager.MODE_NORMAL
+            if (call) startKey = null
+            return call || startKey != setKey
+        }
+        val directions = rx.exercise.directions.lowercase()
+        val halfwayCue = when {
+            sides > 1 || "halfway" !in directions -> null
+            "direction halfway" in directions && "sides" !in directions -> "Change direction"
+            else -> "Switch sides"
+        }
         while (true) {
-            while (lead > 0) { delay(1000L); lead -= 1 }
-            while (timedLeft > 0) { delay(1000L); timedLeft -= 1 }
+            while (lead > 0) { delay(1000L); if (held()) return@LaunchedEffect; lead -= 1 }
+            while (timedLeft > 0) {
+                delay(1000L)
+                if (held()) return@LaunchedEffect
+                timedLeft -= 1
+                if (halfwayCue != null && timedLeft == (edits[editKey] ?: rx.target()) / 2) coach.announce(halfwayCue)
+            }
             if (side >= sides) break
             side += 1
             lead = SWITCH_SIDES_SECONDS
@@ -283,8 +367,15 @@ internal fun WorkoutScreen(
             return@LaunchedEffect
         }
         val repSides = (rx.workSeconds() / (rx.target().coerceAtLeast(1) * 3)).coerceAtLeast(1)
+        // After an earlier set, say what is starting so counting never begins out of the blue.
+        val announceSet = w.sets.isNotEmpty()
+        if (announceSet) {
+            // A rest that is just starting cancels this first.
+            delay(800L)
+            coach.announce("Set ${loggedCount + 1}, start")
+        }
         repeat(repSides) { index ->
-            val leadIn = if (index == 0) CueScheduler.LEAD_IN_SECONDS else SWITCH_SIDES_SECONDS.toDouble()
+            val leadIn = if (index > 0 || announceSet) SWITCH_SIDES_SECONDS.toDouble() else CueScheduler.LEAD_IN_SECONDS
             coach.startReps(latestAmount, tempoSeconds, leadIn)
             delay(((leadIn + latestAmount * tempoSeconds) * 1000).toLong())
         }
@@ -307,6 +398,7 @@ internal fun WorkoutScreen(
         while (count > 0) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             delay(800L)
+            if (!starting) return@LaunchedEffect
             count -= 1
         }
         // The countdown just given stands in for the first timed move's get-ready.
@@ -340,6 +432,7 @@ internal fun WorkoutScreen(
     }
 
     fun pause() {
+        armedRested = false
         if (resting) {
             pausedRest = restRemaining.coerceAtLeast(1)
             timer.cancel()
@@ -413,7 +506,11 @@ internal fun WorkoutScreen(
     // A timed set that has not been started shows Start; a held one shows Resume.
     val untouched = side == 1 && lead == GET_READY_SECONDS && timedLeft >= amount
 
+    val demos by rememberVideoDemoCatalog()
+    val videoAspect = demos?.find(rx.exercise.id)?.takeUnless { it.portrait }?.let { 16f / 9f }
+
     PlayerLayout(
+        videoAspect = videoAspect,
         header = {
             PlayerHeader(
                 position = "${slot + 1}/${exercises.size}",

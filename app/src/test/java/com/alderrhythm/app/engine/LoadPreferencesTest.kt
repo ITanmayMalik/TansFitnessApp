@@ -22,6 +22,14 @@ class LoadPreferencesTest {
         val next = rx.copy(exercise = rx.exercise.copy(id = "dumbbell-row"))
         assertEquals(light, next.withPreferredLoad(profile).load)
     }
+    @Test fun aSavedWeightDoesNotUndoADeloadOrSpreadUpwards() {
+        val profile = Profile().rememberLoad(rx.exercise.id, light, heavy)
+        val eased = rx.copy(load = light, easedOff = true)
+        assertEquals(light, eased.withPreferredLoad(profile).load)
+        val other = rx.copy(exercise = rx.exercise.copy(id = "dumbbell-row"), load = light)
+        assertEquals(light, other.withPreferredLoad(profile).load)
+        assertEquals(heavy, rx.copy(load = light).withPreferredLoad(profile).load)
+    }
     @Test fun singleAndPairChoicesDoNotCross() {
         val profile = Profile().rememberLoad(rx.exercise.id, heavy, light)
         val pair = heavy.copy(pieces = 2)

@@ -47,17 +47,14 @@ internal fun WorkoutOverviewScreen(
             }
             WorkoutMuscles(plan)
             // A flowing vertical layout leaves room for translated labels and accessibility font sizes.
-            StatTile("${plan.overviewMinutes(restPreference)}", "Planned minutes", Modifier.fillMaxWidth())
-            StatTile("${plan.exercises.size}", "Exercises", Modifier.fillMaxWidth())
-            val effort = plan.exercises.maxOfOrNull { profile.effortFor(it) }
-            if (effort != null) {
-                EffortMeter(effort)
-                Text("Peak effort $effort out of 5", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                StatTile("${plan.overviewMinutes(restPreference)}", "Planned minutes", Modifier.weight(1f))
+                StatTile("${plan.exercises.size}", "Exercises", Modifier.weight(1f))
             }
-            PrimaryButton(startLabel, onStart,
-                enabled = !busy && startEnabled && plan.exercises.isNotEmpty())
+            val effort = plan.exercises.maxOfOrNull { profile.effortFor(it) }
+            if (effort != null) EffortMeter(effort)
+            if (startEnabled) PrimaryButton(startLabel, onStart, enabled = !busy && plan.exercises.isNotEmpty())
             if (busy) Text("Preparing your workout…")
-            if (!startEnabled) Text("Preview only. Return to Today to choose an available workout.")
             if (plan.exercises.isEmpty()) Text("No exercises are available for this session. Review your profile or choose another workout.")
         }
         if (plan.exercises.isEmpty()) return@Column

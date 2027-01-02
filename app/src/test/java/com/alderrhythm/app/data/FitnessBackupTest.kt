@@ -104,7 +104,8 @@ class FitnessBackupTest {
         val logs = plan.exercises.drop(1).mapIndexed { index, next ->
             SetLog(index + 1, next.exercise, next.load, next.minimum, 5, 111L + index)
         }
-        val completed = foreignDraft.copy(sets = listOf(set) + logs, finishedAt = 120)
+        // Finish after the last log, however many moves the plan now has.
+        val completed = foreignDraft.copy(sets = listOf(set) + logs, finishedAt = maxOf(120L, logs.maxOf { it.loggedAt }))
         val final = decodeBackup(encodeBackup(partial.copy(workouts = listOf(completed))))
         assertEquals(listOf(completed), workoutsToImport(FitnessState(history = listOf(archived)), final))
         val afterFinalSet = completed.copy(finishedAt = completed.sets.last().loggedAt, endedEarly = true)

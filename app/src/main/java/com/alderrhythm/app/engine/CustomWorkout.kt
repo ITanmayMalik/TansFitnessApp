@@ -80,7 +80,7 @@ internal fun fitCustom(
     // Absorb five-second rounding errors in the timed support drills before dropping any work.
     for (index in fitted.indices) {
         if (fitted.plannedSeconds() <= budget) break
-        if (index in warm.size until warm.size + desired.size) continue
+        if (plannableMovementById(fitted[index].exercise.id)?.role == MovementRole.MAIN) continue
         while (fitted.plannedSeconds() > budget && fitted[index].minimum > 15) {
             val seconds = fitted[index].minimum - 5
             fitted[index] = fitted[index].copy(minimum = seconds, maximum = seconds)

@@ -13,6 +13,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 import com.alderrhythm.app.domain.PAST_ACTIVITY_PREFIX
+import com.alderrhythm.app.domain.Profile
+import com.alderrhythm.app.domain.RESTORATIVE_TITLE
 import com.alderrhythm.app.domain.Prescription
 import com.alderrhythm.app.domain.SessionPhase
 import com.alderrhythm.app.domain.SessionPlan
@@ -26,7 +28,7 @@ import java.time.ZoneId
 /** Only completed scheduled sessions fulfil a calendar slot; quick workouts do not. */
 internal fun completedPlanDays(history: List<Workout>, date: LocalDate): Set<Int> {
     val zone = ZoneId.systemDefault()
-    val guidedTitles = guidedQuickWorkouts.mapTo(mutableSetOf()) { it.title }
+    val guidedTitles = guidedQuickWorkouts.mapTo(mutableSetOf(RESTORATIVE_TITLE)) { it.title }
     return history.filter { workout ->
         val finished = workout.finishedAt
         finished != null && !workout.endedEarly && workout.sets.isNotEmpty() &&
@@ -51,6 +53,12 @@ internal fun trainedStatus(history: List<Workout>, date: LocalDate): String? {
         else -> "Partly done"
     }
 }
+
+/** The first day the calendar reports on: the setup date, or for older profiles the first record. */
+internal fun statusSince(profile: Profile, history: List<Workout>, today: LocalDate): LocalDate =
+    profile.setupDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        ?: history.minOfOrNull { it.startedAt }?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
+        ?: today
 
 /** The user's rest preference in seconds, so every screen plans with the rests the player will run. */
 internal val LocalRestPreference = compositionLocalOf { 60 }

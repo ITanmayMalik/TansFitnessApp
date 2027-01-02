@@ -3,6 +3,7 @@ package com.alderrhythm.app.engine
 import com.alderrhythm.app.domain.*
 import kotlin.math.ln
 
+private fun Load.rank(): Int = grams ?: band?.ordinal ?: 0
 internal fun Load.preferenceKey() = "gear:$kind:$pieces:${machine ?: ""}"
 internal fun loadChangeDifficulty(before: Load, after: Load): Double {
     if (before.kind == LoadKind.BODYWEIGHT && after.kind != LoadKind.BODYWEIGHT) return 0.75
@@ -21,9 +22,12 @@ internal fun Profile.rememberLoad(exerciseId: String, before: Load, chosen: Load
     tweak = 0,
 )
 internal fun Prescription.withPreferredLoad(profile: Profile): Prescription {
+    // A weight picked for another exercise with the same gear is only ever borrowed to go lighter.
     val preferred = profile.preferredLoads["exercise:${exercise.id}"]
-        ?: profile.preferredLoads[load.preferenceKey()]?.takeUnless { load.machine == Machine.HOME_GYM }
+        ?: profile.preferredLoads[load.preferenceKey()]
+            ?.takeIf { load.machine != Machine.HOME_GYM && it.rank() < load.rank() }
         ?: return this
+    if (easedOff && preferred.rank() > load.rank()) return this
     if (preferred !in loadOptions) return this
     if (preferred == load) return this
     return copy(load = preferred,

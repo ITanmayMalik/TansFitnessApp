@@ -42,6 +42,7 @@ import com.alderrhythm.app.engine.guidedQuickWorkouts
 import com.alderrhythm.app.engine.movements
 import com.alderrhythm.app.engine.requiresCardiovascularClearance
 import java.io.IOException
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -159,7 +160,10 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
                     }
                 }
             }
-            records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile)))
+            // Setup run again builds a new profile, so the first setup date is carried over.
+            val setupDate = profile.setupDate ?: current.profile?.setupDate
+                ?: if (current.profile == null) LocalDate.now().toString() else null
+            records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile.copy(setupDate = setupDate))))
         }
     }
 
@@ -264,7 +268,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         }
         val plan = SessionPlan(
             dayIndex = 0,
-            title = "Gentle mobility & stretch",
+            title = RESTORATIVE_TITLE,
             minutes = 5,
             exercises = items,
             lighter = true,
@@ -397,7 +401,7 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
             validateProfile(profile)
             // A weight edit must not regenerate the remaining sets or undo a feeling adjustment.
             val revised = workout.plan.exercises.mapIndexed { index, existing ->
-                if (index == slot) profile.withRest(existing.withPreferredLoad(profile)) else existing
+                if (index == slot) profile.withRest(existing.copy(easedOff = false).withPreferredLoad(profile)) else existing
             }
             records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(profile)))
             val plan = workout.plan.copy(exercises = revised)
@@ -656,6 +660,7 @@ internal fun Profile.trainingInputs() = copy(
     hiddenWorkouts = emptySet(),
     exerciseNotes = emptyMap(),
     unit = WeightUnit.LB,
+    setupDate = null,
     personal = personal.copy(name = "", gender = "", photoJpegBase64 = null),
 )
 

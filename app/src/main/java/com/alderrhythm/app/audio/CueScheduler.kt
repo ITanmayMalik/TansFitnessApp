@@ -46,6 +46,9 @@ internal class CueScheduler(private val timer: CueTimer, private val say: (Cue) 
 
     fun nextUp(name: String) = say(Cue("Next up: $name"))
 
+    /** A short instruction that must be heard now, such as the get-ready before a set. */
+    fun announce(text: String) = say(Cue(text, urgent = true))
+
     fun switchSides() = say(Cue("Switch sides", urgent = true))
 
     fun setDone() {

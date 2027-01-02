@@ -65,7 +65,7 @@ class AlderPlanEngine : PlanEngine {
             return (fresh + exact).distinct().take(count).map { adjusted.withRest(prescribeTimedRole(it, 15 to 15)) }
         }
         return fitCustom(adjusted, chosen, duration, checkIn, options,
-            support(MovementRole.WARM_UP, warmUpCount(duration)), support(MovementRole.COOL_DOWN, 1))
+            support(MovementRole.WARM_UP, Int.MAX_VALUE), support(MovementRole.COOL_DOWN, Int.MAX_VALUE))
     }
 
     override fun weekly(profile: Profile, history: List<Workout>): WeeklyPlan {
@@ -118,7 +118,7 @@ class AlderPlanEngine : PlanEngine {
         }
         val minutes = profile.minutesPerSession.coerceIn(5, 120)
         val warmUps = pickRoleMovements(
-            adjusted, MovementRole.WARM_UP, warmUpCount(minutes),
+            adjusted, MovementRole.WARM_UP, ALL_SUPPORT,
             constraints, history, dayIndex, if (lighter) 30 to 45 else 45 to 60,
         )
         val mainExercises = Focus.entries.mapNotNull { focus ->
@@ -136,7 +136,7 @@ class AlderPlanEngine : PlanEngine {
                 ?.let { prescribe(adjusted, it, lighter) }
         }
         val coolDowns = pickRoleMovements(
-            adjusted, MovementRole.COOL_DOWN, 1,
+            adjusted, MovementRole.COOL_DOWN, ALL_SUPPORT,
             constraints, history, dayIndex, if (lighter) 20 to 30 else 25 to 35,
         )
         val main = fillMain(adjusted, mainExercises, MIN_MAIN_EXERCISES, anyFocus, constraints, history, lighter)
@@ -151,9 +151,6 @@ class AlderPlanEngine : PlanEngine {
             lighter,
         ).withPersonalSetup(adjusted)
     }
-
-    private fun warmUpCount(minutes: Int): Int =
-        if (minutes >= 15) 2 else 1
 
     /** Every workout has 6 main exercises, or 7 when there is time for one more. */
     private fun mainCount(minutes: Int, lighter: Boolean): Int = if (!lighter && minutes >= 40) 7 else MIN_MAIN_EXERCISES
@@ -213,7 +210,9 @@ class AlderPlanEngine : PlanEngine {
         if (pool.isEmpty() || count <= 0) return emptyList()
         val chosenIds = mutableSetOf<String>()
         val result = mutableListOf<Prescription>()
-        repeat(count) { idx ->
+        // A few moves stay out of the workout so each one can still be swapped.
+        val most = (pool.size - SPARE_SWAPS).coerceAtLeast(minOf(pool.size, 2))
+        repeat(minOf(count, most)) { idx ->
             val available = pool.filter { it.movement.exercise.id !in chosenIds }.leastRecent(history)
             if (available.isEmpty()) return@repeat
             val usual = if (idx == 0 && preferredFirstId != null) {
@@ -297,7 +296,7 @@ class AlderPlanEngine : PlanEngine {
         val targetMain = mainCount(minutes, lighter)
         val slots = template.take(targetMain)
         val warmUps = pickRoleMovements(
-            profile, MovementRole.WARM_UP, warmUpCount(minutes),
+            profile, MovementRole.WARM_UP, ALL_SUPPORT,
             constrained, history, dayIndex, if (lighter) 30 to 45 else 45 to 60,
         )
         val used = mutableSetOf<String>()
@@ -336,7 +335,7 @@ class AlderPlanEngine : PlanEngine {
         }
         main = fillMain(profile, main, targetMain, anyFocus, constrained, history, lighter).toMutableList()
         val coolDowns = pickRoleMovements(
-            profile, MovementRole.COOL_DOWN, 1,
+            profile, MovementRole.COOL_DOWN, ALL_SUPPORT,
             constrained, history, dayIndex, if (lighter) 20 to 30 else 25 to 35,
         )
         val planned = if (lighter) (minutes * 2 / 3).coerceAtLeast(5) else minutes
@@ -458,12 +457,13 @@ class AlderPlanEngine : PlanEngine {
             }
         }
         fun withRole(role: MovementRole) = built.filter { plannableMovementById(it.exercise.id)?.role == role }
-        val warmUps = withRole(MovementRole.WARM_UP).take(2).filterUnlessRecent(history).ifEmpty {
-            pickRoleMovements(planningProfile, MovementRole.WARM_UP, 1, constrained, history, dayIndex = 0, range = 30 to 45)
-        }
-        val coolDowns = withRole(MovementRole.COOL_DOWN).take(1).filterUnlessRecent(history).ifEmpty {
-            pickRoleMovements(planningProfile, MovementRole.COOL_DOWN, 1, constrained, history, dayIndex = 0, range = 25 to 45)
-        }
+        // The listed moves come first; others follow so each one runs a single round.
+        val warmUps = (withRole(MovementRole.WARM_UP).take(2).filterUnlessRecent(history) +
+            pickRoleMovements(planningProfile, MovementRole.WARM_UP, ALL_SUPPORT, constrained, history, dayIndex = 0, range = 30 to 45))
+            .distinctBy { it.exercise.id }
+        val coolDowns = (withRole(MovementRole.COOL_DOWN).take(1).filterUnlessRecent(history) +
+            pickRoleMovements(planningProfile, MovementRole.COOL_DOWN, ALL_SUPPORT, constrained, history, dayIndex = 0, range = 25 to 45))
+            .distinctBy { it.exercise.id }
         val main = fillMain(planningProfile, withRole(MovementRole.MAIN), mainCount(quick.minutes, false),
             quick.fillOrder(), constrained, history, lighter = false)
             .map { if (short) it.copy(sets = 1) else it }
@@ -503,11 +503,11 @@ class AlderPlanEngine : PlanEngine {
         if (full.isEmpty()) return null
         val warmupId = if (quick.category == "Legs") "glute-bridge" else "arm-circles"
         val warmUps = pickRoleMovements(
-            profile, MovementRole.WARM_UP, warmUpCount(quick.minutes),
+            profile, MovementRole.WARM_UP, ALL_SUPPORT,
             constrained, history, dayIndex = 0, range = 35 to 45, preferredFirstId = warmupId,
         )
         val coolDowns = pickRoleMovements(
-            profile, MovementRole.COOL_DOWN, 1,
+            profile, MovementRole.COOL_DOWN, ALL_SUPPORT,
             constrained, history, dayIndex = 0, range = 25 to 35,
         )
         return SessionPlan(0, quick.title, quick.minutes,
@@ -737,7 +737,8 @@ class AlderPlanEngine : PlanEngine {
                 Focus.BALANCE -> if (lighter) 10 to 15 else 15 to 25
                 else -> if (exercise.targetUnit == TargetUnit.SECONDS) 15 to 25 else 5 to 8
             }
-            return Prescription(exercise, preferredLoad(profile, candidate), loads, 1, minimum, maximum)
+            return Prescription(exercise, preferredLoad(profile, candidate), loads, 1, minimum, maximum,
+                easedOff = lighter)
         }
 
         val target = profile.sessionTarget()
@@ -759,22 +760,23 @@ class AlderPlanEngine : PlanEngine {
         val feedbackBoost = ((target - difficultyPreset(profile.level())) * 2.0).toInt().coerceIn(-2, 3)
         val base = Prescription(exercise, preferredLoad(profile, candidate), loads, setCount,
             (low + feedbackBoost).coerceAtLeast(4), (high + feedbackBoost).coerceAtLeast(6))
-        if (lighter) return base.copy(minimum = 4, maximum = 6)
+        if (lighter) return base.copy(minimum = 4, maximum = 6, easedOff = true)
 
         val (lastWorkout, sets, previousTarget) = exposures.firstOrNull() ?: return base
         val last = sets.last()
         val targetWasLowered = lastWorkout.plan.difficultyTarget?.let { target < it - 0.001 } == true
-        if (targetWasLowered && lastWorkout.feedback != 1) return base
         val struggled = lastWorkout.feedback == 1 || sets.any {
             it.effort >= 8 || it.amount < previousTarget.minimum
         }
+        if (targetWasLowered && lastWorkout.feedback != 1) return base.copy(easedOff = struggled)
         val priorIndex = loads.indexOf(last.load)
         if (priorIndex < 0) {
             val nearestLower = loads.lastOrNull { it.kind == last.load.kind && loadRank(it) <= loadRank(last.load) }
             val adjusted = base.copy(load = nearestLower ?: base.load)
-            return if (struggled) adjusted.copy(sets = 1, minimum = 4, maximum = 6) else adjusted
+            return if (struggled) adjusted.copy(sets = 1, minimum = 4, maximum = 6, easedOff = true) else adjusted
         }
-        if (struggled) return base.copy(load = loads[(priorIndex - 1).coerceAtLeast(0)], sets = 1, minimum = 4, maximum = 6)
+        if (struggled) return base.copy(load = loads[(priorIndex - 1).coerceAtLeast(0)], sets = 1, minimum = 4,
+            maximum = 6, easedOff = true)
         val steady = base.copy(
             load = last.load,
             sets = maxOf(base.sets, previousTarget.sets),
@@ -816,6 +818,8 @@ class AlderPlanEngine : PlanEngine {
 
     private companion object {
         const val MIN_MAIN_EXERCISES = 6
+        const val ALL_SUPPORT = Int.MAX_VALUE
+        const val SPARE_SWAPS = 3
         const val MIN_ALTERNATIVES = 3
         const val MAX_ALTERNATIVES = 5
         val strength = setOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL)
@@ -851,6 +855,8 @@ private fun availableLoads(movement: Movement, equipment: Equipment, constrained
             LoadKind.BODYWEIGHT -> true
             LoadKind.BAND -> load.band == BandStrength.EXTRA_LIGHT || load.band == BandStrength.LIGHT
             LoadKind.DUMBBELL, LoadKind.KETTLEBELL -> (load.grams ?: 0).toLong() * load.pieces <= 4_000
+            // The lightest plates of the home gym stay available; other machines do not.
+            LoadKind.MACHINE -> load.machine == Machine.HOME_GYM && (load.grams ?: Int.MAX_VALUE) <= 9_100
             else -> false
         }
     }.take(1)

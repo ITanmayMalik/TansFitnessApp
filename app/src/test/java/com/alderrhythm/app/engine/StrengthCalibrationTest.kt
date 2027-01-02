@@ -64,6 +64,42 @@ class StrengthCalibrationTest {
     }
 
     @Test
+    fun oneHandPressesAndRowsStartNoHeavierPerHandThanTwoHandOnes() {
+        val pairs = mapOf(
+            "dumbbell-floor" to "dumbbell-bench", "overhead-press" to "standing-press",
+            "dumbbell-row" to "standing-press", "one-arm-standing-row" to "standing-press",
+        )
+        for (experience in Experience.entries) {
+            val profile = Profile(experience = experience, personal = PersonalDetails(bodyWeightGrams = 70_000))
+            for ((single, double) in pairs) {
+                val oneHand = profile.estimatedMaxGrams(single)!!
+                val perHand = profile.estimatedMaxGrams(double)!! / 2
+                assertTrue("$single $experience $oneHand > $perHand", oneHand <= perHand + 0.01)
+                // The heaviest bell offered in one hand is no heavier than each of a pair.
+                for (grams in 1_000..60_000 step 500) {
+                    if (profile.relativeLoadAllowed(single, Load(LoadKind.DUMBBELL, grams), false)) {
+                        assertTrue("$single $experience $grams",
+                            profile.relativeLoadAllowed(double, Load(LoadKind.DUMBBELL, grams, 2), false))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aReturningUserIsNotHandedATwoHandWeightForAOneArmPress() {
+        val profile = Profile(
+            experience = Experience.RETURNING,
+            personal = PersonalDetails(bodyWeightGrams = 70_000),
+            equipment = Equipment(dumbbells = (2..30 step 2).map { WeightStock(it * 1_000, 2) }),
+        )
+        for (id in listOf("dumbbell-floor", "overhead-press", "one-arm-standing-row")) {
+            val load = AlderPlanEngine().suggestedLoad(profile, id)
+            assertTrue("$id $load", load == null || load.grams!! <= 14_000)
+        }
+    }
+
+    @Test
     fun reportedEffortCalibratesTheNextWorkoutWithoutChangingReportedMaxes() {
         val id = "barbell-bench"
         val exercise = requireNotNull(movementById(id)).exercise

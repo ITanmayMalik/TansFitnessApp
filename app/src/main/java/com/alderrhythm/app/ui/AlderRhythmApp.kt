@@ -298,6 +298,13 @@ private fun AlderNavigation(
                             }
                         },
                         onResume = { controller.navigate(Routes.WORKOUT) { launchSingleTop = true } },
+                        onRestorative = {
+                            submit {
+                                if (latestState.value.draft == null) autoStartId = repository.startRestorativeSession().id
+                                controller.navigate(Routes.WORKOUT) { launchSingleTop = true }
+                                null
+                            }
+                        },
                         onOpenTrack = { openTab(Routes.TRACK) },
                         onOpenCustomWorkout = { controller.navigate(Routes.custom()) { launchSingleTop = true } },
                         onOpenLibrary = { openTab(Routes.LIBRARY) },
@@ -417,7 +424,16 @@ private fun AlderNavigation(
                 val day = screen.arguments?.getInt("day") ?: 0
                 ScreenColumn {
                     SectionBack("Training plan") { controller.popBackStack() }
+                    val state = latestState.value
+                    val heavierAvailable = remember(state.profile, state.history, day) {
+                        state.profile?.let {
+                            val heavier = CheckIn(adjustment = WorkoutAdjustment.HEAVIER_FEWER_REPS)
+                            engine.session(it, day, heavier, state.history)?.exercises !=
+                                engine.session(it, day, CheckIn(), state.history)?.exercises
+                        } ?: true
+                    }
                     CheckInScreen(
+                        heavierAvailable = heavierAvailable,
                         onStart = { checkIn ->
                             val current = latestState.value
                             val plan = current.profile?.let { engine.session(it, day, checkIn, current.history) }

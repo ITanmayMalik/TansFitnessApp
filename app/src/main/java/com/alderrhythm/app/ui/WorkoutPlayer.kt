@@ -39,6 +39,8 @@ import java.text.DateFormat
 import java.util.Date
 
 private val VideoBackdrop = Color(0xFF111318)
+/** The play button and time bar under a clip. */
+private val VideoControlsHeight = 52.dp
 
 /**
  * The demo sits at the top and is never covered: controls scroll below it and the main action stays at the bottom.
@@ -52,6 +54,8 @@ internal fun PlayerLayout(
     /** One line that stays above the dock whatever the panel is scrolled to. */
     pinned: @Composable () -> Unit,
     dock: @Composable () -> Unit,
+    /** Width over height of the clip, so the box has no black bars. Null gives the demo its usual share. */
+    videoAspect: Float? = null,
 ) {
     val sideBySide = isSideBySide()
     val fontScale = LocalDensity.current.fontScale
@@ -83,7 +87,9 @@ internal fun PlayerLayout(
                 maxHeight < 800.dp -> 0.44f
                 else -> 0.48f
             }
-            val videoHeight = minOf(maxHeight * share, maxWidth * (16f / 9f))
+            val videoHeight = if (videoAspect != null) {
+                minOf(maxHeight * share, maxWidth / videoAspect + VideoControlsHeight)
+            } else minOf(maxHeight * share, maxWidth * (16f / 9f))
             Column(Modifier.fillMaxSize()) {
                 header()
                 video(Modifier.fillMaxWidth().height(videoHeight))
@@ -651,6 +657,10 @@ internal fun AdjustSheet(
 ) {
     PlayerSheet("How are you feeling?", onDismiss) {
         Text("Changes only the sets you have not done yet.", style = MaterialTheme.typography.bodySmall)
+        val heavier = remember(w, profile) {
+            w.adjusted(profile, WorkoutAdjustment.HEAVIER_FEWER_REPS).plan.exercises != w.plan.exercises
+        }
+        if (!heavier) Text("No heavier weight is available, or heavier is not suitable today.", style = MaterialTheme.typography.bodySmall)
         listOf(
             WorkoutAdjustment.EASIER to "Make it easier",
             WorkoutAdjustment.HARDER to "Make it harder",

@@ -18,32 +18,33 @@ class WorkoutPreferencesTest {
         )
 
         val short20 = requireNotNull(engine.session(base.copy(minutesPerSession = 20), 0, CheckIn(), emptyList()))
-        assertEquals(2, short20.exercises.count { sessionPhase(it.exercise) == SessionPhase.WARM_UP })
-        assertEquals(1, short20.exercises.count { sessionPhase(it.exercise) == SessionPhase.COOL_DOWN })
+        assertTrue(short20.exercises.count { sessionPhase(it.exercise) == SessionPhase.WARM_UP } >= 2)
+        assertTrue(short20.exercises.count { sessionPhase(it.exercise) == SessionPhase.COOL_DOWN } >= 1)
         assertEquals(6, short20.exercises.count { sessionPhase(it.exercise) !in setOf(SessionPhase.WARM_UP, SessionPhase.COOL_DOWN) })
 
         val mid30 = requireNotNull(engine.session(base.copy(minutesPerSession = 30), 0, CheckIn(), emptyList()))
         val midWarmUps = mid30.exercises.filter { sessionPhase(it.exercise) == SessionPhase.WARM_UP }
         val midCoolDowns = mid30.exercises.filter { sessionPhase(it.exercise) == SessionPhase.COOL_DOWN }
         val midMain = mid30.exercises.filter { sessionPhase(it.exercise) !in setOf(SessionPhase.WARM_UP, SessionPhase.COOL_DOWN) }
-        assertEquals(2, midWarmUps.size)
-        assertEquals(2, midWarmUps.map { it.exercise.id }.toSet().size)
+        assertTrue(midWarmUps.size >= 3)
+        assertEquals(midWarmUps.size, midWarmUps.map { it.exercise.id }.toSet().size)
+        assertTrue(midWarmUps.all { it.sets == 1 && it.workSeconds() <= 60 })
         assertEquals(6, midMain.size)
-        assertEquals(1, midCoolDowns.size)
+        assertTrue(midCoolDowns.size >= 2)
 
         val long45 = requireNotNull(engine.session(base.copy(minutesPerSession = 45), 0, CheckIn(), emptyList()))
         val longWarmUps = long45.exercises.filter { sessionPhase(it.exercise) == SessionPhase.WARM_UP }
         val longCoolDowns = long45.exercises.filter { sessionPhase(it.exercise) == SessionPhase.COOL_DOWN }
         val longMain = long45.exercises.filter { sessionPhase(it.exercise) !in setOf(SessionPhase.WARM_UP, SessionPhase.COOL_DOWN) }
-        assertEquals(2, longWarmUps.size)
+        assertTrue(longWarmUps.size > midWarmUps.size)
         assertEquals(7, longMain.size)
-        assertEquals(1, longCoolDowns.size)
+        assertTrue(longCoolDowns.size >= midCoolDowns.size)
         assertEquals(SessionPhase.WARM_UP, sessionPhase(long45.exercises.first().exercise))
         assertEquals(SessionPhase.COOL_DOWN, sessionPhase(long45.exercises.last().exercise))
     }
 
     @Test
-    fun everyWorkoutHasOneOrTwoWarmUpsSixOrSevenExercisesAndOneCoolDown() {
+    fun everyWorkoutHasWarmUpsSixOrSevenExercisesAndACoolDown() {
         val kits = listOf(
             Equipment(),
             Equipment(bands = setOf(BandStrength.LIGHT)),
@@ -69,16 +70,18 @@ class WorkoutPreferencesTest {
                     plan.exercises.joinToString { it.exercise.id }
                 val phases = plan.exercises.map { sessionPhase(it.exercise) }
                 val warmUps = phases.takeWhile { it == SessionPhase.WARM_UP }.size
-                assertTrue(label, warmUps in 1..2)
+                assertTrue(label, warmUps >= 1)
                 assertEquals(label, SessionPhase.COOL_DOWN, phases.last())
-                val main = phases.subList(warmUps, phases.lastIndex)
+                val cool = phases.size - phases.takeLastWhile { it == SessionPhase.COOL_DOWN }.size
+                val main = phases.subList(warmUps, cool)
                 assertTrue(label, main.size in 6..7)
                 assertTrue(label, main.none { it == SessionPhase.WARM_UP || it == SessionPhase.COOL_DOWN })
                 assertEquals(label, plan.exercises.size, plan.exercises.map { it.exercise.id }.toSet().size)
                 val seconds = plan.exercises.map { it.plannedSeconds() }.toMutableList()
                 seconds[seconds.lastIndex] -= plan.exercises.last().changeoverSeconds()
                 val total = seconds.sum().toDouble()
-                val split = listOf(seconds.take(warmUps).sum() / total, seconds.subList(warmUps, seconds.lastIndex).sum() / total, seconds.last() / total)
+                val split = listOf(seconds.take(warmUps).sum() / total, seconds.subList(warmUps, cool).sum() / total,
+                    seconds.drop(cool).sum() / total)
                 assertEquals("$label $split", WARM_UP_SHARE, split[0], 0.03)
                 assertEquals("$label $split", MAIN_SHARE, split[1], 0.03)
                 assertEquals("$label $split", COOL_DOWN_SHARE, split[2], 0.03)

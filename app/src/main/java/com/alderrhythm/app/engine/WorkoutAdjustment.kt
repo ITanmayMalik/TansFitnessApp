@@ -53,8 +53,9 @@ private fun Prescription.adjust(profile: Profile, change: WorkoutAdjustment, don
     val down = loadOptions.getOrNull(index - 1)
     val up = loadOptions.getOrNull(index + 1)?.takeIf {
         profile.relativeLoadAllowed(exercise.id, it, false) &&
+            // Asked for by name, so the next owned weight will do, unless the jump is a very big one.
             (if (load.grams != null && it.grams != null)
-                it.grams <= load.grams * (1 + profile.maxUnconfirmedLoadIncrease())
+                it.grams > load.grams && (it.grams <= load.grams * 1.5 || it.grams - load.grams <= 5_000)
             else load.band != null && it.band?.ordinal == load.band.ordinal + 1)
     }
     val step = if (timed) 5 else 1
@@ -76,6 +77,11 @@ private fun Prescription.adjust(profile: Profile, change: WorkoutAdjustment, don
         WorkoutAdjustment.LIGHTER_MORE_REPS ->
             if (down == null || timed || maximum >= maxTarget) this else shift(1, down)
         WorkoutAdjustment.HEAVIER_FEWER_REPS ->
-            if (up == null || timed || minimum <= minTarget) this else shift(-1, up)
+            if (up == null || timed || minimum <= minTarget) this else {
+                // A step bigger than the usual progression takes two reps off instead of one.
+                val small = load.grams != null && up.grams != null &&
+                    up.grams <= load.grams * (1 + profile.maxUnconfirmedLoadIncrease())
+                shift(if (small) -1 else -2, up)
+            }
     }
 }

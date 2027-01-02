@@ -22,6 +22,8 @@ internal val strengthSetupLifts = listOf(
     StrengthLift("overhead-press", "Seated dumbbell shoulder press"),
 )
 
+private val pressOrRow = Regex("""\b(press|row)\b""", RegexOption.IGNORE_CASE)
+
 internal fun epleyMax(totalGrams: Int, reps: Int): Double = totalGrams * (1 + reps / 30.0)
 
 internal fun StrengthProfile.withReports(reports: Map<String, StrengthEntry>): StrengthProfile {
@@ -66,10 +68,14 @@ internal fun Profile.estimatedMaxGrams(exerciseId: String): Double? {
             Experience.REGULAR -> 0.20
         }
     }
+    // Presses and rows done with one bell are lifted by one hand, so it gets half of what two hands would move.
+    val oneHand = movement != null && (movement.gear == Gear.DUMBBELL || movement.gear == Gear.KETTLEBELL) &&
+        movement.pieces == 1 && !lowerCompound && "goblet" !in exerciseId.lowercase() &&
+        (upperCompound || pressOrRow.containsMatchIn(movement.exercise.name))
     // One leg does most of the work here, so the first weight is far below a two-legged lift.
     val singleLeg = exerciseId in setOf("Dumbbell_Lunges", "bulgarian-split-squat", "home-gym-front-lunge",
         "home-gym-split-squat", "home-gym-side-lunge")
-    return bodyWeight * ratio * (if (singleLeg) 0.3 else 1.0)
+    return bodyWeight * ratio * (if (singleLeg) 0.3 else 1.0) * (if (oneHand) 0.5 else 1.0)
 }
 
 private fun Load.externalGrams(): Int? =

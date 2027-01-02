@@ -56,6 +56,7 @@ class HinglishTest {
         listOf(
             "Warm-up time", "Cool-down time", "Next up: {}", "Rep {}", "Rest ends in 5 seconds", "Set done",
             "Switch sides",
+            "Change direction", "Tap Start when you are ready", "Get ready. Set {}", "Set {}, start",
         ).forEach { assertTrue(it, it in entries) }
         assertEquals("Agla: Squat", hinglish.translate("Next up: Squat"))
         assertEquals("Rep 3", hinglish.translate("Rep 3"))

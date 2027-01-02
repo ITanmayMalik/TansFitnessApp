@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ internal fun TodayScreen(
     reducedMotion: Boolean,
     onSession: (Int) -> Unit,
     onResume: () -> Unit,
+    onRestorative: () -> Unit,
     onOpenTrack: () -> Unit,
     stepAccess: StepAccess,
     onSetSteps: (String, Int) -> Unit,
@@ -87,7 +89,6 @@ internal fun TodayScreen(
             startEnabled = canStart,
             startLabel = when {
                 clearancePending -> "Clearance pending"
-                selectedDate != today -> "Upcoming workout preview"
                 selected?.dayIndex in doneToday -> "Workout complete"
                 draft != null -> "Resume active workout"
                 else -> "Start workout"
@@ -146,14 +147,16 @@ internal fun TodayScreen(
         Modifier.fillMaxSize().verticalScroll(homeScroll).padding(Space.md),
         verticalArrangement = Arrangement.spacedBy(Space.lg),
     ) {
-        ScreenHeader(
-            if (profile.personal.name.isBlank()) "Hello" else "Hello, ${profile.personal.name}", dateLabel)
-        Text("Tan's Fitness App", style = MaterialTheme.typography.labelLarge)
-        InfoPill("${points.totalPoints} pts · Level ${points.level}")
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+            ScreenHeader(
+                if (profile.personal.name.isBlank()) "Hello" else "Hello, ${profile.personal.name}", dateLabel,
+                Modifier.weight(1f))
+            InfoPill("${points.totalPoints} pts · Level ${points.level}")
+        }
         SectionHeader("Your week", trailing = {
             TextButton(onClick = { planDate = todayIso }) { Text("View plan") }
         })
-        WeekCalendar(calendar, state.history, today) { planDate = it.toString() }
+        WeekCalendar(calendar, state.history, today, statusSince(profile, state.history, today)) { planDate = it.toString() }
         if (clearancePending) {
             AppCard {
                 Text("Preview mode · Clinician clearance pending", style = MaterialTheme.typography.titleMedium)
@@ -176,7 +179,6 @@ internal fun TodayScreen(
                     style = MaterialTheme.typography.titleMedium)
                 hero.exercises.maxOfOrNull { profile.effortFor(it) }?.let { level ->
                     EffortMeter(level)
-                    Text("Peak effort $level out of 5", style = MaterialTheme.typography.bodySmall)
                 }
                 if (draft != null) Text("${draft.sets.size} sets logged · Ready to resume")
                 PrimaryButton(
@@ -190,6 +192,12 @@ internal fun TodayScreen(
                 if (displayPlan.days.isNotEmpty()) {
                     Text(if (week.first().isRest) "Rest day" else "Done for today", style = MaterialTheme.typography.headlineLarge)
                     Text(if (week.first().isRest) "Walk, stretch or just recover." else "Your planned sessions are complete. Give yourself time to recover.")
+                    if (week.first().isRest && !clearancePending) {
+                        PrimaryButton("Light mobility session", onRestorative)
+                        OutlinedButton(onClick = onOpenCustomWorkout, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text("Custom workout")
+                        }
+                    }
                 }
                 nextDay?.let { day ->
                     Text("Next workout: ${day.date.format(DateTimeFormatter.ofPattern("EEEE", AppLanguage.locale))}")
@@ -203,14 +211,17 @@ internal fun TodayScreen(
         }
         Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             // Full-width actions grow with font size and keep long translations readable.
-            OutlinedButton(onClick = onOpenCustomWorkout, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Custom workout") }
+            // On a rest day the card above already offers it.
+            if (draft != null || nextToday != null || !week.first().isRest || clearancePending || displayPlan.days.isEmpty()) {
+                OutlinedButton(onClick = onOpenCustomWorkout, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Custom workout") }
+            }
             OutlinedButton(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exercise library") }
             OutlinedButton(onClick = onOpenMuscles, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Muscle map") }
             FilledTonalButton(onClick = { showActivityChoice = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Log an activity") }
         }
         SectionHeader("Upcoming days")
         week.drop(1).forEach { day ->
-            ScheduledDayCard(day, state.history, today, reducedMotion) { session ->
+            ScheduledDayCard(day, state.history, today, reducedMotion, today) { session ->
                 overviewIndex = session.dayIndex
                 overviewDate = day.date.toString()
             }

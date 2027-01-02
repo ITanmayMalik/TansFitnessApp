@@ -9,6 +9,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,7 +44,20 @@ internal fun PlanScreen(
     ) {
         SectionBack("Today", onBack)
         ScreenHeader("Your plan", "Open a workout to see the movements and prepare your equipment.")
-        plan.notices.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        var showNotices by rememberSaveable { mutableStateOf(false) }
+        if (plan.notices.isNotEmpty()) {
+            TextButton(onClick = { showNotices = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Plan guidance") }
+        }
+        if (showNotices) AlertDialog(
+            onDismissRequest = { showNotices = false },
+            title = { Text("Plan guidance") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    plan.notices.forEach { Text(it) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showNotices = false }) { Text("Close") } },
+        )
         if (plan.days.isEmpty()) {
             AppCard {
                 Text("No workouts planned", style = MaterialTheme.typography.titleMedium)
@@ -47,7 +65,7 @@ internal fun PlanScreen(
             }
         }
         days.forEach { day ->
-            ScheduledDayCard(day, history, today, reducedMotion) { onWorkout(it, day.date) }
+            ScheduledDayCard(day, history, today, reducedMotion, statusSince(profile, history, today)) { onWorkout(it, day.date) }
         }
     }
 }
@@ -57,6 +75,8 @@ internal fun WeekCalendar(
     days: List<ScheduledDay>,
     history: List<Workout>,
     today: LocalDate,
+    /** No training status is shown before this day. */
+    since: LocalDate,
     onDay: (LocalDate) -> Unit,
 ) {
     // Scroll rather than shrinking the seven touch targets on narrow screens or at large font sizes.
@@ -73,6 +93,7 @@ internal fun WeekCalendar(
                     "${day.sessions.count { it.dayIndex in done }} of ${day.sessions.size} done"
                 done.isNotEmpty() -> "Done"
                 trained != null -> trained
+                day.date < since -> ""
                 day.isRest -> "Rest"
                 day.date < today -> "Not logged"
                 else -> "Planned"
@@ -89,7 +110,7 @@ internal fun WeekCalendar(
                 Column(Modifier.padding(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Text(day.date.format(DateTimeFormatter.ofPattern("EEE", AppLanguage.locale)))
                     Text(day.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
-                    Text(status, style = MaterialTheme.typography.labelSmall)
+                    if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.labelSmall)
                     if (day.sessions.size > 1) Text("${day.sessions.size} sessions", style = MaterialTheme.typography.labelSmall)
                     if (day.date == today) Text("Today", style = MaterialTheme.typography.labelSmall)
                 }
@@ -104,6 +125,7 @@ internal fun ScheduledDayCard(
     history: List<Workout>,
     today: LocalDate,
     reducedMotion: Boolean,
+    since: LocalDate,
     onWorkout: (SessionPlan) -> Unit,
 ) {
     val completed = completedPlanDays(history, day.date)
@@ -123,7 +145,8 @@ internal fun ScheduledDayCard(
             day.sessions.forEach { session ->
                 AppCard(onClick = { onWorkout(session) }) {
                     if (session.dayIndex in completed) InfoPill("Done")
-                    else if (day.date < today) InfoPill(trainedStatus(history, day.date) ?: "Not logged")
+                    else if (day.date < today) (trainedStatus(history, day.date) ?: "Not logged".takeIf { day.date >= since })
+                        ?.let { InfoPill(it) }
                     session.heroExercise()?.let { rx ->
                         AnimatedCoachThumbnail(rx.exercise.id, rx.exercise.name, reducedMotion, Modifier.size(80.dp), animate = false)
                     }

@@ -132,6 +132,8 @@ data class Profile(
     val hiddenWorkouts: Set<String> = emptySet(),
     /** The user's own note for an exercise, by exercise id. */
     val exerciseNotes: Map<String, String> = emptyMap(),
+    /** ISO date the profile was first saved. Days before it show no training status. */
+    val setupDate: String? = null,
 )
 
 @Serializable
@@ -198,6 +200,8 @@ data class Prescription(
     val loadDifficultyAdjustment: Double = 0.0,
     /** Prescribed rest between sets, independent of the fallback timer setting. */
     val restSeconds: Int? = null,
+    /** The last time was hard or today is a lighter day: a saved weight may not raise the load above [load]. */
+    val easedOff: Boolean = false,
 )
 
 @Serializable
@@ -340,6 +344,9 @@ data class FitnessState(
     /** LIGHT (default), DARK or SYSTEM. */
     val themeMode: String = "LIGHT",
 )
+
+/** The light rest-day session. It never stands in for a planned one. */
+const val RESTORATIVE_TITLE = "Gentle mobility & stretch"
 
 /** Longest note kept for one exercise. */
 const val MAX_NOTE_CHARS = 500

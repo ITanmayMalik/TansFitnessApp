@@ -16,6 +16,8 @@ internal data class ExerciseVideoDemo(
     val endSec: Double,
     /** YouTube still to show. Set when the default one is a title card; empty when no still shows the movement. */
     val thumb: String = "mqdefault",
+    /** True only for a clip checked to be upright, which gets a tall video box. */
+    val portrait: Boolean = false,
 ) {
     val thumbKey: String get() = if (thumb == "mqdefault") videoId else "${videoId}_$thumb"
 }

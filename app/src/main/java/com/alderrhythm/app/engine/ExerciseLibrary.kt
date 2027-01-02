@@ -179,7 +179,7 @@ private val progressiveMovements = listOf(
     // Core
     movement("plank", "Forearm plank", Focus.CORE,
         "Forearms on the floor, elbows under shoulders, body in one straight line. Squeeze your glutes and brace your abs. Breathe steadily and stop before your hips sag.",
-        Joint.SHOULDER, Joint.BACK, timed = true, rank = 1, added = true),
+        Joint.SHOULDER, Joint.ELBOW, Joint.BACK, timed = true, rank = 1, added = true),
     movement("bird-dog", "Bird dog", Focus.CORE,
         "On hands and knees, reach one arm forward and the opposite leg back until they are level with your back. Pause, return slowly, then switch sides.",
         Joint.SHOULDER, Joint.WRIST, Joint.KNEE, rank = 1, added = true),
@@ -265,7 +265,7 @@ private val alternativeMovements = listOf(
         Joint.BACK, Joint.HIP, Joint.KNEE, beginnerFriendly = true),
     movement("knee-plank", "Knee plank", Focus.CORE,
         "Rest on your forearms and knees with your elbows under your shoulders. Keep a straight line from head to knees and breathe steadily.",
-        Joint.SHOULDER, Joint.BACK, Joint.KNEE, timed = true, beginnerFriendly = true),
+        Joint.SHOULDER, Joint.ELBOW, Joint.BACK, Joint.KNEE, timed = true, beginnerFriendly = true),
     movement("knee-side-plank", "Knee side plank", Focus.CORE,
         "Lie on your side with your knees bent and your elbow under your shoulder. Lift your hips into a straight line and breathe. Switch sides halfway.",
         Joint.SHOULDER, Joint.ELBOW, Joint.BACK, Joint.HIP, timed = true, beginnerFriendly = true),

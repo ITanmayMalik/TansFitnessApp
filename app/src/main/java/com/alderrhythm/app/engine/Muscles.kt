@@ -250,8 +250,9 @@ private val coachedMuscles: Map<String, MuscleTargets> = mapOf(
     "low-impact-jack" to m(MuscleGroup.QUADRICEPS, MuscleGroup.SHOULDERS, MuscleGroup.ABDUCTORS, MuscleGroup.CALVES),
     "open-book" to m(MuscleGroup.UPPER_BACK, MuscleGroup.CHEST, MuscleGroup.SHOULDERS, MuscleGroup.OBLIQUES),
     "leg-swing" to m(MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.QUADRICEPS, MuscleGroup.ABDUCTORS),
-    "toe-raise" to m(MuscleGroup.CALVES),
-    "heel-dig" to m(MuscleGroup.CALVES, MuscleGroup.HAMSTRINGS, MuscleGroup.QUADRICEPS),
+    // Works the shins, which have no muscle group here, so it counts towards none.
+    "toe-raise" to MuscleTargets(emptySet()),
+    "heel-dig" to m(MuscleGroup.HAMSTRINGS, MuscleGroup.QUADRICEPS),
     "shoulder-roll" to m(MuscleGroup.TRAPS, MuscleGroup.SHOULDERS, MuscleGroup.UPPER_BACK),
     "pelvic-tilt" to m(MuscleGroup.LOWER_BACK, MuscleGroup.ABDOMINALS, MuscleGroup.GLUTES),
     "neck-turn" to m(MuscleGroup.NECK, MuscleGroup.TRAPS),

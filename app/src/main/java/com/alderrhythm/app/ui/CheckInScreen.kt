@@ -13,7 +13,12 @@ import com.alderrhythm.app.domain.WorkoutAdjustment
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CheckInScreen(onStart: (CheckIn) -> Unit, onRestDay: () -> Unit = {}) {
+internal fun CheckInScreen(
+    onStart: (CheckIn) -> Unit,
+    onRestDay: () -> Unit = {},
+    /** False when no exercise in today's workout has a heavier weight to step up to. */
+    heavierAvailable: Boolean = true,
+) {
     var sleep by rememberSaveable { mutableStateOf(Severity.NONE) }
     var energy by rememberSaveable { mutableStateOf(Severity.NONE) }
     var flashes by rememberSaveable { mutableStateOf(Severity.NONE) }
@@ -23,7 +28,8 @@ internal fun CheckInScreen(onStart: (CheckIn) -> Unit, onRestDay: () -> Unit = {
     val deferred = pain == Severity.HIGH
     val lighter = !deferred && (pain >= Severity.MODERATE || listOf(sleep, energy, flashes).any { it >= Severity.MODERATE })
     val canGoHarder = !deferred && !lighter && pain == Severity.NONE
-    val effectiveAdjustment = if (!canGoHarder && adjustment.isHarderOption()) null else adjustment
+    val noHeavier = !heavierAvailable && adjustment == WorkoutAdjustment.HEAVIER_FEWER_REPS
+    val effectiveAdjustment = if (!canGoHarder && adjustment.isHarderOption() || noHeavier) null else adjustment
     val anySymptom = listOf(sleep, energy, flashes, pain).any { it != Severity.NONE }
 
     LaunchedEffect(canGoHarder) {
@@ -124,7 +130,7 @@ internal fun CheckInScreen(onStart: (CheckIn) -> Unit, onRestDay: () -> Unit = {
                         onClick = {
                             adjustment = if (adjustment == WorkoutAdjustment.HEAVIER_FEWER_REPS) null else WorkoutAdjustment.HEAVIER_FEWER_REPS
                         },
-                        enabled = canGoHarder,
+                        enabled = canGoHarder && heavierAvailable,
                         label = { Text("Heavier, fewer reps") },
                     )
                     SelectionChip(
@@ -138,6 +144,11 @@ internal fun CheckInScreen(onStart: (CheckIn) -> Unit, onRestDay: () -> Unit = {
                 }
                 Text(
                     adjustmentExplanation(effectiveAdjustment, canGoHarder),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (canGoHarder && !heavierAvailable) Text(
+                    "No heavier weight is available for today's workout.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

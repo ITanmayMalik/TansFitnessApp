@@ -54,7 +54,7 @@ internal fun splitByTime(
 ): List<Prescription> {
     // Saved loads go on first, so rests and time are worked out from what will really be lifted.
     fun List<Prescription>.loaded() = map { it.withPreferredLoad(profile) }
-    if (main.isEmpty()) return (warmUps + coolDowns).loaded().map(profile::withRest)
+    if (main.isEmpty()) return (warmUps.take(2) + coolDowns.take(1)).loaded().map(profile::withRest)
     val fitted = fitMain(main.loaded(), minutes * 60 * MAIN_SHARE, profile, lighter, cardioFirst, coolDowns.isEmpty())
     val mainSeconds = if (coolDowns.isEmpty()) fitted.plannedSeconds() else fitted.sumOf { it.plannedSeconds() }
     return spread(warmUps.loaded(), mainSeconds * WARM_UP_SHARE / MAIN_SHARE, profile, endsWorkout = false) + fitted +
@@ -106,16 +106,24 @@ private fun fitMain(
     return result
 }
 
-/** Shares [seconds] evenly between timed moves, in rounds of about a minute. */
+/** Longest one warm-up or cool-down move runs, both sides together. */
+private const val LONGEST_SUPPORT_SECONDS = 60
+
+/**
+ * Fills [seconds] with as many of the [moves] as it takes for each to run one round of at most a minute.
+ * A move repeats only when there are too few moves to fill the time.
+ */
 private fun spread(moves: List<Prescription>, seconds: Double, profile: Profile, endsWorkout: Boolean): List<Prescription> {
     if (moves.isEmpty()) return moves
-    val each = seconds / moves.size
+    val used = moves.take(kotlin.math.ceil(seconds / LONGEST_SUPPORT_SECONDS).toInt().coerceAtLeast(1))
+    val each = seconds / used.size
     val rounds = kotlin.math.ceil(each / 75).toInt().coerceIn(1, 12)
-    return moves.mapIndexed { index, move ->
+    return used.mapIndexed { index, move ->
         val rest = profile.restSecondsFor(move)
         // The final move of the workout has no transition after its last round.
-        val pauses = if (endsWorkout && index == moves.lastIndex) rounds - 1 else rounds
-        val work = (each - pauses * rest) / rounds / move.exercise.sides()
+        val pauses = if (endsWorkout && index == used.lastIndex) rounds - 1 else rounds
+        val sides = move.exercise.sides()
+        val work = ((each - pauses * rest) / rounds / sides).coerceAtMost((LONGEST_SUPPORT_SECONDS / sides).toDouble())
         move.withSeconds(rounds, work.toInt()).copy(restSeconds = rest)
     }
 }
