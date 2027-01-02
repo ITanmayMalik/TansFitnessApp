@@ -216,7 +216,7 @@ private fun MuscleOverviewView(
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
-            .padding(horizontal = Space.md, vertical = Space.sm),
+            .padding(Space.md),
         verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         if (onBack != null) SectionBack("Back", onBack)
@@ -448,7 +448,7 @@ private fun MuscleDetailView(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.md, vertical = Space.sm),
+                .padding(Space.md),
             verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             Row(
@@ -494,7 +494,6 @@ private fun MuscleDetailView(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    InfoPill("${formatSetsNumber(stats.effectiveSets)} sets/wk")
                 }
             }
 

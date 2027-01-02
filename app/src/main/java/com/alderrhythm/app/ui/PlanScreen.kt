@@ -1,5 +1,10 @@
 ﻿package com.alderrhythm.app.ui
 
+import com.alderrhythm.app.i18n.tr
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -79,40 +84,71 @@ internal fun WeekCalendar(
     since: LocalDate,
     onDay: (LocalDate) -> Unit,
 ) {
-    // Scroll rather than shrinking the seven touch targets on narrow screens or at large font sizes.
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(Space.xs),
-    ) {
-        days.forEach { day ->
-            val done = completedPlanDays(history, day.date)
-            val trained = trainedStatus(history, day.date)
-            val status = when {
-                day.sessions.isNotEmpty() && day.sessions.all { it.dayIndex in done } -> "Done"
-                day.sessions.any { it.dayIndex in done } ->
-                    "${day.sessions.count { it.dayIndex in done }} of ${day.sessions.size} done"
-                done.isNotEmpty() -> "Done"
-                trained != null -> trained
-                day.date < since -> ""
-                day.isRest -> "Rest"
-                day.date < today -> "Not logged"
-                else -> "Planned"
+    // Seven equal columns. Only very narrow screens or very large text scroll, and then today is brought into view.
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = maxWidth
+        val cell = maxOf((available - Space.xxs * 6) / 7, 40.dp * density.fontScale)
+        val todayIndex = days.indexOfFirst { it.date == today }
+        LaunchedEffect(todayIndex, cell, available) {
+            if (todayIndex >= 0) {
+                val end = (cell + Space.xxs) * todayIndex + cell - available
+                scroll.scrollTo(with(density) { end.roundToPx() }.coerceAtLeast(0))
             }
-            Surface(
-                onClick = { onDay(day.date) },
-                modifier = Modifier.widthIn(min = 64.dp).heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.small,
-                color = if (day.date == today) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = if (day.date == today) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface,
-            ) {
-                Column(Modifier.padding(Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Text(day.date.format(DateTimeFormatter.ofPattern("EEE", AppLanguage.locale)))
-                    Text(day.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"))
-                    if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.labelSmall)
-                    if (day.sessions.size > 1) Text("${day.sessions.size} sessions", style = MaterialTheme.typography.labelSmall)
-                    if (day.date == today) Text("Today", style = MaterialTheme.typography.labelSmall)
+        }
+        Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
+            days.forEach { day ->
+                val done = completedPlanDays(history, day.date)
+                val trained = trainedStatus(history, day.date)
+                val status = when {
+                    day.sessions.isNotEmpty() && day.sessions.all { it.dayIndex in done } -> "Done"
+                    day.sessions.any { it.dayIndex in done } ->
+                        "${day.sessions.count { it.dayIndex in done }} of ${day.sessions.size} done"
+                    done.isNotEmpty() -> "Done"
+                    trained != null -> trained
+                    day.date < since -> ""
+                    day.isRest -> "Rest"
+                    day.date < today -> "Not logged"
+                    else -> "Planned"
+                }
+                val description = listOf(
+                    day.date.format(DateTimeFormatter.ofPattern("EEEE d MMM", AppLanguage.locale)),
+                    if (day.date == today) tr("Today") else "",
+                    if (status.isNotEmpty()) tr(status) else "",
+                ).filter { it.isNotEmpty() }.joinToString(", ")
+                Surface(
+                    onClick = { onDay(day.date) },
+                    modifier = Modifier.width(cell).semantics { contentDescription = description },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (day.date == today) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = if (day.date == today) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Column(
+                        Modifier.padding(vertical = Space.xs),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Space.xxs),
+                    ) {
+                        Text(day.date.format(DateTimeFormatter.ofPattern("EEE", AppLanguage.locale)),
+                            style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        Text(day.date.dayOfMonth.toString(),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                        // The slot is always reserved, so every day has the same height.
+                        Box(Modifier.size(Space.md), contentAlignment = Alignment.Center) {
+                            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                            val accent = MaterialTheme.colorScheme.primary
+                            when (status) {
+                                "" -> Unit
+                                "Done" -> RhythmIcon(RhythmSymbol.CHECK, Modifier.size(Space.md), tint = accent)
+                                "Rest" -> RhythmIcon(RhythmSymbol.MOON, Modifier.size(Space.md), tint = muted)
+                                "Planned" -> RhythmIcon(RhythmSymbol.BOLT, Modifier.size(Space.md), tint = accent)
+                                "Not logged" -> Text("–", style = MaterialTheme.typography.labelMedium, color = muted)
+                                else -> RhythmIcon(RhythmSymbol.CHECK, Modifier.size(Space.md), tint = muted)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -147,14 +183,21 @@ internal fun ScheduledDayCard(
                     if (session.dayIndex in completed) InfoPill("Done")
                     else if (day.date < today) (trainedStatus(history, day.date) ?: "Not logged".takeIf { day.date >= since })
                         ?.let { InfoPill(it) }
-                    session.heroExercise()?.let { rx ->
-                        AnimatedCoachThumbnail(rx.exercise.id, rx.exercise.name, reducedMotion, Modifier.size(80.dp), animate = false)
-                    }
-                    Text(session.title, style = MaterialTheme.typography.titleLarge)
-                    Text("${session.overviewMinutes(LocalRestPreference.current)} min · ${session.exercises.size} exercises")
-                    WorkoutMuscles(session)
-                    TextButton(onClick = { onWorkout(session) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("View workout")
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
+                        session.heroExercise()?.let { rx ->
+                            AnimatedCoachThumbnail(rx.exercise.id, rx.exercise.name, reducedMotion, Modifier.size(80.dp), animate = false)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                            Text(session.title, style = MaterialTheme.typography.titleMedium)
+                            Text("${session.overviewMinutes(LocalRestPreference.current)} min · ${session.exercises.size} exercises",
+                                style = MaterialTheme.typography.bodyMedium)
+                            val primary = session.muscles().primary
+                            if (primary.isNotEmpty()) {
+                                Text(primary.joinToString { it.label }, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        RhythmIcon(RhythmSymbol.NEXT, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }

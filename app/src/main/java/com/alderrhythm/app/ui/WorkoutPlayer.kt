@@ -109,8 +109,6 @@ internal fun PlayerHeader(
     elapsed: String,
     voiceOn: Boolean,
     onVoice: () -> Unit,
-    repCountOn: Boolean,
-    onRepCount: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -124,13 +122,11 @@ internal fun PlayerHeader(
             TextButton(onClick = onVoice, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(if (voiceOn) "Voice on" else "Voice off")
             }
-            if (voiceOn) TextButton(onClick = onRepCount, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (repCountOn) "Rep count: on" else "Rep count: off")
-            }
         }
         LinearProgressIndicator(
             progress = { percent / 100f },
             modifier = Modifier.fillMaxWidth().height(Space.xxs),
+            drawStopIndicator = {},
         )
     }
 }
@@ -290,7 +286,9 @@ internal fun SetRows(
                 else MaterialTheme.colorScheme.onSurface,
             ) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Space.sm),
+                    // The round step buttons need air above and below in the current row.
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .padding(horizontal = Space.sm, vertical = if (current) Space.xxs else 0.dp),
                     horizontalArrangement = Arrangement.spacedBy(Space.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

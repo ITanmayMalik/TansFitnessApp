@@ -1,5 +1,11 @@
 ﻿package com.alderrhythm.app.ui
 
+import com.alderrhythm.app.i18n.tr
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +35,7 @@ internal fun WorkoutOverviewScreen(
     val restPreference = LocalRestPreference.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.md),
-        verticalArrangement = Arrangement.spacedBy(Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         SectionBack("Back", onBack)
         if (plan == null) {
@@ -39,13 +45,12 @@ internal fun WorkoutOverviewScreen(
         AppCard {
             plan.heroExercise()?.let { rx ->
                 AnimatedCoachThumbnail(rx.exercise.id, rx.exercise.name, reducedMotion,
-                    Modifier.fillMaxWidth().height(160.dp), animate = false)
+                    Modifier.fillMaxWidth().height(128.dp), animate = false)
             }
             Text(plan.title, style = MaterialTheme.typography.headlineLarge)
             if (description != null) {
                 Text(description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            WorkoutMuscles(plan)
             // A flowing vertical layout leaves room for translated labels and accessibility font sizes.
             Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 StatTile("${plan.overviewMinutes(restPreference)}", "Planned minutes", Modifier.weight(1f))
@@ -56,6 +61,7 @@ internal fun WorkoutOverviewScreen(
             if (startEnabled) PrimaryButton(startLabel, onStart, enabled = !busy && plan.exercises.isNotEmpty())
             if (busy) Text("Preparing your workout…")
             if (plan.exercises.isEmpty()) Text("No exercises are available for this session. Review your profile or choose another workout.")
+            WorkoutMuscles(plan)
         }
         if (plan.exercises.isEmpty()) return@Column
         GetReadyCard(plan, profile)
@@ -71,37 +77,49 @@ internal fun WorkoutOverviewScreen(
         groups.filter { it.second.isNotEmpty() }.forEach { (title, movements) ->
             SectionHeader(title)
             movements.forEach { (slot, rx) ->
+                val open = demoSlot == slot
                 AppCard {
-                    AnimatedCoachThumbnail(rx.exercise.id, rx.exercise.name, reducedMotion,
-                        Modifier.fillMaxWidth().height(160.dp), animate = false)
-                    Text("${slot + 1}. ${rx.exercise.name}", style = MaterialTheme.typography.titleLarge)
-                    val unit = if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
-                    Text("${rx.sets} × ${rx.target()} $unit", style = MaterialTheme.typography.headlineSmall)
-                    Text(loadLabel(rx.load, profile.unit))
-                    EffortMeter(profile.effortFor(rx))
-                    if (rx.sets > 1) {
-                        Text("${rx.restAfterSet(restPreference)} sec rest between sets",
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (slot < plan.exercises.lastIndex) {
-                        Text("${rx.changeoverSeconds()} sec to the next exercise", style = MaterialTheme.typography.bodySmall)
-                    }
-                    rx.tempo?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    val muscles = musclesFor(rx.exercise)
-                    if (muscles != null) {
-                        Text("Primary: ${muscles.primary.joinToString { it.label }}", style = MaterialTheme.typography.bodySmall)
-                        if (muscles.secondary.isNotEmpty()) {
-                            Text("Secondary: ${muscles.secondary.joinToString { it.label }}", style = MaterialTheme.typography.bodySmall)
+                    // Name and target at a glance; a tap shows the demo and the rest of the detail.
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) { demoSlot = if (open) null else slot },
+                        horizontalArrangement = Arrangement.spacedBy(Space.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedCoachThumbnail(rx.exercise.id, rx.exercise.name, reducedMotion, Modifier.size(80.dp), animate = false)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                            Text("${slot + 1}. ${rx.exercise.name}", style = MaterialTheme.typography.titleMedium)
+                            val unit = if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
+                            Text("${rx.sets} × ${rx.target()} $unit", style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary)
+                            Text(loadLabel(rx.load, profile.unit), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    } else {
-                        Text(targetMusclesLabel(rx.exercise), style = MaterialTheme.typography.bodySmall)
+                        val spoken = tr(if (open) "Close demo" else "Play demo")
+                        Box(Modifier.semantics { contentDescription = spoken }) {
+                            RhythmIcon(if (open) RhythmSymbol.PAUSE else RhythmSymbol.PLAY, Modifier.size(Space.lg),
+                                tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
-                    TextButton(
-                        onClick = { demoSlot = if (demoSlot == slot) null else slot },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(if (demoSlot == slot) "Close demo" else "Play demo · ${rx.exercise.name}") }
-                    if (demoSlot == slot) {
+                    if (open) {
                         AnimatedCoachCard(rx.exercise.id, rx.exercise.name, reducedMotion, Modifier.fillMaxWidth())
+                        EffortMeter(profile.effortFor(rx))
+                        if (rx.sets > 1) {
+                            Text("${rx.restAfterSet(restPreference)} sec rest between sets",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (slot < plan.exercises.lastIndex) {
+                            Text("${rx.changeoverSeconds()} sec to the next exercise", style = MaterialTheme.typography.bodySmall)
+                        }
+                        rx.tempo?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        val muscles = musclesFor(rx.exercise)
+                        if (muscles != null) {
+                            Text("Primary: ${muscles.primary.joinToString { it.label }}", style = MaterialTheme.typography.bodySmall)
+                            if (muscles.secondary.isNotEmpty()) {
+                                Text("Secondary: ${muscles.secondary.joinToString { it.label }}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else {
+                            Text(targetMusclesLabel(rx.exercise), style = MaterialTheme.typography.bodySmall)
+                        }
                         // Instructions remain available even when a demo is missing or the device is offline.
                         Text(rx.exercise.directions, style = MaterialTheme.typography.bodyLarge)
                     }

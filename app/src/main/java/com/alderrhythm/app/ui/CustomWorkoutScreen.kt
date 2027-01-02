@@ -382,7 +382,7 @@ private fun CustomWorkoutBuildView(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.md, vertical = Space.sm),
+                .padding(Space.md),
             verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             SectionBack("Back", onBack)
@@ -481,7 +481,7 @@ private fun CustomWorkoutBuildView(
             // Quick presets and grouped muscle chips
             AppCard {
                 SectionHeader(
-                    title = "Muscle chips",
+                    title = "Muscles",
                     trailing = if (chosenMuscles.isNotEmpty()) {
                         {
                             TextButton(
@@ -749,7 +749,7 @@ private fun CustomWorkoutPreviewView(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.md, vertical = Space.sm),
+                .padding(Space.md),
             verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             SectionBack("Edit workout", onBackToBuild)
@@ -772,7 +772,6 @@ private fun CustomWorkoutPreviewView(
                     StatTile("${plan.exercises.size}", "Exercises", Modifier.weight(1f))
                     StatTile("$averageEffort / 5", "Effort", Modifier.weight(1f))
                 }
-                EffortMeter(averageEffort)
                 if (musclesWorked.secondary.isNotEmpty()) {
                     Text(
                         "Also works: " + musclesWorked.secondary.joinToString(", ") { tr(it.label) },
@@ -886,7 +885,7 @@ private fun CustomExerciseCard(
 ) {
     val effort = remember(rx, profile) { profile.effortFor(rx) }
     val rxUnit = if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
-    val prescriptionHeadline = "${rx.sets} x ${rx.target()} $rxUnit"
+    val prescriptionHeadline = "${rx.sets} × ${rx.target()} $rxUnit"
     val loadText = remember(rx.load, profile.unit) { loadLabel(rx.load, profile.unit) }
     val hasDemo = remember(rx.exercise.id, rx.exercise.name) {
         CoachCatalog.findExact(rx.exercise.id, rx.exercise.name) != null
@@ -1001,7 +1000,7 @@ private fun ExerciseDetailSheet(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
-            StatTile("${rx.sets} x ${rx.target()} $rxUnit", "Target", Modifier.weight(1f))
+            StatTile("${rx.sets} × ${rx.target()} $rxUnit", "Target", Modifier.weight(1f))
             StatTile(
                 if (rx.sets > 1 && rx.restSeconds != null) "${rx.restSeconds} s" else "Single set",
                 "Rest",

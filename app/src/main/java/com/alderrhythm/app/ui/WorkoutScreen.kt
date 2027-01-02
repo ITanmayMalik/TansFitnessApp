@@ -575,8 +575,6 @@ internal fun WorkoutScreen(
                     VoiceSettings.setEnabled(context, !voiceOn)
                     if (voiceOn) coach.stop()
                 },
-                repCountOn = countReps,
-                onRepCount = { VoiceSettings.setRepCount(context, !countReps) },
                 onBack = onBack,
             )
         },
@@ -626,6 +624,9 @@ internal fun WorkoutScreen(
                 TextButton(onClick = { showAdjust = true }, enabled = !busy && !allDone) { Text("Adjust today") }
                 if (ready && !paused && !allDone) TextButton(onClick = ::pause) { Text("Pause workout") }
                 TextButton(onClick = { showForm = true }) { Text("Form cues") }
+                if (voiceOn) TextButton(onClick = { VoiceSettings.setRepCount(context, !countReps) }) {
+                    Text(if (countReps) "Rep count: on" else "Rep count: off")
+                }
                 TextButton(onClick = { showHistory = true }) { Text("History") }
                 TextButton(onClick = { showNote = true }, enabled = !busy) { Text("Note") }
                 TextButton(onClick = { showPreferences = true }) { Text("Exercise preferences") }

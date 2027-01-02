@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -28,8 +29,11 @@ internal fun WorkoutsPerWeekPicker(selected: Int, onChange: (Int) -> Unit, enabl
                                 showCustom = true
                             } else onChange(count)
                         },
-                        label = { Text(if (count == 8) if (selected > 7) selected.toString() else "+" else count.toString()) },
-                        modifier = Modifier.weight(1f).heightIn(min = 60.dp),
+                        label = {
+                            Text(if (count == 8) if (selected > 7) selected.toString() else "+" else count.toString(),
+                                Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     )
                 }
             }

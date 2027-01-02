@@ -354,7 +354,6 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     label = "Tab label",
                 )
-                val isCenter = tab == RhythmTab.LIBRARY
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -371,35 +370,15 @@ internal fun RhythmNavigation(active: String?, onTab: (String) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
-                    if (isCenter) {
-                        Box(
-                            modifier = Modifier
-                                .width(56.dp)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .then(
-                                    if (selected) Modifier.background(pumpHeroGradient())
-                                    else Modifier.background(MaterialTheme.colorScheme.secondary),
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            RhythmIcon(
-                                tab.symbol,
-                                modifier = Modifier.size(21.dp),
-                                tint = if (selected) Color.White else MaterialTheme.colorScheme.onSecondary,
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .width(56.dp)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(pillColor),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            RhythmIcon(tab.symbol, modifier = Modifier.size(24.dp), tint = iconTint)
-                        }
+                    Box(
+                        modifier = Modifier
+                            .width(56.dp)
+                            .height(32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(pillColor),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        RhythmIcon(tab.symbol, modifier = Modifier.size(24.dp), tint = iconTint)
                     }
                     if (!iconsOnly) Text(
                         tab.title,

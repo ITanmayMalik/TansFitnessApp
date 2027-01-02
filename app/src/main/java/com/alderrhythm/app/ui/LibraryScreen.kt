@@ -470,7 +470,7 @@ private fun ChipRow(content: @Composable RowScope.() -> Unit) {
 @Composable
 private fun ExerciseTile(id: String?, name: String, reducedMotion: Boolean, modifier: Modifier) {
     Box(
-        modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer).padding(Space.xs),
+        modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         val videos by rememberVideoDemoCatalog()
@@ -524,16 +524,15 @@ private fun ExerciseCard(
     onStar: () -> Unit,
 ) {
     TiledCard(id, name, reducedMotion, onOpen) {
-        Text(name, style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            ExerciseStarButton(name, starred, starEnabled, onStar)
+        }
         if (metric != null) Text(metric, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
         if (muscles.isNotBlank()) Text(muscles, style = MaterialTheme.typography.labelMedium)
         if (note != null) Text(note, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (effort != null) EffortMeter(effort)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ExerciseStarButton(name, starred, starEnabled, onStar)
-            Spacer(Modifier.weight(1f))
-            RhythmIcon(RhythmSymbol.NEXT, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.primary)
-        }
     }
 }
 
@@ -550,9 +549,21 @@ private fun GuidedWorkoutCard(
     val plan = built?.value
     val lead = plan?.heroExercise()?.exercise
     TiledCard(lead?.id, lead?.name ?: quick.title, reducedMotion, onOpen.takeIf { plan != null }) {
-        Text(quick.title, style = MaterialTheme.typography.titleMedium)
-        Text("${plan?.overviewMinutes(LocalRestPreference.current) ?: quick.minutes} min", style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.primary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                Text(quick.title, style = MaterialTheme.typography.titleMedium)
+                Text("${plan?.overviewMinutes(LocalRestPreference.current) ?: quick.minutes} min",
+                    style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            if (profile != null) {
+                val description = tr("Dislike ${quick.title}")
+                IconButton(onClick = onHide, enabled = hideEnabled,
+                    modifier = Modifier.size(Space.xxl).semantics { contentDescription = description }) {
+                    RhythmIcon(RhythmSymbol.THUMB_DOWN, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         Text(quick.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (plan != null) {
@@ -568,17 +579,6 @@ private fun GuidedWorkoutCard(
                 },
                 style = MaterialTheme.typography.labelLarge,
             )
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (profile != null) {
-                val description = tr("Dislike ${quick.title}")
-                IconButton(onClick = onHide, enabled = hideEnabled,
-                    modifier = Modifier.size(Space.xxl).semantics { contentDescription = description }) {
-                    RhythmIcon(RhythmSymbol.THUMB_DOWN, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            if (plan != null) RhythmIcon(RhythmSymbol.NEXT, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

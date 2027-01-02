@@ -1,5 +1,6 @@
 ﻿package com.alderrhythm.app.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +29,6 @@ internal fun TodayScreen(
     onSession: (Int) -> Unit,
     onResume: () -> Unit,
     onRestorative: () -> Unit,
-    onOpenTrack: () -> Unit,
     stepAccess: StepAccess,
     onSetSteps: (String, Int) -> Unit,
     onOpenCustomWorkout: () -> Unit,
@@ -145,18 +145,18 @@ internal fun TodayScreen(
     }
     Column(
         Modifier.fillMaxSize().verticalScroll(homeScroll).padding(Space.md),
-        verticalArrangement = Arrangement.spacedBy(Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            ScreenHeader(
-                if (profile.personal.name.isBlank()) "Hello" else "Hello, ${profile.personal.name}", dateLabel,
-                Modifier.weight(1f))
-            InfoPill("${points.totalPoints} pts · Level ${points.level}")
+        ScreenHeader(
+            if (profile.personal.name.isBlank()) "Hello" else "Hello, ${profile.personal.name}",
+            "$dateLabel · ${points.totalPoints} pts · Level ${points.level}",
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            SectionHeader("Your week", trailing = {
+                TextButton(onClick = { planDate = todayIso }) { Text("View plan") }
+            })
+            WeekCalendar(calendar, state.history, today, statusSince(profile, state.history, today)) { planDate = it.toString() }
         }
-        SectionHeader("Your week", trailing = {
-            TextButton(onClick = { planDate = todayIso }) { Text("View plan") }
-        })
-        WeekCalendar(calendar, state.history, today, statusSince(profile, state.history, today)) { planDate = it.toString() }
         if (clearancePending) {
             AppCard {
                 Text("Preview mode · Clinician clearance pending", style = MaterialTheme.typography.titleMedium)
@@ -169,18 +169,23 @@ internal fun TodayScreen(
                 style = MaterialTheme.typography.labelLarge)
             val hero = draft?.plan ?: nextToday
             if (hero != null) {
-                hero.heroExercise()?.let { rx ->
+                // Short phones drop the picture so the action stays on the first screen.
+                if (!isShortScreen()) hero.heroExercise()?.let { rx ->
                     AnimatedCoachThumbnail(rx.exercise.id, rx.exercise.name, reducedMotion,
-                        Modifier.fillMaxWidth().height(160.dp), animate = false)
+                        Modifier.fillMaxWidth().height(128.dp), animate = false)
                 }
-                Text(hero.title, style = MaterialTheme.typography.headlineLarge)
-                WorkoutMuscles(hero)
-                Text("${hero.overviewMinutes(LocalRestPreference.current)} planned min · ${hero.exercises.size} exercises",
-                    style = MaterialTheme.typography.titleMedium)
+                Text(hero.title, style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    listOfNotNull(
+                        "${hero.overviewMinutes(LocalRestPreference.current)} planned min",
+                        "${hero.exercises.size} exercises",
+                        draft?.let { "${it.sets.size} sets logged" },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 hero.exercises.maxOfOrNull { profile.effortFor(it) }?.let { level ->
                     EffortMeter(level)
                 }
-                if (draft != null) Text("${draft.sets.size} sets logged · Ready to resume")
                 PrimaryButton(
                     if (draft != null) "Resume workout" else if (clearancePending) "View workout" else "Start workout",
                     onClick = {
@@ -188,6 +193,11 @@ internal fun TodayScreen(
                         else { overviewIndex = hero.dayIndex; overviewDate = todayIso }
                     },
                 )
+                val primary = hero.muscles().primary
+                if (primary.isNotEmpty()) {
+                    Text("Primary: ${primary.joinToString { it.label }}", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             } else {
                 if (displayPlan.days.isNotEmpty()) {
                     Text(if (week.first().isRest) "Rest day" else "Done for today", style = MaterialTheme.typography.headlineLarge)
@@ -209,21 +219,28 @@ internal fun TodayScreen(
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            // Full-width actions grow with font size and keep long translations readable.
-            // On a rest day the card above already offers it.
+        // On a rest day the card above already offers a custom workout.
+        val actions = buildList<Pair<String, () -> Unit>> {
             if (draft != null || nextToday != null || !week.first().isRest || clearancePending || displayPlan.days.isEmpty()) {
-                OutlinedButton(onClick = onOpenCustomWorkout, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Custom workout") }
+                add("Custom workout" to onOpenCustomWorkout)
             }
-            OutlinedButton(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exercise library") }
-            OutlinedButton(onClick = onOpenMuscles, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Muscle map") }
-            FilledTonalButton(onClick = { showActivityChoice = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Log an activity") }
+            add("Exercise library" to onOpenLibrary)
+            add("Muscle map" to onOpenMuscles)
+            add("Log an activity" to { showActivityChoice = true })
         }
-        SectionHeader("Upcoming days")
-        week.drop(1).forEach { day ->
-            ScheduledDayCard(day, state.history, today, reducedMotion, today) { session ->
-                overviewIndex = session.dayIndex
-                overviewDate = day.date.toString()
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            // Two across; each row grows together with large text or long translations.
+            actions.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    row.forEach { (title, action) ->
+                        OutlinedButton(
+                            onClick = action,
+                            shape = MaterialTheme.shapes.small,
+                            contentPadding = PaddingValues(Space.xs),
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = Space.xxl),
+                        ) { Text(title, textAlign = TextAlign.Center) }
+                    }
+                }
             }
         }
         AppCard {
@@ -235,6 +252,7 @@ internal fun TodayScreen(
                 progress = { (todayLog.steps.toFloat() / stepGoal).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(Space.xs),
                 color = MaterialTheme.colorScheme.primary,
+                drawStopIndicator = {},
             )
             Text(when (stepAccess.status) {
                 StepStatus.COUNTING -> "Counted automatically by your phone."
@@ -242,7 +260,6 @@ internal fun TodayScreen(
                 StepStatus.NO_SENSOR -> "This phone has no step sensor. Tap Edit to add your steps."
             }, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (stepAccess.status == StepStatus.NOT_ALLOWED) PrimaryButton("Count my steps", stepAccess.allow)
-            FilledTonalButton(onClick = onOpenTrack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Track a walk or ride on the map") }
         }
         TextButton(onClick = { showGuidance = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text("Research & medical guidance (WHC/BMS & NHS)")

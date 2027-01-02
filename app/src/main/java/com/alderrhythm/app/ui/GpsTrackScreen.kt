@@ -1,5 +1,6 @@
 package com.alderrhythm.app.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalConfiguration
 import android.Manifest
 import android.content.Context
@@ -350,6 +351,7 @@ internal fun GpsTrackScreen(
                                         GpsActivityKind.WALK -> "Walk"
                                         else -> "Custom"
                                     },
+                                    Modifier.widthIn(min = 64.dp), textAlign = TextAlign.Center,
                                 )
                             },
                             modifier = Modifier.widthIn(min = 80.dp).heightIn(min = Space.xxl),
@@ -434,7 +436,7 @@ internal fun GpsTrackScreen(
     }
 }
 
-internal fun trackMapHeightDp(screenHeightDp: Int) = (screenHeightDp * 0.38f).coerceIn(200f, 360f)
+internal fun trackMapHeightDp(screenHeightDp: Int) = (screenHeightDp * 0.44f).coerceIn(200f, 420f)
 
 private fun isMapboxToken(token: String) = token.matches(Regex("pk[.][A-Za-z0-9._-]+"))
 

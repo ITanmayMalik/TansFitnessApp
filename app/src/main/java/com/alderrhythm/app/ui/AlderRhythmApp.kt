@@ -305,7 +305,6 @@ private fun AlderNavigation(
                                 null
                             }
                         },
-                        onOpenTrack = { openTab(Routes.TRACK) },
                         onOpenCustomWorkout = { controller.navigate(Routes.custom()) { launchSingleTop = true } },
                         onOpenLibrary = { openTab(Routes.LIBRARY) },
                         onOpenMuscles = { controller.navigate(Routes.MUSCLES) { launchSingleTop = true } },

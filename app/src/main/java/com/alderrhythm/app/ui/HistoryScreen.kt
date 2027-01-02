@@ -158,7 +158,6 @@ private fun SummaryTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            InfoPill("Lv ${points.level}")
         }
 
         val weeklyProgress = if (points.weeklyTarget > 0) {
@@ -189,6 +188,7 @@ private fun SummaryTab(
                     .clip(RoundedCornerShape(Space.xxs)),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.primaryContainer,
+                drawStopIndicator = {},
             )
         }
 
@@ -215,13 +215,11 @@ private fun SummaryTab(
     }
 
     // Calendar card
-    AppCard {
-        SectionHeader(
-            title = "Training calendar",
-            trailing = { InfoPill("$activeDaysLast7 / 7 days") },
-        )
-        TrainingCalendar(state)
-    }
+    SectionHeader(
+        title = "Training calendar",
+        trailing = { InfoPill("$activeDaysLast7 / 7 days") },
+    )
+    TrainingCalendar(state)
 
     if (state.history.isEmpty() && state.gpsSessions.isEmpty()) {
         AppCard {

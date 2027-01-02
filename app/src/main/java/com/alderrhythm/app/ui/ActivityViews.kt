@@ -4,7 +4,6 @@ import com.alderrhythm.app.i18n.AppLanguage
 import com.alderrhythm.app.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -80,75 +79,71 @@ internal fun TrainingCalendar(state: FitnessState) {
             IconButton(onClick = { offset++ }, modifier = Modifier.size(Space.xxl)
                 .semantics { contentDescription = tr("Next month") }) { RhythmIcon(RhythmSymbol.NEXT) }
         }
-        // Keep distinct 48 dp targets, even inside a narrow parent. Scroll the grid as one unit.
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val gridWidth = maxOf(maxWidth, Space.xxl * 7 + Space.xxs * 6)
-            Column(Modifier.horizontalScroll(rememberScrollState()).width(gridWidth),
-                verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
-                    listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-                        Text(
-                            it,
-                            Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+        // Seven equal columns, so the whole week is always in view.
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                    Text(
+                        it,
+                        Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                weeks.forEach { week ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
-                        week.forEach { number ->
-                            if (number == 0) Spacer(Modifier.weight(1f)) else {
-                                val date = month.atDay(number)
-                                val done = date in completed
-                                val chosen = date == selectedDay
-                                val planned = isPlanned(date)
-                                val dayStatus = when {
-                                    done -> "Completed"
-                                    planned -> "Workout scheduled"
-                                    else -> "Rest day"
-                                }
-                                val todaySuffix = if (date == today) ", ${tr("Today")}" else ""
-                                Surface(
-                                    onClick = { selected = date.toString() },
-                                    modifier = Modifier.weight(1f).heightIn(min = Space.xxl)
-                                        .semantics { contentDescription = "$date$todaySuffix, ${tr(dayStatus)}"; this.selected = chosen },
-                                    shape = MaterialTheme.shapes.small,
-                                    color = when {
-                                        done -> completedColor
-                                        planned -> workoutFill
-                                        else -> restFill
-                                    },
-                                    contentColor = when {
-                                        done -> MaterialTheme.colorScheme.onPrimary
-                                        planned -> workoutText
-                                        else -> restText
-                                    },
-                                    border = when {
-                                        chosen -> BorderStroke(2.dp, if (done) MaterialTheme.colorScheme.onSurface else completedColor)
-                                        date == today -> BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
-                                        planned -> BorderStroke(1.dp, workoutBorder)
-                                        else -> BorderStroke(1.dp, restBorder)
-                                    },
+            }
+            weeks.forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                    week.forEach { number ->
+                        if (number == 0) Spacer(Modifier.weight(1f)) else {
+                            val date = month.atDay(number)
+                            val done = date in completed
+                            val chosen = date == selectedDay
+                            val planned = isPlanned(date)
+                            val dayStatus = when {
+                                done -> "Completed"
+                                planned -> "Workout scheduled"
+                                else -> "Rest day"
+                            }
+                            val todaySuffix = if (date == today) ", ${tr("Today")}" else ""
+                            Surface(
+                                onClick = { selected = date.toString() },
+                                modifier = Modifier.weight(1f).heightIn(min = Space.xxl)
+                                    .semantics { contentDescription = "$date$todaySuffix, ${tr(dayStatus)}"; this.selected = chosen },
+                                shape = MaterialTheme.shapes.small,
+                                color = when {
+                                    done -> completedColor
+                                    planned -> workoutFill
+                                    else -> restFill
+                                },
+                                contentColor = when {
+                                    done -> MaterialTheme.colorScheme.onPrimary
+                                    planned -> workoutText
+                                    else -> restText
+                                },
+                                border = when {
+                                    chosen -> BorderStroke(2.dp, if (done) MaterialTheme.colorScheme.onSurface else completedColor)
+                                    date == today -> BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
+                                    planned -> BorderStroke(1.dp, workoutBorder)
+                                    else -> BorderStroke(1.dp, restBorder)
+                                },
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = Space.xxs),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(Space.xxs, Alignment.CenterVertically),
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = Space.xxs),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(Space.xxs, Alignment.CenterVertically),
-                                    ) {
-                                        Text(
-                                            number.toString(),
-                                            maxLines = 1,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                            fontWeight = if (planned || done) FontWeight.ExtraBold else FontWeight.Medium,
-                                        )
-                                        when {
-                                            done -> RhythmIcon(RhythmSymbol.CHECK, Modifier.size(Space.md))
-                                            planned -> RhythmIcon(RhythmSymbol.BOLT, Modifier.size(Space.md), tint = completedColor)
-                                            else -> RhythmIcon(RhythmSymbol.MOON, Modifier.size(Space.md), tint = restText)
-                                        }
+                                    Text(
+                                        number.toString(),
+                                        maxLines = 1,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = if (planned || done) FontWeight.ExtraBold else FontWeight.Medium,
+                                    )
+                                    when {
+                                        done -> RhythmIcon(RhythmSymbol.CHECK, Modifier.size(Space.md))
+                                        planned -> RhythmIcon(RhythmSymbol.BOLT, Modifier.size(Space.md), tint = completedColor)
+                                        else -> RhythmIcon(RhythmSymbol.MOON, Modifier.size(Space.md), tint = restText)
                                     }
                                 }
                             }
