@@ -19,6 +19,18 @@ internal object VoiceSettings {
         saved = enabled
     }
 
+    private const val REPS_KEY = "count_reps"
+    private var savedReps by mutableStateOf<Boolean?>(null)
+
+    /** Whether reps are counted aloud while the voice is on. On until the user turns it off. */
+    fun isRepCountOn(context: Context): Boolean =
+        savedReps ?: preferences(context).getBoolean(REPS_KEY, true).also { savedReps = it }
+
+    fun setRepCount(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(REPS_KEY, enabled).apply()
+        savedReps = enabled
+    }
+
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 }

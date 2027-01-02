@@ -23,7 +23,6 @@ import androidx.compose.material3.*
 import androidx.activity.compose.LocalActivity
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,18 +45,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val checkInSaver = listSaver<CheckIn, Int>(
-    save = {
-        listOf(it.sleep.ordinal, it.lowEnergy.ordinal, it.hotFlashes.ordinal, it.jointPain.ordinal, it.adjustment?.ordinal ?: -1)
-    },
-    restore = {
-        CheckIn(
-            Severity.entries[it[0]], Severity.entries[it[1]], Severity.entries[it[2]], Severity.entries[it[3]],
-            adjustment = WorkoutAdjustment.entries.getOrNull(it.getOrNull(4) ?: -1),
-        )
-    },
-)
-
 @Composable
 fun AlderRhythmApp(
     repository: FitnessRepository,
@@ -75,7 +62,9 @@ fun AlderRhythmApp(
                 contentAlignment = Alignment.Center,
             ) { CircularProgressIndicator() }
         } else {
-            AlderNavigation(state, repository, engine, timer, openGps, onGpsOpened)
+            CompositionLocalProvider(LocalRestPreference provides state.restSeconds) {
+                AlderNavigation(state, repository, engine, timer, openGps, onGpsOpened)
+            }
         }
     }
 }
@@ -105,7 +94,8 @@ private fun AlderNavigation(
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
-    var pendingCheckIn by rememberSaveable(stateSaver = checkInSaver) { mutableStateOf(CheckIn()) }
+    // The workout just started from the check-in, which begins counting by itself. Never restored or replayed.
+    var autoStartId by remember { mutableStateOf<String?>(null) }
     val alderEngine = remember(engine) { engine as? AlderPlanEngine ?: AlderPlanEngine() }
 
     fun submit(block: suspend () -> String?) {
@@ -312,8 +302,13 @@ private fun AlderNavigation(
                         onOpenCustomWorkout = { controller.navigate(Routes.custom()) { launchSingleTop = true } },
                         onOpenLibrary = { openTab(Routes.LIBRARY) },
                         onOpenMuscles = { controller.navigate(Routes.MUSCLES) { launchSingleTop = true } },
-                        // Logging an activity means recording it on the Track tab.
                         onLogActivity = { openTab(Routes.TRACK) },
+                        onAddActivity = { title, exercise, seconds, at ->
+                            submit {
+                                repository.logQuickActivity(title, exercise, seconds, at)
+                                "Workout logged."
+                            }
+                        },
                         stepAccess = stepAccess,
                         onSetSteps = { iso, steps ->
                             submit {
@@ -423,51 +418,27 @@ private fun AlderNavigation(
                 ScreenColumn {
                     SectionBack("Training plan") { controller.popBackStack() }
                     CheckInScreen(
-                        onPreview = { checkIn ->
+                        onStart = { checkIn ->
                             val current = latestState.value
                             val plan = current.profile?.let { engine.session(it, day, checkIn, current.history) }
                             if (plan == null) {
                                 scope.launch { messages.showSnackbar(tr("Take a rest day if joint pain is high. If symptoms persist, check with your clinician.")) }
                             } else {
-                                pendingCheckIn = checkIn
-                                controller.navigate(Routes.preview(day)) { launchSingleTop = true }
+                                submit {
+                                    if (latestState.value.draft == null) {
+                                        autoStartId = repository.startWorkout(day, checkIn).id
+                                    }
+                                    controller.navigate(Routes.WORKOUT) {
+                                        popUpTo(Routes.PLAN)
+                                        launchSingleTop = true
+                                    }
+                                    null
+                                }
                             }
                         },
                         onRestDay = ::returnToPlan,
                     )
                 }
-            }
-            composable(Routes.PREVIEW, arguments = listOf(navArgument("day") { type = NavType.IntType })) { screen ->
-                val current = latestState.value
-                val currentProfile = current.profile
-                val day = screen.arguments?.getInt("day") ?: 0
-                val plan = remember(currentProfile, day, pendingCheckIn, current.history) {
-                    currentProfile?.let { engine.session(it, day, pendingCheckIn, current.history) }
-                }
-                val adjusted = plan?.initialCheckIn?.adjustment != null
-                WorkoutOverviewScreen(
-                    plan = plan,
-                    profile = currentProfile ?: Profile(),
-                    reducedMotion = effectiveReducedMotion,
-                    busy = busy,
-                    description = when {
-                        plan?.lighter == true -> "Adjusted to a lighter pace based on today's check-in."
-                        adjusted -> "Adjusted for how you feel today."
-                        else -> null
-                    },
-                    startLabel = if (current.draft != null) "Resume active workout" else "Start workout",
-                    onBack = { controller.popBackStack() },
-                    onStart = {
-                        submit {
-                            if (latestState.value.draft == null) repository.startWorkout(day, pendingCheckIn)
-                            controller.navigate(Routes.WORKOUT) {
-                                popUpTo(Routes.PLAN)
-                                launchSingleTop = true
-                            }
-                            null
-                        }
-                    },
-                )
             }
             composable(Routes.WORKOUT) {
                 val current = latestState.value
@@ -552,6 +523,26 @@ private fun AlderNavigation(
                         },
                         onBack = ::returnToPlan,
                         busy = busy,
+                        autoStart = autoStartId == workout.id,
+                        onAutoStartConsumed = { autoStartId = null },
+                        onEditSet = { slot, index, loggedAt, load, amount ->
+                            submit {
+                                repository.updateSet(workout.id, slot, index, loggedAt, load, amount)
+                                null
+                            }
+                        },
+                        onRemoveSet = { slot, index, loggedAt ->
+                            submit {
+                                repository.removeSet(workout.id, slot, index, loggedAt)
+                                "Set removed."
+                            }
+                        },
+                        onNoteChanged = { id, note ->
+                            submit {
+                                repository.setExerciseNote(id, note)
+                                null
+                            }
+                        },
                         onAdjust = { change ->
                             submit {
                                 repository.adjustWorkout(workout.id, change)

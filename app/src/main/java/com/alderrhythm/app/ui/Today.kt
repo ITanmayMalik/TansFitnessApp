@@ -2,6 +2,7 @@ package com.alderrhythm.app.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,6 +12,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import com.alderrhythm.app.domain.PAST_ACTIVITY_PREFIX
 import com.alderrhythm.app.domain.Prescription
 import com.alderrhythm.app.domain.SessionPhase
 import com.alderrhythm.app.domain.SessionPlan
@@ -30,13 +32,33 @@ internal fun completedPlanDays(history: List<Workout>, date: LocalDate): Set<Int
         finished != null && !workout.endedEarly && workout.sets.isNotEmpty() &&
             workout.plan.guidedId == null && workout.plan.customMuscles.isEmpty() &&
             workout.plan.title !in guidedTitles &&
+            workout.plan.exercises.none { it.exercise.id.startsWith(PAST_ACTIVITY_PREFIX) } &&
             Instant.ofEpochMilli(finished).atZone(zone).toLocalDate() == date
     }.mapTo(mutableSetOf()) { it.plan.dayIndex }
 }
 
+/** What the calendar says about any training on [date], planned or not: "Done", "Partly done" or null. */
+internal fun trainedStatus(history: List<Workout>, date: LocalDate): String? {
+    val zone = ZoneId.systemDefault()
+    val trained = history.filter { workout ->
+        val finished = workout.finishedAt
+        finished != null && workout.sets.isNotEmpty() &&
+            Instant.ofEpochMilli(finished).atZone(zone).toLocalDate() == date
+    }
+    return when {
+        trained.isEmpty() -> null
+        trained.any { !it.endedEarly } -> "Done"
+        else -> "Partly done"
+    }
+}
+
+/** The user's rest preference in seconds, so every screen plans with the rests the player will run. */
+internal val LocalRestPreference = compositionLocalOf { 60 }
+
 /** Display the actual prescription length, including rests, rounded up to a minute. */
-internal fun SessionPlan.overviewMinutes(): Int =
-    ((exercises.plannedSeconds().coerceAtLeast(0) + 59) / 60).coerceAtLeast(if (exercises.isEmpty()) 0 else 1)
+internal fun SessionPlan.overviewMinutes(restPreference: Int = 60): Int =
+    ((exercises.plannedSeconds(restPreference).coerceAtLeast(0) + 59) / 60)
+        .coerceAtLeast(if (exercises.isEmpty()) 0 else 1)
 
 /** The movement pictured for a session: its first main exercise rather than a warm-up. */
 internal fun SessionPlan.heroExercise(): Prescription? =

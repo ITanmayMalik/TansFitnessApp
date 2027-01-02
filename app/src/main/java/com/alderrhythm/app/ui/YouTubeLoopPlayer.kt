@@ -30,6 +30,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -474,6 +475,8 @@ internal fun YouTubeLoopPlayer(
     /** Loads the clip and waits on its first frame, ready to move the moment this turns false. */
     hold: Boolean = false,
     onUnavailable: () -> Unit = {},
+    /** Puts the play button and time bar under the picture, so nothing covers the person. */
+    controlsBelow: Boolean = false,
 ) {
     val owner = LocalLifecycleOwner.current
     val currentUnavailable by rememberUpdatedState(onUnavailable)
@@ -501,48 +504,13 @@ internal fun YouTubeLoopPlayer(
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
-    Box(modifier.background(Color(0xFF111318))) {
-        key(demo) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { context ->
-                    FrameLayout(context).also { host ->
-                        token.intValue = DemoPlayerSession.show(
-                            host, demo, playing && !hold,
-                            onProgress = { fraction, isPlaying ->
-                                progress.floatValue = fraction
-                                if (isPlaying) started = true
-                            },
-                            onError = { currentUnavailable() },
-                        )
-                    }
-                },
-            )
-            DisposableEffect(Unit) {
-                val mine = token.intValue
-                onDispose { DemoPlayerSession.release(mine) }
-            }
-        }
-        // The still picture covers the player until the first moving frame.
-        AnimatedVisibility(!started, enter = EnterTransition.None, exit = fadeOut(tween(220))) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF111318))) {
-                ClipPoster(demo, Modifier.fillMaxSize())
-            }
-        }
-        fun toggle() {
-            playing = !playing
-            DemoPlayerSession.setPlaying(token.intValue, playing)
-        }
-        Box(
-            Modifier.fillMaxSize().clickable(
-                enabled = !hold,
-                interactionSource = null,
-                indication = null,
-                onClick = ::toggle,
-            ).clearAndSetSemantics { },
-        )
+    fun toggle() {
+        playing = !playing
+        DemoPlayerSession.setPlaying(token.intValue, playing)
+    }
+    val controls: @Composable (Modifier) -> Unit = { rowModifier ->
         if (!hold) Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 8.dp, end = 22.dp, bottom = 4.dp),
+            rowModifier.fillMaxWidth().padding(start = 8.dp, end = 22.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -565,5 +533,46 @@ internal fun YouTubeLoopPlayer(
                 drawRoundRect(Color.White, size = Size(size.width * progress.floatValue, size.height), cornerRadius = round)
             }
         }
+    }
+    Column(modifier.background(Color(0xFF111318))) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            key(demo) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        FrameLayout(context).also { host ->
+                            token.intValue = DemoPlayerSession.show(
+                                host, demo, playing && !hold,
+                                onProgress = { fraction, isPlaying ->
+                                    progress.floatValue = fraction
+                                    if (isPlaying) started = true
+                                },
+                                onError = { currentUnavailable() },
+                            )
+                        }
+                    },
+                )
+                DisposableEffect(Unit) {
+                    val mine = token.intValue
+                    onDispose { DemoPlayerSession.release(mine) }
+                }
+            }
+            // The still picture covers the player until the first moving frame.
+            androidx.compose.animation.AnimatedVisibility(!started, enter = EnterTransition.None, exit = fadeOut(tween(220))) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF111318))) {
+                    ClipPoster(demo, Modifier.fillMaxSize())
+                }
+            }
+            Box(
+                Modifier.fillMaxSize().clickable(
+                    enabled = !hold,
+                    interactionSource = null,
+                    indication = null,
+                    onClick = ::toggle,
+                ).clearAndSetSemantics { },
+            )
+            if (!controlsBelow) controls(Modifier.align(Alignment.BottomCenter))
+        }
+        if (controlsBelow) controls(Modifier)
     }
 }

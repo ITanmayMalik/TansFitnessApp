@@ -46,6 +46,32 @@ class LocalFitnessRepositoryTest {
         assertTrue("$what should be refused", failed)
     }
 
+    @Test fun aWronglyLoggedSetCanBeCorrectedAndRemoved() = runBlocking {
+        repo.saveProfile(profile)
+        val workout = repo.startWorkout(state().profile!!.let { engine.weekly(it, emptyList()).days.first().dayIndex }, CheckIn())
+        val rx = workout.plan.exercises.first()
+        repo.recordSet(workout.id, 0, rx.exercise.id, 0, rx.load, rx.target(), null)
+        val logged = state().draft!!.sets.single()
+        repo.updateSet(workout.id, 0, 0, logged.loggedAt, logged.load, rx.target() + 1)
+        assertEquals(rx.target() + 1, state().draft!!.sets.single().amount)
+        refuses("a stale removal") { repo.removeSet(workout.id, 0, 0, logged.loggedAt - 1) }
+        repo.removeSet(workout.id, 0, 0, logged.loggedAt)
+        assertTrue(state().draft!!.sets.isEmpty())
+    }
+
+    @Test fun aPastActivityKeepsItsDayAndNotesSurviveWithoutEndingTheWorkout() = runBlocking {
+        repo.saveProfile(profile)
+        val then = System.currentTimeMillis() - 2 * 24 * 60 * 60 * 1000L
+        val yoga = Exercise(PAST_ACTIVITY_PREFIX + "yoga", "Yoga", Focus.MOBILITY, "Added by hand.", TargetUnit.SECONDS)
+        repo.logQuickActivity("Yoga", yoga, 1_800, then)
+        assertEquals(then, state().history.single().finishedAt)
+        val day = engine.weekly(profile, emptyList()).days.first().dayIndex
+        val workout = repo.startWorkout(day, CheckIn())
+        repo.setExerciseNote(workout.plan.exercises.first().exercise.id, "Seat on 3")
+        assertEquals(listOf("Seat on 3"), state().profile!!.exerciseNotes.values.toList())
+        assertEquals(workout.id, state().draft?.id)
+    }
+
     @Test fun customDraftRetainsSelectionCheckInAndAdjustedSetsAcrossReopen() = runBlocking {
         repo.saveProfile(profile)
         val checkIn = CheckIn(sleep = Severity.MILD)

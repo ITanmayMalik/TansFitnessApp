@@ -56,7 +56,17 @@ interface FitnessRepository {
 
     suspend fun unskipMovement(workoutId: String, slot: Int)
 
-    suspend fun logQuickActivity(title: String, exercise: Exercise, seconds: Int)
+    /** Adds a finished activity done at [at] (now when null). */
+    suspend fun logQuickActivity(title: String, exercise: Exercise, seconds: Int, at: Long? = null)
+
+    /** Saves the user's note for an exercise. A blank note removes it. */
+    suspend fun setExerciseNote(exerciseId: String, note: String)
+
+    /** Corrects a logged set of the active workout. [loggedAt] guards against editing a set that has since changed. */
+    suspend fun updateSet(workoutId: String, slot: Int, index: Int, loggedAt: Long, load: Load, amount: Int)
+
+    /** Takes a wrongly logged set out of the active workout. */
+    suspend fun removeSet(workoutId: String, slot: Int, index: Int, loggedAt: Long)
 
     suspend fun beginWorkout(workoutId: String)
     suspend fun adjustWorkout(workoutId: String, adjustment: WorkoutAdjustment)

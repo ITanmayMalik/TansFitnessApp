@@ -690,7 +690,7 @@ private fun CustomWorkoutBuildView(
                     chosenMuscles.isEmpty() -> "Pick at least one muscle to start."
                     computing -> "Checking matching exercises..."
                     plan != null -> {
-                        val estMin = ((plan.exercises.plannedSeconds() + 59) / 60).coerceAtLeast(1)
+                        val estMin = plan.overviewMinutes(LocalRestPreference.current)
                         val count = plan.exercises.size
                         "$estMin min · $count ${if (count == 1) "exercise" else "exercises"} ready"
                     }
@@ -728,16 +728,13 @@ private fun CustomWorkoutPreviewView(
     onStart: () -> Unit,
 ) {
     val sideways = isShortLandscape()
-    val estimatedMinutes = remember(plan) {
-        ((plan.exercises.plannedSeconds() + 59) / 60).coerceAtLeast(1)
-    }
+    val estimatedMinutes = plan.overviewMinutes(LocalRestPreference.current)
     val averageEffort = remember(plan, profile) {
         val main = plan.exercises.filter { roleFor(it) == MovementRole.MAIN }
         val pool = main.ifEmpty { plan.exercises }
         if (pool.isEmpty()) 1 else pool.map { profile.effortFor(it) }.average().roundToInt().coerceIn(1, 5)
     }
     val musclesWorked = remember(plan) { plan.muscles(includeWarmUpAndCoolDown = false) }
-    val getReadyItems = remember(plan, profile.unit) { buildGetReadyItems(plan, profile.unit) }
     val grouped = remember(plan) {
         val indexed = plan.exercises.withIndex().toList()
         listOf(
@@ -828,44 +825,7 @@ private fun CustomWorkoutPreviewView(
                 )
             }
 
-            // Get ready equipment checklist
-            AppCard {
-                SectionHeader(title = "Get ready")
-                if (getReadyItems.isEmpty()) {
-                    Text(
-                        "No equipment needed: just a clear floor space.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    Text(
-                        "Set these out before you press start:",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        getReadyItems.forEach { item ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RhythmIcon(
-                                    RhythmSymbol.CHECK,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    item,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    translate = false,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            GetReadyCard(plan, profile)
 
             // Grouped exercises
             grouped.forEach { (sectionTitle, items) ->
@@ -1139,63 +1099,3 @@ private fun roleFor(rx: Prescription): MovementRole {
     }
 }
 
-private fun buildGetReadyItems(plan: SessionPlan, unit: WeightUnit): List<String> {
-    val formatter = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
-    fun fmtWeight(grams: Int): String = "${formatter.format(unit.fromGrams(grams))} ${unit.suffix}"
-
-    val dumbbells = linkedSetOf<Pair<Int, Int>>()
-    val kettlebells = linkedSetOf<Pair<Int, Int>>()
-    val barbells = sortedSetOf<Int>()
-    val bands = linkedSetOf<BandStrength>()
-    val homeGymLoads = sortedSetOf<Int>()
-    val otherMachines = linkedSetOf<Machine>()
-    var needsBench = false
-
-    plan.exercises.forEach { rx ->
-        if (plannableMovementById(rx.exercise.id)?.requiresBench == true) {
-            needsBench = true
-        }
-        val load = rx.load
-        when (load.kind) {
-            LoadKind.DUMBBELL -> load.grams?.let { dumbbells += it to load.pieces.coerceAtLeast(1) }
-            LoadKind.KETTLEBELL -> load.grams?.let { kettlebells += it to load.pieces.coerceAtLeast(1) }
-            LoadKind.BARBELL -> load.grams?.let { barbells += it }
-            LoadKind.BAND -> load.band?.let { bands += it }
-            LoadKind.MACHINE -> {
-                val machine = load.machine
-                if (machine == Machine.HOME_GYM) {
-                    load.grams?.let { homeGymLoads += it }
-                } else if (machine != null) {
-                    otherMachines += machine
-                }
-            }
-            LoadKind.BODYWEIGHT -> Unit
-        }
-    }
-
-    return buildList {
-        dumbbells.sortedWith(compareBy({ it.first }, { it.second })).forEach { (grams, pieces) ->
-            val word = if (pieces == 1) "dumbbell" else "dumbbells"
-            add("${pieces}x ${fmtWeight(grams)} $word")
-        }
-        kettlebells.sortedWith(compareBy({ it.first }, { it.second })).forEach { (grams, pieces) ->
-            val word = if (pieces == 1) "kettlebell" else "kettlebells"
-            add("${pieces}x ${fmtWeight(grams)} $word")
-        }
-        barbells.forEach { grams ->
-            add("Barbell set to ${fmtWeight(grams)} total")
-        }
-        bands.sortedBy { it.ordinal }.forEach { band ->
-            add("${label(band)} resistance band")
-        }
-        if (homeGymLoads.isNotEmpty()) {
-            add("Home gym pin settings: " + homeGymLoads.joinToString(", ") { fmtWeight(it) })
-        }
-        otherMachines.forEach { machine ->
-            add(label(machine))
-        }
-        if (needsBench) {
-            add("Sturdy bench")
-        }
-    }
-}

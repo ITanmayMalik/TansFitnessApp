@@ -26,6 +26,7 @@ internal fun WorkoutOverviewScreen(
     description: String? = null,
 ) {
     var demoSlot by rememberSaveable(plan) { mutableStateOf<Int?>(null) }
+    val restPreference = LocalRestPreference.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.md),
         verticalArrangement = Arrangement.spacedBy(Space.lg),
@@ -46,7 +47,7 @@ internal fun WorkoutOverviewScreen(
             }
             WorkoutMuscles(plan)
             // A flowing vertical layout leaves room for translated labels and accessibility font sizes.
-            StatTile("${plan.overviewMinutes()}", "Planned minutes", Modifier.fillMaxWidth())
+            StatTile("${plan.overviewMinutes(restPreference)}", "Planned minutes", Modifier.fillMaxWidth())
             StatTile("${plan.exercises.size}", "Exercises", Modifier.fillMaxWidth())
             val effort = plan.exercises.maxOfOrNull { profile.effortFor(it) }
             if (effort != null) {
@@ -82,7 +83,7 @@ internal fun WorkoutOverviewScreen(
                     Text(loadLabel(rx.load, profile.unit))
                     EffortMeter(profile.effortFor(rx))
                     if (rx.sets > 1) {
-                        Text("${rx.restSeconds ?: profile.restSecondsFor(rx)} sec rest between sets",
+                        Text("${rx.restAfterSet(restPreference)} sec rest between sets",
                             style = MaterialTheme.typography.bodySmall)
                     }
                     if (slot < plan.exercises.lastIndex) {
@@ -114,7 +115,7 @@ internal fun WorkoutOverviewScreen(
 }
 
 @Composable
-private fun GetReadyCard(plan: SessionPlan, profile: Profile) {
+internal fun GetReadyCard(plan: SessionPlan, profile: Profile) {
     val preparation = remember(plan, profile.equipment) { plan.getReady(profile.equipment) }
     AppCard {
         SectionHeader("Get ready")

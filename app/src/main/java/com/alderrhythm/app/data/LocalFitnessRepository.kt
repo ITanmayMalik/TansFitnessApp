@@ -306,9 +306,47 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         }
     }
 
-    override suspend fun logQuickActivity(title: String, exercise: Exercise, seconds: Int) {
+    override suspend fun setExerciseNote(exerciseId: String, note: String) {
+        require(exerciseId.length in 1..180) { "Exercise not found." }
+        database.withTransaction {
+            val profile = checkNotNull(records.snapshot().toFitnessState().profile)
+            val updated = profile.withExerciseNote(exerciseId, note)
+            if (updated != profile) records.put(FitnessRecord(profileKey, fitnessJson.encodeToString(updated)))
+        }
+    }
+
+    override suspend fun updateSet(workoutId: String, slot: Int, index: Int, loggedAt: Long, load: Load, amount: Int) {
+        database.withTransaction {
+            val current = records.snapshot().toFitnessState()
+            val workout = current.activeWorkout(workoutId)
+            val prescription = requireNotNull(workout.plan.exercises.getOrNull(slot)) { "Select a workout exercise." }
+            check(workout.loggedSet(slot, index)?.loggedAt == loggedAt) {
+                "The workout changed. Review the current set before logging it."
+            }
+            require(load in prescription.loadOptions) { "Choose a load listed for this exercise." }
+            require(validAmount(amount, prescription.exercise.targetUnit)) { "Enter a valid amount and an effort from 1 to 10." }
+            putWorkout(workout.withSet(slot, index) {
+                it.copy(
+                    load = load, amount = amount,
+                    effectiveDifficulty = current.profile?.exerciseDifficulty(prescription.copy(load = load, minimum = amount, maximum = amount)),
+                )
+            })
+        }
+    }
+
+    override suspend fun removeSet(workoutId: String, slot: Int, index: Int, loggedAt: Long) {
+        database.withTransaction {
+            val workout = records.snapshot().toFitnessState().activeWorkout(workoutId)
+            check(workout.loggedSet(slot, index)?.loggedAt == loggedAt) {
+                "The workout changed. Review the current set before logging it."
+            }
+            putWorkout(workout.withoutSet(slot, index))
+        }
+    }
+
+    override suspend fun logQuickActivity(title: String, exercise: Exercise, seconds: Int, at: Long?) {
         val clamped = seconds.coerceIn(60, 3600)
-        val now = System.currentTimeMillis()
+        val now = at?.coerceIn(1L, System.currentTimeMillis()) ?: System.currentTimeMillis()
         val rx = Prescription(exercise, Load(), listOf(Load()), 1, clamped, clamped)
         val plan = SessionPlan(
             dayIndex = 0,
@@ -616,6 +654,7 @@ private fun List<FitnessRecord>.toFitnessState(): FitnessState {
 
 internal fun Profile.trainingInputs() = copy(
     hiddenWorkouts = emptySet(),
+    exerciseNotes = emptyMap(),
     unit = WeightUnit.LB,
     personal = personal.copy(name = "", gender = "", photoJpegBase64 = null),
 )

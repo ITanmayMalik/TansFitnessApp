@@ -15,6 +15,7 @@ import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.*
 import com.alderrhythm.app.i18n.AppLanguage
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -32,6 +33,7 @@ internal fun TodayScreen(
     onOpenLibrary: () -> Unit,
     onOpenMuscles: () -> Unit,
     onLogActivity: () -> Unit,
+    onAddActivity: (String, Exercise, Int, Long?) -> Unit,
 ) {
     val profile = state.profile ?: return
     val today = rememberToday()
@@ -60,6 +62,11 @@ internal fun TodayScreen(
     val homeScroll = rememberScrollState()
     val planScroll = key(planDate) { rememberScrollState() }
 
+    var showActivityChoice by rememberSaveable { mutableStateOf(false) }
+    var showPastActivity by rememberSaveable { mutableStateOf(false) }
+    // Back from the check-in returns to the overview; once a workout is running the overview is finished with.
+    LaunchedEffect(draft?.id) { if (draft != null) overviewIndex = null }
+
     if (overviewIndex != null) {
         val selected = displayPlan.days.firstOrNull { it.dayIndex == overviewIndex }
         val selectedDate = overviewDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -71,8 +78,10 @@ internal fun TodayScreen(
             onBack = { overviewIndex = null },
             onStart = {
                 if (canStart && selected != null) {
-                    overviewIndex = null
-                    if (draft != null) onResume() else onSession(selected.dayIndex)
+                    if (draft != null) {
+                        overviewIndex = null
+                        onResume()
+                    } else onSession(selected.dayIndex)
                 }
             },
             startEnabled = canStart,
@@ -95,6 +104,21 @@ internal fun TodayScreen(
             startDate = start, scrollState = planScroll)
         return
     }
+    if (showActivityChoice) AlertDialog(
+        onDismissRequest = { showActivityChoice = false },
+        title = { Text("Log an activity") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                PrimaryButton("Add a past activity", { showActivityChoice = false; showPastActivity = true })
+                OutlinedButton(
+                    onClick = { showActivityChoice = false; onLogActivity() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Track live on the map") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showActivityChoice = false }) { Text("Cancel") } },
+    )
+    if (showPastActivity) PastActivityDialog(today, onAddActivity) { showPastActivity = false }
     if (showGuidance) GuidanceBottomSheet(onDismiss = { showGuidance = false })
     if (showStepsDialog) {
         AlertDialog(
@@ -148,7 +172,7 @@ internal fun TodayScreen(
                 }
                 Text(hero.title, style = MaterialTheme.typography.headlineLarge)
                 WorkoutMuscles(hero)
-                Text("${hero.overviewMinutes()} planned min · ${hero.exercises.size} exercises",
+                Text("${hero.overviewMinutes(LocalRestPreference.current)} planned min · ${hero.exercises.size} exercises",
                     style = MaterialTheme.typography.titleMedium)
                 hero.exercises.maxOfOrNull { profile.effortFor(it) }?.let { level ->
                     EffortMeter(level)
@@ -182,7 +206,7 @@ internal fun TodayScreen(
             OutlinedButton(onClick = onOpenCustomWorkout, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Custom workout") }
             OutlinedButton(onClick = onOpenLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exercise library") }
             OutlinedButton(onClick = onOpenMuscles, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Muscle map") }
-            FilledTonalButton(onClick = onLogActivity, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Log an activity") }
+            FilledTonalButton(onClick = { showActivityChoice = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Log an activity") }
         }
         SectionHeader("Upcoming days")
         week.drop(1).forEach { day ->
@@ -214,6 +238,77 @@ internal fun TodayScreen(
         }
     }
 }
+
+/** Yoga, a swim or anything else already done, without GPS. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PastActivityDialog(
+    today: LocalDate,
+    onAdd: (String, Exercise, Int, Long?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var chosen by rememberSaveable { mutableStateOf(0) }
+    var minutesInput by rememberSaveable { mutableStateOf("30") }
+    var daysAgo by rememberSaveable { mutableStateOf(0) }
+    val minutes = minutesInput.toIntOrNull()?.takeIf { it in 1..60 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add a past activity") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    pastActivities.forEachIndexed { index, activity ->
+                        SelectionChip(chosen == index, { chosen = index }, label = { Text(activity.first) })
+                    }
+                }
+                OutlinedTextField(
+                    value = minutesInput,
+                    onValueChange = { minutesInput = it.filter(Char::isDigit).take(2) },
+                    label = { Text("Minutes (1 to 60)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    (0..6).forEach { back ->
+                        val label = when (back) {
+                            0 -> "Today"
+                            1 -> "Yesterday"
+                            else -> today.minusDays(back.toLong())
+                                .format(DateTimeFormatter.ofPattern("EEE d", AppLanguage.locale))
+                        }
+                        SelectionChip(daysAgo == back, { daysAgo = back }, label = { Text(label) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val (title, focus) = pastActivities[chosen.coerceIn(0, pastActivities.lastIndex)]
+                    val exercise = Exercise(
+                        PAST_ACTIVITY_PREFIX + title.lowercase().replace(' ', '-'), title, focus,
+                        "Added by hand.", TargetUnit.SECONDS,
+                    )
+                    val at = if (daysAgo == 0) null else today.minusDays(daysAgo.toLong())
+                        .atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    onAdd(title, exercise, (minutes ?: return@TextButton) * 60, at)
+                    onDismiss()
+                },
+                enabled = minutes != null,
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private val pastActivities = listOf(
+    "Yoga" to Focus.MOBILITY,
+    "Swim" to Focus.CARDIO,
+    "Walk" to Focus.CARDIO,
+    "Bike ride" to Focus.CARDIO,
+    "Dance" to Focus.CARDIO,
+    "Other activity" to Focus.CARDIO,
+)
 
 internal fun badgeSymbol(id: BadgeId): RhythmSymbol = when (id) {
     BadgeId.FIRST_RHYTHM -> RhythmSymbol.STAR

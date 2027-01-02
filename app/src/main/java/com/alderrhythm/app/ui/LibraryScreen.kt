@@ -551,7 +551,7 @@ private fun GuidedWorkoutCard(
     val lead = plan?.heroExercise()?.exercise
     TiledCard(lead?.id, lead?.name ?: quick.title, reducedMotion, onOpen.takeIf { plan != null }) {
         Text(quick.title, style = MaterialTheme.typography.titleMedium)
-        Text("${plan?.overviewMinutes() ?: quick.minutes} min", style = MaterialTheme.typography.headlineSmall,
+        Text("${plan?.overviewMinutes(LocalRestPreference.current) ?: quick.minutes} min", style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.primary)
         Text(quick.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2, overflow = TextOverflow.Ellipsis)

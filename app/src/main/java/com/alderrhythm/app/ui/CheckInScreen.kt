@@ -13,7 +13,7 @@ import com.alderrhythm.app.domain.WorkoutAdjustment
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CheckInScreen(onPreview: (CheckIn) -> Unit, onRestDay: () -> Unit = {}) {
+internal fun CheckInScreen(onStart: (CheckIn) -> Unit, onRestDay: () -> Unit = {}) {
     var sleep by rememberSaveable { mutableStateOf(Severity.NONE) }
     var energy by rememberSaveable { mutableStateOf(Severity.NONE) }
     var flashes by rememberSaveable { mutableStateOf(Severity.NONE) }
@@ -197,8 +197,8 @@ internal fun CheckInScreen(onPreview: (CheckIn) -> Unit, onRestDay: () -> Unit =
                 }
             }
             PrimaryButton(
-                text = "Preview session",
-                onClick = { onPreview(CheckIn(sleep, energy, flashes, pain, effectiveAdjustment)) },
+                text = "Start",
+                onClick = { onStart(CheckIn(sleep, energy, flashes, pain, effectiveAdjustment)) },
             )
         }
     }

@@ -130,6 +130,8 @@ data class Profile(
     val equipmentPreference: EquipmentPreference = EquipmentPreference.BALANCED,
     /** Ids of guided workouts the user disliked. They leave the list until the user brings them back. */
     val hiddenWorkouts: Set<String> = emptySet(),
+    /** The user's own note for an exercise, by exercise id. */
+    val exerciseNotes: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -338,3 +340,32 @@ data class FitnessState(
     /** LIGHT (default), DARK or SYSTEM. */
     val themeMode: String = "LIGHT",
 )
+
+/** Longest note kept for one exercise. */
+const val MAX_NOTE_CHARS = 500
+
+/** Exercise ids of activities added by hand start with this. They never stand in for a planned session. */
+const val PAST_ACTIVITY_PREFIX = "activity-"
+
+fun Profile.withExerciseNote(exerciseId: String, note: String): Profile {
+    val clean = note.trim().take(MAX_NOTE_CHARS)
+    return copy(exerciseNotes = if (clean.isEmpty()) exerciseNotes - exerciseId else exerciseNotes + (exerciseId to clean))
+}
+
+/** Position in [Workout.sets] of the [index]th set logged for [slot], or -1. */
+private fun Workout.setPosition(slot: Int, index: Int): Int =
+    sets.indices.filter { sets[it].slot == slot }.getOrNull(index) ?: -1
+
+fun Workout.loggedSet(slot: Int, index: Int): SetLog? = sets.getOrNull(setPosition(slot, index))
+
+/** The workout with one logged set corrected. Nothing changes when there is no such set. */
+fun Workout.withSet(slot: Int, index: Int, change: (SetLog) -> SetLog): Workout {
+    val position = setPosition(slot, index)
+    if (position < 0) return this
+    return copy(sets = sets.toMutableList().also { it[position] = change(it[position]) })
+}
+
+fun Workout.withoutSet(slot: Int, index: Int): Workout {
+    val position = setPosition(slot, index)
+    return if (position < 0) this else copy(sets = sets.filterIndexed { i, _ -> i != position })
+}

@@ -66,11 +66,13 @@ internal fun WeekCalendar(
     ) {
         days.forEach { day ->
             val done = completedPlanDays(history, day.date)
+            val trained = trainedStatus(history, day.date)
             val status = when {
                 day.sessions.isNotEmpty() && day.sessions.all { it.dayIndex in done } -> "Done"
                 day.sessions.any { it.dayIndex in done } ->
                     "${day.sessions.count { it.dayIndex in done }} of ${day.sessions.size} done"
                 done.isNotEmpty() -> "Done"
+                trained != null -> trained
                 day.isRest -> "Rest"
                 day.date < today -> "Not logged"
                 else -> "Planned"
@@ -121,12 +123,12 @@ internal fun ScheduledDayCard(
             day.sessions.forEach { session ->
                 AppCard(onClick = { onWorkout(session) }) {
                     if (session.dayIndex in completed) InfoPill("Done")
-                    else if (day.date < today) InfoPill("Not logged")
+                    else if (day.date < today) InfoPill(trainedStatus(history, day.date) ?: "Not logged")
                     session.heroExercise()?.let { rx ->
                         AnimatedCoachThumbnail(rx.exercise.id, rx.exercise.name, reducedMotion, Modifier.size(80.dp), animate = false)
                     }
                     Text(session.title, style = MaterialTheme.typography.titleLarge)
-                    Text("${session.overviewMinutes()} min · ${session.exercises.size} exercises")
+                    Text("${session.overviewMinutes(LocalRestPreference.current)} min · ${session.exercises.size} exercises")
                     WorkoutMuscles(session)
                     TextButton(onClick = { onWorkout(session) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("View workout")

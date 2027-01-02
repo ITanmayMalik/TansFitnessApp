@@ -52,6 +52,16 @@ class HinglishTest {
     }
 
     @Test
+    fun `every spoken cue is in Hinglish`() {
+        listOf(
+            "Warm-up time", "Cool-down time", "Next up: {}", "Rep {}", "Rest ends in 5 seconds", "Set done",
+            "Switch sides",
+        ).forEach { assertTrue(it, it in entries) }
+        assertEquals("Agla: Squat", hinglish.translate("Next up: Squat"))
+        assertEquals("Rep 3", hinglish.translate("Rep 3"))
+    }
+
+    @Test
     fun `changing parts keep their place in the sentence`() {
         mapOf(
             "Set 2 of 3 · 12 reps" to "Set 2 of 3 · 12 reps",

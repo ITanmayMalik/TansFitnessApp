@@ -44,6 +44,17 @@ class RestRulesTest {
     }
 
     @Test
+    fun everyScreenScalesRestByThePreferenceTheSameWay() {
+        val squat = rx("chair-stand").copy(restSeconds = 90)
+        assertEquals(90, squat.restAfterSet(60))
+        assertEquals(60, squat.restAfterSet(30))
+        assertEquals(LONGEST_REST_SECONDS, squat.restAfterSet(120))
+        assertEquals(45, rx("plank", minimum = 30, maximum = 30).copy(restSeconds = 45).restAfterSet(60))
+        assertEquals(listOf(squat).plannedSeconds(), listOf(squat).plannedSeconds(60))
+        assertEquals(listOf(squat).plannedSeconds() - 60, listOf(squat).plannedSeconds(30))
+    }
+
+    @Test
     fun shortSessionsDropSetsInsteadOfCuttingRest() {
         val exercises = AlderPlanEngine().weekly(
             Profile(experience = Experience.REGULAR, minutesPerSession = 5), emptyList(),

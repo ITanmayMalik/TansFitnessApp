@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.coach.CoachCatalog
 import com.alderrhythm.app.domain.*
@@ -47,6 +49,8 @@ internal fun PlayerLayout(
     header: @Composable () -> Unit,
     video: @Composable (Modifier) -> Unit,
     panel: @Composable ColumnScope.() -> Unit,
+    /** One line that stays above the dock whatever the panel is scrolled to. */
+    pinned: @Composable () -> Unit,
     dock: @Composable () -> Unit,
 ) {
     val sideBySide = isSideBySide()
@@ -68,17 +72,23 @@ internal fun PlayerLayout(
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     scrolling(Modifier.weight(1f))
+                    pinned()
                     dock()
                 }
             }
         } else {
             // Large text needs more room below, so the demo gives up a little height.
-            val share = if (fontScale > 1.3f || maxHeight < 600.dp) 0.4f else 0.48f
+            val share = when {
+                fontScale > 1.15f || maxHeight < 700.dp -> 0.4f
+                maxHeight < 800.dp -> 0.44f
+                else -> 0.48f
+            }
             val videoHeight = minOf(maxHeight * share, maxWidth * (16f / 9f))
             Column(Modifier.fillMaxSize()) {
                 header()
                 video(Modifier.fillMaxWidth().height(videoHeight))
                 scrolling(Modifier.weight(1f))
+                pinned()
                 dock()
             }
         }
@@ -93,6 +103,8 @@ internal fun PlayerHeader(
     elapsed: String,
     voiceOn: Boolean,
     onVoice: () -> Unit,
+    repCountOn: Boolean,
+    onRepCount: () -> Unit,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -105,6 +117,9 @@ internal fun PlayerHeader(
             Text("$position · $percent% · $elapsed", style = MaterialTheme.typography.labelLarge, translate = false)
             TextButton(onClick = onVoice, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(if (voiceOn) "Voice on" else "Voice off")
+            }
+            if (voiceOn) TextButton(onClick = onRepCount, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (repCountOn) "Rep count: on" else "Rep count: off")
             }
         }
         LinearProgressIndicator(
@@ -133,6 +148,7 @@ internal fun DemoStage(
             when {
                 demo != null && online && !failed -> YouTubeLoopPlayer(
                     demo, Modifier.fillMaxSize(), startPaused = reducedMotion, onUnavailable = { failed = true },
+                    controlsBelow = true,
                 )
                 drawn -> AnimatedCoachCard(
                     exercise.id, exercise.name, reducedMotion, Modifier.fillMaxSize(), fillAvailableSpace = true,
@@ -157,13 +173,31 @@ internal fun DemoStage(
 
 /** Large timer for timed moves, rest and the countdown. A countdown number fades in once per second. */
 @Composable
-internal fun ClockBlock(label: String, value: String, reducedMotion: Boolean, animate: Boolean = false) {
+internal fun ClockBlock(
+    label: String,
+    value: String,
+    reducedMotion: Boolean,
+    animate: Boolean = false,
+    /** One line, for rest, so the set rows stay on screen. */
+    compact: Boolean = false,
+) {
     val fade = remember { Animatable(1f) }
     LaunchedEffect(value) {
         if (animate && !reducedMotion) {
             fade.snapTo(0.35f)
             fade.animateTo(1f, tween(180))
         } else fade.snapTo(1f)
+    }
+    if (compact) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(value, style = MaterialTheme.typography.headlineLarge, translate = false)
+        }
+        return
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -178,15 +212,10 @@ internal fun ClockBlock(label: String, value: String, reducedMotion: Boolean, an
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ExerciseTitle(rx: Prescription, effort: Int, rest: Int, history: List<Workout>, unit: WeightUnit) {
+internal fun ExerciseTitle(rx: Prescription, effort: Int, rest: Int, history: List<Workout>, unit: WeightUnit, note: String?) {
     val last = remember(rx.exercise.id, history) { pastSets(rx.exercise.id, history).firstOrNull()?.second?.lastOrNull() }
     Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
         Text(rx.exercise.name, style = MaterialTheme.typography.titleLarge)
-        Text(
-            "${sessionPhase(rx.exercise).title} · ${targetMusclesLabel(rx.exercise)}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Space.md),
             verticalArrangement = Arrangement.spacedBy(Space.xxs),
@@ -195,10 +224,23 @@ internal fun ExerciseTitle(rx: Prescription, effort: Int, rest: Int, history: Li
             EffortMeter(effort)
             if (rx.sets > 1) Text("$rest sec rest", style = MaterialTheme.typography.labelMedium)
         }
-        if (last != null) Text(
-            "${tr("Last time")}: ${setSummary(last, unit)}",
-            style = MaterialTheme.typography.bodySmall,
+        Text(
+            listOfNotNull(
+                tr(sessionPhase(rx.exercise).title),
+                tr(targetMusclesLabel(rx.exercise)),
+                last?.let { "${tr("Last time")}: ${setSummary(it, unit)}" },
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            translate = false,
+        )
+        if (note != null) Text(
+            "${tr("Note")}: $note",
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             translate = false,
         )
     }
@@ -220,6 +262,8 @@ internal fun SetRows(
     enabled: Boolean,
     onAmount: (Int) -> Unit,
     onWeight: () -> Unit,
+    /** Opens a logged set (by its number within this exercise) to correct or remove it. */
+    onEdit: (Int) -> Unit,
 ) {
     val timed = rx.exercise.targetUnit == TargetUnit.SECONDS
     val step = if (timed) 5 else 1
@@ -230,6 +274,9 @@ internal fun SetRows(
             val load = log?.load ?: rx.load
             val canChangeWeight = current && enabled && rx.loadOptions.size > 1
             Surface(
+                modifier = if (log != null && enabled) {
+                    Modifier.clickable(role = Role.Button, onClickLabel = tr("Edit set")) { onEdit(index) }
+                } else Modifier,
                 shape = MaterialTheme.shapes.small,
                 color = if (current) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceContainer,
@@ -260,6 +307,7 @@ internal fun SetRows(
                     )
                     if (current) StepButton("+", if (timed) "More seconds" else "More reps", enabled) { onAmount(step) }
                     if (log != null) {
+                        Text("Edit", style = MaterialTheme.typography.labelSmall)
                         val done = tr("Done")
                         Box(Modifier.semantics { contentDescription = done }) { RhythmIcon(RhythmSymbol.CHECK) }
                     }
@@ -304,21 +352,103 @@ internal fun FeltRow(chosen: Int, onChoose: (Int) -> Unit) {
     }
 }
 
+/** Always in view: what comes next, and a way to take back the last logged set. */
 @Composable
-internal fun UpNextCard(rx: Prescription, number: Int, reducedMotion: Boolean, unit: WeightUnit, onOpen: () -> Unit) {
-    AppCard(onClick = onOpen) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
-            SlotThumbnail(rx.exercise, number, reducedMotion, Modifier.size(48.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Up next", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(rx.exercise.name, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${rx.sets} sets × ${rx.target()} ${unitWord(rx.exercise.targetUnit)} · ${loadLabel(rx.load, unit)}",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+internal fun PinnedBar(next: Prescription?, onNext: () -> Unit, onUndo: (() -> Unit)?) {
+    if (next == null && onUndo == null) return
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Space.md),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.weight(1f).heightIn(min = 48.dp)
+                .then(if (next != null) Modifier.clickable(role = Role.Button, onClick = onNext) else Modifier),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (next != null) Text(
+                "Up next: ${tr(next.exercise.name)}",
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        if (onUndo != null) TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Undo last set") }
     }
+}
+
+/** Correct the reps or weight of a logged set, or remove it. */
+@Composable
+internal fun SetEditDialog(
+    rx: Prescription,
+    log: SetLog,
+    unit: WeightUnit,
+    onSave: (Load, Int) -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val timed = log.exercise.targetUnit == TargetUnit.SECONDS
+    var amount by rememberSaveable(log.loggedAt) { mutableIntStateOf(log.amount) }
+    var picked by rememberSaveable(log.loggedAt) { mutableIntStateOf(rx.loadOptions.indexOf(log.load)) }
+    val step = if (timed) 5 else 1
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit set") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StepButton("−", if (timed) "Fewer seconds" else "Fewer reps", true) {
+                        amount = (amount - step).coerceAtLeast(1)
+                    }
+                    Text(
+                        "$amount ${tr(unitWord(log.exercise.targetUnit))}",
+                        style = MaterialTheme.typography.titleMedium,
+                        translate = false,
+                    )
+                    StepButton("+", if (timed) "More seconds" else "More reps", true) {
+                        amount = (amount + step).coerceAtMost(if (timed) 3_600 else 1_000)
+                    }
+                }
+                if (rx.loadOptions.size > 1) rx.loadOptions.forEachIndexed { index, option ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(picked == index, role = Role.RadioButton) { picked = index },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(loadLabel(option, unit), Modifier.weight(1f))
+                        RadioButton(picked == index, onClick = null)
+                    }
+                }
+                TextButton(onClick = onRemove) { Text("Remove set") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(rx.loadOptions.getOrNull(picked) ?: log.load, amount) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+internal fun NoteDialog(exercise: Exercise, note: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable(exercise.id) { mutableStateOf(note) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(exercise.name) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(MAX_NOTE_CHARS) },
+                label = { Text("Your note for this exercise") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable
