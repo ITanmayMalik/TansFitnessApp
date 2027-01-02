@@ -10,22 +10,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -43,7 +52,6 @@ internal enum class BodySide(val caption: String) { FRONT("Front view"), BACK("B
  * [fromKey] also accepts the enum name in any case ("UPPER_BACK") and these aliases:
  * delts = shoulders; abs, core = abdominals; quads = quadriceps; upper back, rhomboids = middle back;
  * hips = abductors; trapezius = traps; pecs = chest; hams = hamstrings.
- * Obliques are not a catalog muscle; they only light up if "obliques" is passed in.
  */
 internal enum class BodyRegion(val key: String, val label: String) {
     NECK("neck", "Neck"),
@@ -65,6 +73,16 @@ internal enum class BodyRegion(val key: String, val label: String) {
     HAMSTRINGS("hamstrings", "Hamstrings"),
     CALVES("calves", "Calves"),
     ;
+
+    fun sides(): List<BodySide> = buildList {
+        if (frontShapes.any { it.region == this@BodyRegion }) add(BodySide.FRONT)
+        if (backShapes.any { it.region == this@BodyRegion }) add(BodySide.BACK)
+    }
+
+    fun defaultSide(): BodySide = when (this) {
+        TRICEPS, UPPER_BACK, LATS, LOWER_BACK, GLUTES, HAMSTRINGS -> BodySide.BACK
+        else -> sides().firstOrNull() ?: BodySide.FRONT
+    }
 
     companion object {
         private val aliases = mapOf(
@@ -96,15 +114,24 @@ internal fun BodyMap(
     selected: Set<String> = emptySet(),
     onSelect: ((String) -> Unit)? = null,
     heatMap: Boolean = intensity.isNotEmpty(),
+    onSelectRegion: ((BodyRegion, BodySide) -> Unit)? = null,
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         BodySide.entries.forEach { side ->
+            val sideCallback: ((String) -> Unit)? = when {
+                onSelectRegion != null -> { key ->
+                    BodyRegion.fromKey(key)?.let { onSelectRegion(it, side) }
+                    onSelect?.invoke(key)
+                }
+                onSelect != null -> onSelect
+                else -> null
+            }
             Column(
                 Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(Space.xs),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                BodyFigure(side, Modifier.fillMaxWidth(), intensity, selected, onSelect, heatMap)
+                BodyFigure(side, Modifier.fillMaxWidth(), intensity, selected, sideCallback, heatMap)
                 Text(
                     side.caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -112,6 +139,156 @@ internal fun BodyMap(
                 )
             }
         }
+    }
+}
+
+/** Zoomed-in anatomical view centered on [region] with dimmed neighbouring muscles for context. */
+@Composable
+internal fun BodyMuscleZoom(
+    region: BodyRegion,
+    intensity: Map<String, Float> = emptyMap(),
+    modifier: Modifier = Modifier,
+    preferredSide: BodySide? = null,
+) {
+    val availableSides = region.sides()
+    val side = when {
+        preferredSide != null && preferredSide in availableSides -> preferredSide
+        else -> region.defaultSide()
+    }
+    val shapes = if (side == BodySide.FRONT) frontShapes else backShapes
+    val focusShapes = if (region in lateralZoomRegions) {
+        shapes.filter { it.region == region && !it.mirrored }
+    } else {
+        shapes.filter { it.region == region }
+    }.ifEmpty { shapes.filter { it.region == region } }
+    if (focusShapes.isEmpty()) return
+
+    val level = intensity.entries.fold(0f) { best, (key, value) ->
+        if (BodyRegion.fromKey(key) == region) {
+            maxOf(best, if (value.isNaN()) 0f else value.coerceIn(0f, 1f))
+        } else {
+            best
+        }
+    }
+
+    val pts = focusShapes.flatMap { it.points }
+    val rawMinX = pts.minOf { it.x }
+    val rawMaxX = pts.maxOf { it.x }
+    val rawMinY = pts.minOf { it.y }
+    val rawMaxY = pts.maxOf { it.y }
+    val boxW = (rawMaxX - rawMinX).coerceAtLeast(24f)
+    val boxH = (rawMaxY - rawMinY).coerceAtLeast(24f)
+    val lateral = region in lateralZoomRegions
+    val padLeft = if (lateral) boxW * 0.65f else boxW * 0.7f
+    val padRight = if (lateral) boxW * 1.15f else boxW * 0.7f
+    val padTop = boxH * 0.55f
+    val padBottom = boxH * 0.55f
+    val cropMinX = (rawMinX - padLeft).coerceAtLeast(0f)
+    val cropMaxX = (rawMaxX + padRight).coerceAtMost(VIEW_WIDTH)
+    val cropMinY = (rawMinY - padTop).coerceAtLeast(0f)
+    val cropMaxY = (rawMaxY + padBottom).coerceAtMost(VIEW_HEIGHT)
+    val cropW = (cropMaxX - cropMinX).coerceAtLeast(1f)
+    val cropH = (cropMaxY - cropMinY).coerceAtLeast(1f)
+    val cropCenterX = (cropMinX + cropMaxX) / 2f
+    val cropCenterY = (cropMinY + cropMaxY) / 2f
+
+    val colors = MaterialTheme.colorScheme
+    val silhouetteColor = colors.surfaceContainerHighest
+    val idle = lerp(colors.surfaceContainerHighest, colors.outline, 0.4f)
+    val contextFill = lerp(colors.surfaceContainerHigh, idle, 0.35f)
+    val accent = colors.primary
+    val gap = colors.surface
+    val trainedFill = if (level > 0f) lerp(idle, accent, 0.3f + 0.7f * level) else idle
+    val focusRing = if (level > 0f) colors.onSurface else accent
+    val description = "${tr(region.label)}, ${tr(side.caption)}, ${tr(levelText(level))}"
+
+    Box(
+        modifier
+            .clip(RoundedCornerShape(Space.md))
+            .clipToBounds()
+            .semantics { contentDescription = description },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(colors.surfaceContainer)
+            val zoomScale = minOf(size.width / cropW, size.height / cropH)
+            val offsetX = size.width / 2f - cropCenterX * zoomScale
+            val offsetY = size.height / 2f - cropCenterY * zoomScale
+            translate(offsetX, offsetY) {
+                scale(zoomScale, zoomScale, pivot = Offset.Zero) {
+                    drawPath(silhouette, silhouetteColor)
+                    val separator = Stroke(1.2.dp.toPx() / zoomScale)
+                    shapes.forEach { shape ->
+                        if (shape.region != region) {
+                            drawPath(shape.path, contextFill)
+                            drawPath(shape.path, gap, style = separator)
+                        }
+                    }
+                    val targetOutline = Stroke(2.2.dp.toPx() / zoomScale)
+                    shapes.forEach { shape ->
+                        if (shape.region == region) {
+                            drawPath(shape.path, trainedFill)
+                            drawPath(shape.path, gap, style = separator)
+                            drawPath(shape.path, focusRing, style = targetOutline)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Heat intensity legend matching the exact color ramp used by [BodyFigure]. */
+@Composable
+internal fun BodyHeatLegend(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val idle = lerp(colors.surfaceContainerHighest, colors.outline, 0.4f)
+    val lowHeat = lerp(idle, colors.primary, 0.3f)
+    val accent = colors.primary
+    val legendDescription = tr("Heat map scale from rested to trained hard")
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = legendDescription },
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Rested",
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+        )
+        Canvas(
+            Modifier
+                .weight(1f)
+                .height(Space.xs),
+        ) {
+            val radius = CornerRadius(size.height / 2f, size.height / 2f)
+            val swatchWidth = (size.width * 0.18f).coerceAtMost(24.dp.toPx())
+            val gapPx = 4.dp.toPx()
+            drawRoundRect(
+                color = idle,
+                topLeft = Offset.Zero,
+                size = Size(swatchWidth, size.height),
+                cornerRadius = radius,
+            )
+            val rampLeft = swatchWidth + gapPx
+            val rampWidth = (size.width - rampLeft).coerceAtLeast(1f)
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(lowHeat, accent),
+                    startX = rampLeft,
+                    endX = rampLeft + rampWidth,
+                ),
+                topLeft = Offset(rampLeft, 0f),
+                size = Size(rampWidth, size.height),
+                cornerRadius = radius,
+            )
+        }
+        Text(
+            "Hard",
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall,
+        )
     }
 }
 
@@ -202,6 +379,15 @@ private fun levelText(level: Float): String = when {
     level < 0.67f -> "Moderately trained"
     else -> "Trained hard"
 }
+
+private val lateralZoomRegions = setOf(
+    BodyRegion.SHOULDERS,
+    BodyRegion.BICEPS,
+    BodyRegion.TRICEPS,
+    BodyRegion.FOREARMS,
+    BodyRegion.OBLIQUES,
+    BodyRegion.ABDUCTORS,
+)
 
 private const val VIEW_WIDTH = 200f
 private const val VIEW_HEIGHT = 422f

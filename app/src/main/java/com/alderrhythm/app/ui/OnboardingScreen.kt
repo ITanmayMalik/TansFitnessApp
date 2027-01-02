@@ -1,59 +1,99 @@
 package com.alderrhythm.app.ui
 
-import com.alderrhythm.app.i18n.AppLanguage
-import com.alderrhythm.app.i18n.LanguageChoice
-import com.alderrhythm.app.i18n.tr
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.audio.VoiceSettings
+import com.alderrhythm.app.domain.BandStrength
+import com.alderrhythm.app.domain.EquipmentPreference
+import com.alderrhythm.app.domain.Experience
+import com.alderrhythm.app.domain.HealthFlags
+import com.alderrhythm.app.domain.Joint
+import com.alderrhythm.app.domain.Machine
+import com.alderrhythm.app.domain.MenopauseStage
+import com.alderrhythm.app.domain.Profile
+import com.alderrhythm.app.domain.WeightStock
+import com.alderrhythm.app.domain.WeightUnit
+import com.alderrhythm.app.domain.WorkoutStyle
 import com.alderrhythm.app.engine.WeekSchedule
 import com.alderrhythm.app.engine.suggestedLevel
+import com.alderrhythm.app.i18n.AppLanguage
+import com.alderrhythm.app.i18n.LanguageChoice
+import com.alderrhythm.app.i18n.tr
 import java.text.NumberFormat
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-private enum class EquipKind(val title: String) {
-    DUMBBELLS("Dumbbells"),
-    BANDS("Resistance bands"),
-    KETTLEBELLS("Kettlebells"),
-    BENCH("Sturdy bench"),
-    BIKE("Stationary bike"),
-    BARBELL("Home barbell"),
+private enum class EquipKind(val title: String, val subtitle: String) {
+    DUMBBELLS("Dumbbells", "Pairs or singles"),
+    HOME_GYM("Home gym", "Weight-stack cable station (press, pulldown, row, leg curl)"),
+    BANDS("Resistance bands", "Loop or tube bands"),
+    KETTLEBELLS("Kettlebells", "Single or pair"),
+    BENCH("Sturdy bench", "Flat or adjustable"),
+    BIKE("Stationary bike", "Indoor cycling"),
+    BARBELL("Home barbell", "Bar and plates"),
 }
 
 /** One question per screen. Follow-up questions appear only when an earlier answer calls for them. */
@@ -78,15 +118,10 @@ private enum class Step(val question: String, val hint: String, val symbol: Rhyt
     EQUIPMENT_PREFERENCE("How much do you want to use equipment?", "Tell us if you want more dumbbells, more kettlebells, more equipment overall, or a balanced mix.", RhythmSymbol.STAR),
     AGE("How old are you?", "Spin the wheel to choose your age.", RhythmSymbol.CALENDAR),
     HEIGHT("How tall are you?", "Choose your units, then spin the wheel.", RhythmSymbol.PERSON),
-    BODY_WEIGHT("What’s your body weight?", "Choose your units, then spin the wheel.", RhythmSymbol.HEART),
+    BODY_WEIGHT("What's your body weight?", "Choose your units, then spin the wheel.", RhythmSymbol.HEART),
     STRENGTH("Do you know your one-rep max (1RM)?", "This helps pick starting weights for your plan.", RhythmSymbol.BOLT),
     REVIEW("Does this look right?", "Tap any answer to change it.", RhythmSymbol.CHECK),
 }
-
-private val stockSaver = listSaver<MutableState<List<WeightStock>>, Int>(
-    save = { state -> state.value.flatMap { listOf(it.grams, it.quantity) } },
-    restore = { flat -> mutableStateOf(flat.chunked(2).map { WeightStock(it[0], it[1]) }) },
-)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,6 +135,7 @@ internal fun OnboardingScreen(
     onImport: () -> Unit,
     onCancel: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val strengthSetup = rememberStrengthSetup(initial)
     var personName by rememberSaveable { mutableStateOf(initial.personal.name) }
     var personAge by rememberSaveable { mutableStateOf(initial.personal.ageYears) }
@@ -116,7 +152,9 @@ internal fun OnboardingScreen(
     var days by rememberSaveable { mutableIntStateOf(initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS)) }
     var trainDays by rememberSaveable {
         mutableStateOf(
-            WeekSchedule.effectiveDays(initial.copy(daysPerWeek = initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS))).toList(),
+            WeekSchedule.effectiveDays(
+                initial.copy(daysPerWeek = initial.daysPerWeek.coerceIn(1, WeekSchedule.MAX_SESSIONS)),
+            ).toList(),
         )
     }
     var difficultyChoice by rememberSaveable { mutableIntStateOf(initial.difficulty ?: -1) }
@@ -125,9 +163,12 @@ internal fun OnboardingScreen(
     var equipmentPreference by rememberSaveable { mutableStateOf(initial.equipmentPreference) }
     val dayCountOk = trainDays.size in WeekSchedule.minDaysFor(days)..minOf(days, 7)
     var minutes by rememberSaveable { mutableIntStateOf(initial.minutesPerSession.coerceIn(5, 120)) }
-    val presetMinutes = listOf(5, 10, 15, 20, 25, 30, 45, 60)
+    val presetMinutes = remember { listOf(5, 10, 15, 20, 25, 30, 45, 60) }
     var showCustomMin by rememberSaveable { mutableStateOf(minutes !in presetMinutes) }
     var customMinText by rememberSaveable { mutableStateOf(if (minutes !in presetMinutes) "$minutes" else "") }
+    val parsedCustomMin = customMinText.toIntOrNull()
+    val customMinutesInvalid = showCustomMin && customMinText.isNotBlank() &&
+        (parsedCustomMin == null || parsedCustomMin !in 5..120)
 
     var unit by rememberSaveable { mutableStateOf(initial.unit) }
     var bone by rememberSaveable { mutableStateOf(initial.health.boneDensityConcern) }
@@ -142,6 +183,7 @@ internal fun OnboardingScreen(
         mutableStateOf(
             buildList {
                 if (initial.equipment.dumbbells.isNotEmpty()) add(EquipKind.DUMBBELLS)
+                if (Machine.HOME_GYM in initial.equipment.machines) add(EquipKind.HOME_GYM)
                 if (initial.equipment.bands.isNotEmpty()) add(EquipKind.BANDS)
                 if (initial.equipment.kettlebells.isNotEmpty()) add(EquipKind.KETTLEBELLS)
                 if (initial.equipment.bench) add(EquipKind.BENCH)
@@ -150,9 +192,10 @@ internal fun OnboardingScreen(
             },
         )
     }
-    var dumbbells by rememberSaveable(saver = stockSaver) { mutableStateOf(initial.equipment.dumbbells) }
-    var kettlebells by rememberSaveable(saver = stockSaver) { mutableStateOf(initial.equipment.kettlebells) }
+    var dumbbells by rememberSaveable(saver = weightStockSaver) { mutableStateOf(initial.equipment.dumbbells) }
+    var kettlebells by rememberSaveable(saver = weightStockSaver) { mutableStateOf(initial.equipment.kettlebells) }
     var bands by rememberSaveable { mutableStateOf(initial.equipment.bands.toList()) }
+    var voiceEnabled by rememberSaveable { mutableStateOf(VoiceSettings.isEnabled(context)) }
     var showGuidance by rememberSaveable { mutableStateOf(false) }
 
     val steps = Step.entries.filter {
@@ -161,7 +204,8 @@ internal fun OnboardingScreen(
             Step.HEART_CLEARANCE -> cardio
             Step.JOINTS -> jointPainOpen
             Step.UNIT -> selectedEquip.any { kind ->
-                kind == EquipKind.DUMBBELLS || kind == EquipKind.KETTLEBELLS || kind == EquipKind.BARBELL
+                kind == EquipKind.DUMBBELLS || kind == EquipKind.KETTLEBELLS ||
+                    kind == EquipKind.BARBELL || kind == EquipKind.HOME_GYM
             }
             Step.DUMBBELL_WEIGHTS -> EquipKind.DUMBBELLS in selectedEquip
             Step.KETTLEBELL_WEIGHTS -> EquipKind.KETTLEBELLS in selectedEquip
@@ -178,47 +222,60 @@ internal fun OnboardingScreen(
     val editing = editFrom != null
     var answered by remember { mutableStateOf<Step?>(null) }
 
-    fun buildProfile() = Profile(
-        stage = stage,
-        age = initial.age,
-        experience = experience,
-        daysPerWeek = days.coerceIn(1, WeekSchedule.MAX_SESSIONS),
-        trainingDays = trainDays.toSet(),
-        difficulty = difficulty,
-        trainingScore = if (initial.difficulty == difficulty && initial.experience == experience) initial.trainingScore else null,
-        personal = initial.personal.copy(name = personName.trim(), ageYears = personAge,
-            heightCm = personHeight, bodyWeightGrams = personWeight),
-        strength = strengthSetup.strengthProfile(initial.strength),
-        preferredLoads = initial.preferredLoads,
-        exercisePreferences = initial.exercisePreferences,
-        hiddenWorkouts = initial.hiddenWorkouts,
-        workoutStyle = workoutStyle,
-        equipmentPreference = equipmentPreference,
-        minutesPerSession = minutes.coerceIn(5, 120),
-        unit = unit,
-        health = HealthFlags(
-            boneDensityConcern = bone,
-            boneImpactCleared = bone && boneCleared,
-            pelvicFloorSymptoms = pelvic,
-            painfulJoints = if (jointPainOpen) joints.toSet() else emptySet(),
-            cardiovascularConcern = cardio,
-            cardiovascularCleared = cardio && cardioCleared,
-        ),
-        equipment = Equipment(
-            dumbbells = if (EquipKind.DUMBBELLS in selectedEquip) dumbbells else emptyList(),
-            kettlebells = if (EquipKind.KETTLEBELLS in selectedEquip) kettlebells else emptyList(),
-            barbellGrams = if (EquipKind.BARBELL in selectedEquip) {
-                initial.equipment.barbellGrams ?: unit.toGrams(if (unit == WeightUnit.LB) 45.0 else 20.0)
-            } else {
-                null
-            },
-            plates = if (EquipKind.BARBELL in selectedEquip) initial.equipment.plates else emptyList(),
-            bands = if (EquipKind.BANDS in selectedEquip) bands.toSet().ifEmpty { setOf(BandStrength.LIGHT) } else emptySet(),
-            bench = EquipKind.BENCH in selectedEquip,
-            machines = if (EquipKind.BIKE in selectedEquip) setOf(Machine.STATIONARY_BIKE) else emptySet(),
-            machineLoads = emptyMap(),
-        ),
-    )
+    fun buildProfile(): Profile {
+        val sameDifficulty = (initial.difficulty == difficulty ||
+            (initial.difficulty == null && difficulty == initial.experience.suggestedLevel())) &&
+            initial.experience == experience
+        val updatedMachines = (initial.equipment.machines - setOf(Machine.STATIONARY_BIKE, Machine.HOME_GYM)) +
+            buildSet {
+                if (EquipKind.BIKE in selectedEquip) add(Machine.STATIONARY_BIKE)
+                if (EquipKind.HOME_GYM in selectedEquip) add(Machine.HOME_GYM)
+            }
+        return initial.copy(
+            stage = stage,
+            age = initial.age,
+            experience = experience,
+            daysPerWeek = days.coerceIn(1, WeekSchedule.MAX_SESSIONS),
+            trainingDays = trainDays.toSet(),
+            difficulty = difficulty,
+            tweak = if (sameDifficulty) initial.tweak else 0,
+            trainingScore = if (sameDifficulty) initial.trainingScore else null,
+            personal = initial.personal.copy(
+                name = personName.trim(),
+                ageYears = personAge,
+                heightCm = personHeight,
+                bodyWeightGrams = personWeight,
+            ),
+            strength = strengthSetup.strengthProfile(initial.strength),
+            preferredLoads = initial.preferredLoads,
+            exercisePreferences = initial.exercisePreferences,
+            hiddenWorkouts = initial.hiddenWorkouts,
+            workoutStyle = workoutStyle,
+            equipmentPreference = equipmentPreference,
+            minutesPerSession = minutes.coerceIn(5, 120),
+            unit = unit,
+            health = HealthFlags(
+                boneDensityConcern = bone,
+                boneImpactCleared = bone && boneCleared,
+                pelvicFloorSymptoms = pelvic,
+                painfulJoints = if (jointPainOpen) joints.toSet() else emptySet(),
+                cardiovascularConcern = cardio,
+                cardiovascularCleared = cardio && cardioCleared,
+            ),
+            equipment = initial.equipment.copy(
+                dumbbells = if (EquipKind.DUMBBELLS in selectedEquip) dumbbells else emptyList(),
+                kettlebells = if (EquipKind.KETTLEBELLS in selectedEquip) kettlebells else emptyList(),
+                barbellGrams = if (EquipKind.BARBELL in selectedEquip) {
+                    initial.equipment.barbellGrams ?: unit.toGrams(if (unit == WeightUnit.LB) 45.0 else 20.0)
+                } else null,
+                plates = if (EquipKind.BARBELL in selectedEquip) initial.equipment.plates else emptyList(),
+                bands = if (EquipKind.BANDS in selectedEquip) bands.toSet().ifEmpty { setOf(BandStrength.LIGHT) } else emptySet(),
+                bench = EquipKind.BENCH in selectedEquip,
+                machines = updatedMachines,
+                // Preserve initial.equipment.machineLoads so custom home-gym stacks are never dropped on re-run.
+            ),
+        )
+    }
 
     fun advance(skip: Boolean = false) {
         when (step) {
@@ -228,13 +285,16 @@ internal fun OnboardingScreen(
             Step.BODY_WEIGHT -> personWeight = weightDraft.takeUnless { skip }
             else -> Unit
         }
-        if (last) onComplete(buildProfile(), initialRest, initialReducedMotion)
-        else {
+        if (last) {
+            VoiceSettings.setEnabled(context, voiceEnabled)
+            onComplete(buildProfile(), initialRest, initialReducedMotion)
+        } else {
             val next = steps[index + 1]
             // A new answer can open a follow-up question; ask those before returning to the review.
-            val followUp = next in setOf(Step.BONE_CLEARANCE, Step.HEART_CLEARANCE, Step.JOINTS, Step.UNIT, Step.DAY_PICKER,
-                Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.BAND_STRENGTHS) ||
-                (next == Step.EQUIPMENT_PREFERENCE && editFrom == Step.EQUIPMENT)
+            val followUp = next in setOf(
+                Step.BONE_CLEARANCE, Step.HEART_CLEARANCE, Step.JOINTS, Step.UNIT, Step.DAY_PICKER,
+                Step.DUMBBELL_WEIGHTS, Step.KETTLEBELL_WEIGHTS, Step.BAND_STRENGTHS,
+            ) || (next == Step.EQUIPMENT_PREFERENCE && editFrom == Step.EQUIPMENT)
             step = if (editing && !followUp) Step.REVIEW else next
         }
         if (step == Step.REVIEW) editFrom = null
@@ -254,7 +314,6 @@ internal fun OnboardingScreen(
         if (step == from && !busy) advanceNow()
     }
 
-    val context = LocalContext.current
     BackHandler(enabled = index > 0) { back() }
     val short = isShortScreen()
     val sideways = isShortLandscape()
@@ -265,43 +324,63 @@ internal fun OnboardingScreen(
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Measured against every possible question so follow-ups never move the bar backwards.
-        val progress by animateFloatAsState((step.ordinal + 1f) / (Step.entries.size + 1), label = "Onboarding progress")
+        val progress by animateFloatAsState(
+            targetValue = (step.ordinal + 1f) / (Step.entries.size + 1),
+            label = "Onboarding progress",
+        )
+        val progressDescription = tr(if (last) "Review your answers" else "Question ${index + 1} of ${steps.size - 1}")
         val progressBar: @Composable (Modifier) -> Unit = { modifier ->
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = modifier
-                    .padding(horizontal = 8.dp)
-                    .height(8.dp)
+                    .padding(horizontal = Space.xs)
+                    .height(Space.xs)
                     .clip(CircleShape)
-                    .semantics { contentDescription = tr(if (last) "Review your answers" else "Question ${index + 1} of ${steps.size - 1}") },
-                color = PumpCoral,
+                    .semantics { contentDescription = progressDescription },
+                color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.primaryContainer,
             )
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (short) 0.dp else 8.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = if (short) 48.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Space.md, vertical = if (short) 0.dp else Space.xs),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = if (short) 48.dp else 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (index > 0) {
+                    val backDescription = tr("Go back")
                     IconButton(
                         onClick = { back() },
-                        modifier = Modifier.semantics { contentDescription = tr("Go back") },
+                        modifier = Modifier.semantics { contentDescription = backDescription },
                     ) { RhythmIcon(RhythmSymbol.BACK) }
                 }
                 if (sideways) progressBar(Modifier.weight(1f)) else Text(
                     if (last) "All done" else "${index + 1} of ${steps.size - 1}",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp).clearAndSetSemantics { },
+                    modifier = Modifier.weight(1f).padding(horizontal = Space.xs).clearAndSetSemantics { },
                 )
                 if (!isRevisit && index == 0) {
                     val hinglish = AppLanguage.isHinglish
                     TextButton(
-                        onClick = { AppLanguage.choose(context, if (hinglish) LanguageChoice.ENGLISH else LanguageChoice.HINGLISH) },
+                        onClick = {
+                            AppLanguage.choose(context, if (hinglish) LanguageChoice.ENGLISH else LanguageChoice.HINGLISH)
+                        },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { Text(if (hinglish) "English" else "Hinglish") }
-                    TextButton(onClick = onImport, modifier = Modifier.heightIn(min = 48.dp)) { Text("Import backup") }
+                    TextButton(
+                        onClick = onImport,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Import backup") }
                 }
                 if (onCancel != null) {
-                    TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+                    TextButton(
+                        onClick = onCancel,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Close") }
                 }
             }
             if (!sideways) progressBar(Modifier.fillMaxWidth())
@@ -321,33 +400,63 @@ internal fun OnboardingScreen(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = if (short) 8.dp else 16.dp),
-                verticalArrangement = Arrangement.spacedBy(if (short) 8.dp else 12.dp),
+                    .padding(horizontal = Space.lg, vertical = if (short) Space.xs else Space.md),
+                verticalArrangement = Arrangement.spacedBy(if (short) Space.xs else Space.sm),
             ) {
-                if (!short && current != Step.NAME) Box(
-                    Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { RhythmIcon(current.symbol, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-                Text(current.question, style = if (short) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge)
-                Text(
-                    current.hint,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (!short && current != Step.NAME) {
+                    Box(
+                        Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        RhythmIcon(
+                            current.symbol,
+                            Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+                ScreenHeader(
+                    title = current.question,
+                    subtitle = current.hint,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Space.xxs))
 
                 when (current) {
                     Step.EXPERIENCE -> {
-                        Option("New to it", "Little or no regular exercise", experience == Experience.NEW) { if (experience != Experience.NEW) difficultyChoice = -1; experience = Experience.NEW; answered = current }
-                        Option("Getting back into it", "I've exercised before", experience == Experience.RETURNING) { if (experience != Experience.RETURNING) difficultyChoice = -1; experience = Experience.RETURNING; answered = current }
-                        Option("Training regularly", "I work out most weeks", experience == Experience.REGULAR) { if (experience != Experience.REGULAR) difficultyChoice = -1; experience = Experience.REGULAR; answered = current }
+                        Option("New to it", "Little or no regular exercise", experience == Experience.NEW) {
+                            if (experience != Experience.NEW) difficultyChoice = -1
+                            experience = Experience.NEW
+                            answered = current
+                        }
+                        Option("Getting back into it", "I've exercised before", experience == Experience.RETURNING) {
+                            if (experience != Experience.RETURNING) difficultyChoice = -1
+                            experience = Experience.RETURNING
+                            answered = current
+                        }
+                        Option("Training regularly", "I work out most weeks", experience == Experience.REGULAR) {
+                            if (experience != Experience.REGULAR) difficultyChoice = -1
+                            experience = Experience.REGULAR
+                            answered = current
+                        }
                     }
 
                     Step.STAGE -> {
-                        Option("Premenopause", null, stage == MenopauseStage.PREMENOPAUSE) { stage = MenopauseStage.PREMENOPAUSE; answered = current }
-                        Option("Perimenopause", null, stage == MenopauseStage.PERIMENOPAUSE) { stage = MenopauseStage.PERIMENOPAUSE; answered = current }
-                        Option("Postmenopause", null, stage == MenopauseStage.POSTMENOPAUSE) { stage = MenopauseStage.POSTMENOPAUSE; answered = current }
-                        Option("Not sure or prefer not to say", null, stage == MenopauseStage.UNSURE) { stage = MenopauseStage.UNSURE; answered = current }
+                        Option("Premenopause", null, stage == MenopauseStage.PREMENOPAUSE) {
+                            stage = MenopauseStage.PREMENOPAUSE
+                            answered = current
+                        }
+                        Option("Perimenopause", null, stage == MenopauseStage.PERIMENOPAUSE) {
+                            stage = MenopauseStage.PERIMENOPAUSE
+                            answered = current
+                        }
+                        Option("Postmenopause", null, stage == MenopauseStage.POSTMENOPAUSE) {
+                            stage = MenopauseStage.POSTMENOPAUSE
+                            answered = current
+                        }
+                        Option("Not sure or prefer not to say", null, stage == MenopauseStage.UNSURE) {
+                            stage = MenopauseStage.UNSURE
+                            answered = current
+                        }
                     }
 
                     Step.DAYS -> WorkoutsPerWeekPicker(days, onChange = { count ->
@@ -371,7 +480,7 @@ internal fun OnboardingScreen(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         (1..7).chunked(4).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 row.forEach { d ->
                                     val on = d in trainDays
                                     Tile(names[d - 1], if (on) "Train" else "Off", on, Modifier.weight(1f), multi = true) {
@@ -391,24 +500,54 @@ internal fun OnboardingScreen(
                     }
 
                     Step.DIFFICULTY -> {
-                        Option("Gentle", "Low-load moves, bodyweight and light weights", difficulty == 0) { difficultyChoice = 0; answered = current }
-                        Option("Steady", "A mix of bodyweight and light-to-moderate weights", difficulty == 1) { difficultyChoice = 1; answered = current }
-                        Option("Challenging", "Gym-style lifts, 3 sets, heavier owned weights", difficulty == 2) { difficultyChoice = 2; answered = current }
-                        Option("Advanced", "Barbell and heavy compound lifts, 4 sets", difficulty == 3) { difficultyChoice = 3; answered = current }
+                        Option("Gentle", "Low-load moves, bodyweight and light weights", difficulty == 0) {
+                            difficultyChoice = 0
+                            answered = current
+                        }
+                        Option("Steady", "A mix of bodyweight and light-to-moderate weights", difficulty == 1) {
+                            difficultyChoice = 1
+                            answered = current
+                        }
+                        Option("Challenging", "Gym-style lifts, 3 sets, heavier owned weights", difficulty == 2) {
+                            difficultyChoice = 2
+                            answered = current
+                        }
+                        Option("Advanced", "Barbell and heavy compound lifts, 4 sets", difficulty == 3) {
+                            difficultyChoice = 3
+                            answered = current
+                        }
                     }
 
                     Step.WORKOUT_STYLE -> {
-                        Option("Balanced mix", "Well-rounded mix of strength, core, balance and mobility", workoutStyle == WorkoutStyle.BALANCED) { workoutStyle = WorkoutStyle.BALANCED; answered = current }
-                        Option("Strength focus", "Prioritize compound pushing, pulling and leg strength", workoutStyle == WorkoutStyle.STRENGTH) { workoutStyle = WorkoutStyle.STRENGTH; answered = current }
-                        Option("Full body", "Train lower body, push, pull and core every session", workoutStyle == WorkoutStyle.FULL_BODY) { workoutStyle = WorkoutStyle.FULL_BODY; answered = current }
-                        Option("Upper & lower split", "Alternate focused upper body and lower body days", workoutStyle == WorkoutStyle.UPPER_LOWER) { workoutStyle = WorkoutStyle.UPPER_LOWER; answered = current }
-                        Option("Core & mobility", "Extra focus on core control, balance and joint ease", workoutStyle == WorkoutStyle.CORE_MOBILITY) { workoutStyle = WorkoutStyle.CORE_MOBILITY; answered = current }
-                        Option("Cardio & conditioning", "Blend steady cardio with strength and core work", workoutStyle == WorkoutStyle.CARDIO_CONDITIONING) { workoutStyle = WorkoutStyle.CARDIO_CONDITIONING; answered = current }
+                        Option("Balanced mix", "Well-rounded mix of strength, core, balance and mobility", workoutStyle == WorkoutStyle.BALANCED) {
+                            workoutStyle = WorkoutStyle.BALANCED
+                            answered = current
+                        }
+                        Option("Strength focus", "Prioritize compound pushing, pulling and leg strength", workoutStyle == WorkoutStyle.STRENGTH) {
+                            workoutStyle = WorkoutStyle.STRENGTH
+                            answered = current
+                        }
+                        Option("Full body", "Train lower body, push, pull and core every session", workoutStyle == WorkoutStyle.FULL_BODY) {
+                            workoutStyle = WorkoutStyle.FULL_BODY
+                            answered = current
+                        }
+                        Option("Upper & lower split", "Alternate focused upper body and lower body days", workoutStyle == WorkoutStyle.UPPER_LOWER) {
+                            workoutStyle = WorkoutStyle.UPPER_LOWER
+                            answered = current
+                        }
+                        Option("Core & mobility", "Extra focus on core control, balance and joint ease", workoutStyle == WorkoutStyle.CORE_MOBILITY) {
+                            workoutStyle = WorkoutStyle.CORE_MOBILITY
+                            answered = current
+                        }
+                        Option("Cardio & conditioning", "Blend steady cardio with strength and core work", workoutStyle == WorkoutStyle.CARDIO_CONDITIONING) {
+                            workoutStyle = WorkoutStyle.CARDIO_CONDITIONING
+                            answered = current
+                        }
                     }
 
                     Step.MINUTES -> {
                         presetMinutes.chunked(2).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                                 row.forEach { m ->
                                     Tile("$m", "minutes", minutes == m && !showCustomMin, Modifier.weight(1f)) {
                                         minutes = m
@@ -430,7 +569,14 @@ internal fun OnboardingScreen(
                                     customMinText.toIntOrNull()?.takeIf { it in 5..120 }?.let { minutes = it }
                                 },
                                 label = { Text("Minutes (5 to 120)") },
-                                supportingText = { Text("Your sessions: $minutes minutes") },
+                                isError = customMinutesInvalid,
+                                supportingText = {
+                                    Text(
+                                        if (customMinutesInvalid) "Enter a length between 5 and 120 minutes."
+                                        else "Your sessions: $minutes minutes",
+                                    )
+                                },
+                                shape = MaterialTheme.shapes.small,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
@@ -465,32 +611,50 @@ internal fun OnboardingScreen(
                         Option("Not yet", "You can still preview your plan", !cardioCleared) { cardioCleared = false }
                     }
 
-                    Step.JOINTS -> Joint.entries.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { joint ->
-                                Tile(label(joint), null, joint in joints, Modifier.weight(1f), multi = true) {
-                                    joints = if (joint in joints) joints - joint else joints + joint
+                    Step.JOINTS -> {
+                        Joint.entries.chunked(3).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                                row.forEach { joint ->
+                                    Tile(label(joint), null, joint in joints, Modifier.weight(1f), multi = true) {
+                                        joints = if (joint in joints) joints - joint else joints + joint
+                                    }
                                 }
                             }
+                        }
+                        if (joints.isEmpty()) {
+                            Text(
+                                "Pick at least one sensitive joint, or go back to uncheck sensitive joints.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
 
                     Step.EQUIPMENT -> {
                         EquipKind.entries.forEach { kind ->
-                            Option(kind.title, null, kind in selectedEquip, multi = true) {
+                            Option(kind.title, kind.subtitle, kind in selectedEquip, multi = true) {
                                 selectedEquip = if (kind in selectedEquip) selectedEquip - kind else selectedEquip + kind
                             }
                         }
-                        Option("Nothing, just my body", null, selectedEquip.isEmpty(), multi = true) { selectedEquip = emptyList() }
+                        Option("Nothing, just my body", "Bodyweight exercises only", selectedEquip.isEmpty(), multi = true) {
+                            selectedEquip = emptyList()
+                        }
                     }
 
                     Step.UNIT -> WeightUnit.entries.forEach { u ->
-                        Option(label(u), null, unit == u) { unit = u; answered = current }
+                        Option(label(u), null, unit == u) {
+                            unit = u
+                            answered = current
+                        }
                     }
 
-                    Step.DUMBBELL_WEIGHTS -> WeightPicker(unit, dumbbells, showPairToggle = true, defaultPair = true) { dumbbells = it }
+                    Step.DUMBBELL_WEIGHTS -> WeightPicker(unit, dumbbells, showPairToggle = true, defaultPair = true) {
+                        dumbbells = it
+                    }
 
-                    Step.KETTLEBELL_WEIGHTS -> WeightPicker(unit, kettlebells, showPairToggle = true, defaultPair = false) { kettlebells = it }
+                    Step.KETTLEBELL_WEIGHTS -> WeightPicker(unit, kettlebells, showPairToggle = true, defaultPair = false) {
+                        kettlebells = it
+                    }
 
                     Step.BAND_STRENGTHS -> BandStrength.entries.forEach { band ->
                         Option(label(band), null, band in bands, multi = true) {
@@ -499,11 +663,26 @@ internal fun OnboardingScreen(
                     }
 
                     Step.EQUIPMENT_PREFERENCE -> {
-                        Option("Balanced mix", "Blend bodyweight and your owned equipment", equipmentPreference == EquipmentPreference.BALANCED) { equipmentPreference = EquipmentPreference.BALANCED; answered = current }
-                        Option("More equipment", "Favor dumbbells, kettlebells, bands and barbell whenever available", equipmentPreference == EquipmentPreference.MORE_EQUIPMENT) { equipmentPreference = EquipmentPreference.MORE_EQUIPMENT; answered = current }
-                        Option("More dumbbells", "Build more of your session around dumbbells", equipmentPreference == EquipmentPreference.MORE_DUMBBELLS) { equipmentPreference = EquipmentPreference.MORE_DUMBBELLS; answered = current }
-                        Option("More kettlebells", "Build more of your session around kettlebells", equipmentPreference == EquipmentPreference.MORE_KETTLEBELLS) { equipmentPreference = EquipmentPreference.MORE_KETTLEBELLS; answered = current }
-                        Option("Mostly bodyweight", "Keep most moves equipment-free even if you own gear", equipmentPreference == EquipmentPreference.MOSTLY_BODYWEIGHT) { equipmentPreference = EquipmentPreference.MOSTLY_BODYWEIGHT; answered = current }
+                        Option("Balanced mix", "Blend bodyweight and your owned equipment", equipmentPreference == EquipmentPreference.BALANCED) {
+                            equipmentPreference = EquipmentPreference.BALANCED
+                            answered = current
+                        }
+                        Option("More equipment", "Favor dumbbells, kettlebells, bands, barbell, and home gym whenever available", equipmentPreference == EquipmentPreference.MORE_EQUIPMENT) {
+                            equipmentPreference = EquipmentPreference.MORE_EQUIPMENT
+                            answered = current
+                        }
+                        Option("More dumbbells", "Build more of your session around dumbbells", equipmentPreference == EquipmentPreference.MORE_DUMBBELLS) {
+                            equipmentPreference = EquipmentPreference.MORE_DUMBBELLS
+                            answered = current
+                        }
+                        Option("More kettlebells", "Build more of your session around kettlebells", equipmentPreference == EquipmentPreference.MORE_KETTLEBELLS) {
+                            equipmentPreference = EquipmentPreference.MORE_KETTLEBELLS
+                            answered = current
+                        }
+                        Option("Mostly bodyweight", "Keep most moves equipment-free even if you own gear", equipmentPreference == EquipmentPreference.MOSTLY_BODYWEIGHT) {
+                            equipmentPreference = EquipmentPreference.MOSTLY_BODYWEIGHT
+                            answered = current
+                        }
                         if (equipmentPreference == EquipmentPreference.MORE_DUMBBELLS && EquipKind.DUMBBELLS !in selectedEquip) {
                             Text(
                                 "Go back to select dumbbells, or add them later in Profile to unlock more dumbbell moves.",
@@ -519,87 +698,185 @@ internal fun OnboardingScreen(
                             )
                         }
                     }
+
                     Step.NAME -> OnboardingNameCard(personName) { personName = it.take(80) }
                     Step.AGE -> OnboardingWheel("age", 18..110, ageDraft, { "$it years" }) { ageDraft = it }
                     Step.HEIGHT -> {
-                        SegmentedPillBar(listOf("Feet & inches", "Centimeters"), if (heightInInches) 0 else 1,
-                            onSelect = { heightInInches = it == 0 })
+                        SegmentedPillBar(
+                            listOf("Feet & inches", "Centimeters"),
+                            if (heightInInches) 0 else 1,
+                            onSelect = { heightInInches = it == 0 },
+                        )
                         key(heightInInches) {
                             if (heightInInches) {
-                                OnboardingWheel("height", 36..98, (heightDraft / 2.54).roundToInt(),
-                                    { "${it / 12} ft ${it % 12} in" }) { heightDraft = (it * 2.54).roundToInt() }
-                            } else OnboardingWheel("height", 90..250, heightDraft, { "$it cm" }) { heightDraft = it }
+                                OnboardingWheel(
+                                    "height",
+                                    36..98,
+                                    (heightDraft / 2.54).roundToInt(),
+                                    { "${it / 12} ft ${it % 12} in" },
+                                ) { heightDraft = (it * 2.54).roundToInt() }
+                            } else {
+                                OnboardingWheel("height", 90..250, heightDraft, { "$it cm" }) { heightDraft = it }
+                            }
                         }
                     }
+
                     Step.BODY_WEIGHT -> {
                         val weightUnit = bodyWeightUnit ?: unit
-                        SegmentedPillBar(listOf("Pounds", "Kilograms"), weightUnit.ordinal,
-                            onSelect = { bodyWeightUnit = WeightUnit.entries[it] })
+                        SegmentedPillBar(
+                            listOf("Pounds", "Kilograms"),
+                            weightUnit.ordinal,
+                            onSelect = { bodyWeightUnit = WeightUnit.entries[it] },
+                        )
                         key(weightUnit) {
                             val minimum = ceil(weightUnit.fromGrams(25_000) * 2).toInt()
                             val maximum = floor(weightUnit.fromGrams(400_000) * 2).toInt()
                             val formatter = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
-                            OnboardingWheel("body weight", minimum..maximum,
+                            OnboardingWheel(
+                                "body weight",
+                                minimum..maximum,
                                 (weightUnit.fromGrams(weightDraft) * 2).roundToInt(),
-                                { "${formatter.format(it / 2.0)} ${weightUnit.suffix}" }) {
+                                { "${formatter.format(it / 2.0)} ${weightUnit.suffix}" },
+                            ) {
                                 weightDraft = weightUnit.toGrams(it / 2.0)
                             }
                         }
                     }
+
                     Step.STRENGTH -> StrengthSetupFields(strengthSetup, includeBodyWeight = false)
+
                     Step.REVIEW -> {
                         fun edit(target: Step) {
                             editFrom = target
                             step = target
                         }
                         val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                        val difficultyName = listOf("Gentle", "Steady", "Challenging", "Advanced")[difficulty.coerceIn(0, 3)]
+                        val homeGymStackCount = initial.equipment.machineLoads[Machine.HOME_GYM]?.size ?: 0
+                        val equipmentSummary = if (selectedEquip.isEmpty()) {
+                            "Just my body"
+                        } else {
+                            selectedEquip.joinToString(", ") { kind ->
+                                when (kind) {
+                                    EquipKind.HOME_GYM -> if (homeGymStackCount > 0) {
+                                        "${kind.title} ($homeGymStackCount stack weights)"
+                                    } else {
+                                        "${kind.title} (default stack)"
+                                    }
+                                    EquipKind.DUMBBELLS -> if (dumbbells.isNotEmpty()) "${kind.title} (${dumbbells.size})" else kind.title
+                                    EquipKind.KETTLEBELLS -> if (kettlebells.isNotEmpty()) "${kind.title} (${kettlebells.size})" else kind.title
+                                    EquipKind.BANDS -> if (bands.isNotEmpty()) "${kind.title} (${bands.size})" else kind.title
+                                    else -> kind.title
+                                }
+                            }
+                        }
+                        val hasWeightedGear = selectedEquip.any { kind ->
+                            kind == EquipKind.DUMBBELLS || kind == EquipKind.KETTLEBELLS ||
+                                kind == EquipKind.BARBELL || kind == EquipKind.HOME_GYM
+                        }
+                        val strengthCount = strengthSetup.strengthProfile(initial.strength).reported.size
+                        val strengthText = if (strengthCount > 0) "$strengthCount saved" else "Estimated automatically"
+
+                        SectionHeader("Training")
                         ReviewRow("Experience", label(experience)) { edit(Step.EXPERIENCE) }
-                        ReviewRow("Schedule", "$days a week · " + trainDays.sorted().joinToString(", ") { names[it - 1] }) { edit(Step.DAYS) }
+                        ReviewRow("Schedule", "$days a week · " + trainDays.sorted().joinToString(", ") { names[it - 1] }) {
+                            edit(Step.DAYS)
+                        }
                         ReviewRow("Session length", "$minutes minutes") { edit(Step.MINUTES) }
-                        ReviewRow("Effort", listOf("Gentle", "Steady", "Challenging", "Advanced")[difficulty.coerceIn(0, 3)]) { edit(Step.DIFFICULTY) }
+                        ReviewRow("Difficulty", difficultyName) { edit(Step.DIFFICULTY) }
                         ReviewRow("Focus", label(workoutStyle)) { edit(Step.WORKOUT_STYLE) }
-                        ReviewRow("Working around", listOfNotNull(
-                            "Bone density".takeIf { bone }, "Pelvic floor".takeIf { pelvic }, "Heart or blood pressure".takeIf { cardio },
-                            joints.joinToString(", ") { label(it) }.takeIf { jointPainOpen && it.isNotEmpty() },
-                        ).joinToString(", ").ifEmpty { "Nothing" }) { edit(Step.HEALTH) }
-                        ReviewRow("Equipment", selectedEquip.joinToString(", ") { it.title }.ifEmpty { "Just my body" }) { edit(Step.EQUIPMENT) }
-                        if (cardio && !cardioCleared) Text(
-                            "Workouts stay locked until a clinician clears you. You can still preview your plan.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+
+                        Spacer(Modifier.height(Space.xs))
+                        SectionHeader("Health & comfort")
+                        ReviewRow(
+                            "Working around",
+                            listOfNotNull(
+                                "Bone density".takeIf { bone },
+                                "Pelvic floor".takeIf { pelvic },
+                                "Heart or blood pressure".takeIf { cardio },
+                                joints.joinToString(", ") { label(it) }.takeIf { jointPainOpen && it.isNotEmpty() },
+                            ).joinToString(", ").ifEmpty { "Nothing" },
+                        ) { edit(Step.HEALTH) }
+                        if (cardio && !cardioCleared) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            ) {
+                                Text(
+                                    "Workouts stay locked until a clinician clears you. You can still preview your plan.",
+                                    modifier = Modifier.padding(Space.sm),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(Space.xs))
+                        SectionHeader("Equipment")
+                        ReviewRow("Equipment", equipmentSummary) { edit(Step.EQUIPMENT) }
+                        if (hasWeightedGear) {
+                            ReviewRow("Weight unit", label(unit)) { edit(Step.UNIT) }
+                        }
+                        if (selectedEquip.isNotEmpty()) {
+                            ReviewRow("Equipment preference", label(equipmentPreference)) { edit(Step.EQUIPMENT_PREFERENCE) }
+                        }
+
+                        Spacer(Modifier.height(Space.xs))
+                        SectionHeader("About you & strength")
+                        ReviewRow("Age", personAge?.let { "$it years" } ?: "Skipped") { edit(Step.AGE) }
+                        ReviewRow("Height", personHeight?.let { "$it cm" } ?: "Skipped") { edit(Step.HEIGHT) }
+                        ReviewRow(
+                            "Body weight",
+                            personWeight?.let { "${inputWeight(it, unit)} ${unit.suffix}" } ?: "Skipped",
+                        ) { edit(Step.BODY_WEIGHT) }
+                        ReviewRow("Strength baseline", strengthText) { edit(Step.STRENGTH) }
+
+                        Spacer(Modifier.height(Space.xs))
+                        SectionHeader("Audio coaching")
+                        AppCard {
+                            Toggle("Voice cues during workouts", voiceEnabled) { voiceEnabled = it }
+                            Text(
+                                "Reads warm-ups, rep counts, rest warnings, and next exercises aloud through earbuds.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
         }
 
-        if (!WindowInsets.isImeVisible) Row(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = if (short) 8.dp else 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (personalStep) TextButton(
-                onClick = { advance(skip = true) }, enabled = !busy,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("Skip") }
-            Button(
-                enabled = !busy && (step != Step.JOINTS || joints.isNotEmpty()) &&
-                    (step != Step.DAY_PICKER || dayCountOk) &&
-                    (step != Step.STRENGTH || strengthSetup.valid(includeBodyWeight = false)),
-                onClick = { advance() },
-                modifier = Modifier.weight(1f).heightIn(min = if (short) 48.dp else 56.dp),
+        if (!WindowInsets.isImeVisible) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Space.lg, vertical = if (short) Space.xs else Space.md),
+                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    when {
-                        busy -> "Saving…"
+                if (personalStep) {
+                    TextButton(
+                        onClick = { advance(skip = true) },
+                        enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text("Skip") }
+                }
+                PrimaryButton(
+                    text = when {
+                        busy -> "Saving..."
                         last -> "Start my plan"
                         editing -> "Done"
                         step in Step.AGE..Step.BODY_WEIGHT -> "Use this value"
                         else -> "Continue"
                     },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    enabled = !busy &&
+                        (step != Step.JOINTS || joints.isNotEmpty()) &&
+                        (step != Step.DAY_PICKER || dayCountOk) &&
+                        (step != Step.MINUTES || !customMinutesInvalid) &&
+                        (step != Step.STRENGTH || strengthSetup.valid(includeBodyWeight = false)),
+                    onClick = { advance() },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -611,17 +888,17 @@ internal fun OnboardingScreen(
 private fun ReviewRow(title: String, answer: String, onEdit: () -> Unit) {
     Surface(
         onClick = onEdit,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 12.dp).heightIn(min = 40.dp),
+            Modifier.padding(horizontal = Space.md, vertical = Space.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
                 Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(answer, style = MaterialTheme.typography.titleMedium)
             }
@@ -635,11 +912,11 @@ private fun ReviewRow(title: String, answer: String, onEdit: () -> Unit) {
 private fun Option(title: String, subtitle: String?, selected: Boolean, multi: Boolean = false, onClick: () -> Unit) {
     AnswerSurface(selected, multi, Modifier.fillMaxWidth(), onClick) {
         Row(
-            Modifier.padding(horizontal = 18.dp, vertical = 14.dp).heightIn(min = 36.dp),
+            Modifier.heightIn(min = 48.dp).padding(horizontal = Space.md, vertical = Space.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 subtitle?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -647,12 +924,17 @@ private fun Option(title: String, subtitle: String?, selected: Boolean, multi: B
             }
             Box(
                 Modifier
-                    .size(26.dp)
-                    .clip(if (multi) RoundedCornerShape(8.dp) else CircleShape)
-                    .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .size(24.dp)
+                    .clip(if (multi) MaterialTheme.shapes.extraSmall else CircleShape)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                if (selected) RhythmIcon(RhythmSymbol.CHECK, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                if (selected) {
+                    RhythmIcon(RhythmSymbol.CHECK, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                }
             }
         }
     }
@@ -666,22 +948,29 @@ private fun Tile(
     selected: Boolean,
     modifier: Modifier = Modifier,
     multi: Boolean = false,
+    secondaryHighlight: Boolean = false,
     titleStyle: TextStyle? = null,
     onClick: () -> Unit,
 ) {
-    AnswerSurface(selected, multi, modifier, onClick) {
+    AnswerSurface(selected, multi, modifier, onClick, secondaryHighlight = secondaryHighlight) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 4.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = Space.xxs, vertical = Space.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 title,
+                textAlign = TextAlign.Center,
                 style = titleStyle
                     ?: if (caption == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
             )
             caption?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    it,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -693,23 +982,36 @@ private fun AnswerSurface(
     multi: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
+    secondaryHighlight: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = MaterialTheme.shapes.large
     val behavior = if (multi) {
         Modifier.toggleable(selected, role = Role.Checkbox) { onClick() }
     } else {
         Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
     }
+    val containerColor = when {
+        selected -> MaterialTheme.colorScheme.primaryContainer
+        secondaryHighlight -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+    val contentColor = when {
+        selected -> MaterialTheme.colorScheme.onPrimaryContainer
+        secondaryHighlight -> MaterialTheme.colorScheme.onSecondaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val borderColor = when {
+        selected -> MaterialTheme.colorScheme.primary
+        secondaryHighlight -> MaterialTheme.colorScheme.outline
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
     Surface(
         modifier = modifier.clip(shape).then(behavior),
         shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(
-            if (selected) 2.dp else 1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
+        color = containerColor,
+        contentColor = contentColor,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
         content = content,
     )
 }
@@ -726,9 +1028,12 @@ private fun WeightPicker(
     var pair by rememberSaveable { mutableStateOf(defaultPair) }
     var text by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    val format = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
-    val presets = if (unit == WeightUnit.LB) listOf(2, 3, 5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50)
-        else listOf(1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24)
+    val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
+    val presets = if (unit == WeightUnit.LB) {
+        listOf(2, 3, 5, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50)
+    } else {
+        listOf(1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24)
+    }
     // Owned weights outside the presets stay visible so they can be removed.
     val choices = (presets.map { unit.toGrams(it.toDouble()) } + stock.map { it.grams }).distinct().sorted()
 
@@ -737,12 +1042,18 @@ private fun WeightPicker(
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // At least three per row, each row filled edge to edge.
-        val columns = ((maxWidth + 10.dp) / 114.dp).toInt().coerceAtLeast(3)
-        val tileWidth = (maxWidth - 10.dp * (columns - 1)) / columns - 0.5.dp
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val columns = ((maxWidth + Space.xs) / 112.dp).toInt().coerceAtLeast(3)
+        val tileWidth = (maxWidth - Space.xs * (columns - 1)) / columns - 0.5.dp
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            verticalArrangement = Arrangement.spacedBy(Space.xs),
+        ) {
             choices.forEach { grams ->
                 val owned = stock.firstOrNull { it.grams == grams }
                 val weight = "${format.format(unit.fromGrams(grams))} ${unit.suffix}"
+                val targetQty = if (pair) 2 else 1
+                val matchesToggle = owned != null && owned.quantity == targetQty
+                val ownedOtherQty = owned != null && owned.quantity != targetQty
                 Tile(
                     title = weight,
                     caption = owned?.let {
@@ -752,39 +1063,45 @@ private fun WeightPicker(
                             else -> "${it.quantity} owned"
                         }
                     },
-                    titleStyle = MaterialTheme.typography.titleMedium,
-                    selected = owned != null && owned.quantity == (if (pair) 2 else 1),
+                    titleStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    selected = matchesToggle,
+                    secondaryHighlight = ownedOtherQty,
                     modifier = Modifier.width(tileWidth),
                     multi = true,
                 ) {
-                    val count = if (pair) 2 else 1
-                    onChange(if (owned?.quantity == count) stock - owned
-                        else stock.filterNot { it.grams == grams } + WeightStock(grams, count))
+                    onChange(
+                        if (owned != null && owned.quantity == targetQty) stock - owned
+                        else stock.filterNot { it.grams == grams } + WeightStock(grams, targetQty),
+                    )
                 }
             }
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         OutlinedTextField(
             value = text,
-            onValueChange = { value -> text = value.filter { it.isDigit() || it == '.' }.take(6) },
+            onValueChange = { value -> text = value.filter { it.isDigit() || it == '.' || it == ',' }.take(6) },
             label = { Text("Other weight (${unit.suffix})") },
+            shape = MaterialTheme.shapes.small,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
         FilledTonalButton(
             onClick = {
-                val grams = runCatching { parseWeight(text, unit) }.getOrNull()
+                val grams = runCatching { parseWeight(text.replace(',', '.'), unit) }.getOrNull()
                 if (grams != null) {
                     onChange(stock.filterNot { it.grams == grams } + WeightStock(grams, if (pair) 2 else 1))
                     text = ""
                     error = null
                 } else {
-                    error = "Enter a weight above 0, up to 500 kg."
+                    error = "Enter a weight above 0, up to ${if (unit == WeightUnit.LB) "1100 lb" else "500 kg"}."
                 }
             },
-            modifier = Modifier.heightIn(min = 52.dp),
+            modifier = Modifier.heightIn(min = 48.dp),
         ) { Text("Add") }
     }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

@@ -10,8 +10,10 @@ object Routes {
     const val LIBRARY = "library"
     const val HISTORY = "history"
     const val PROFILE = "profile"
+    const val MUSCLES = "muscles"
+    const val CUSTOM = "custom?muscle={muscle}"
 
-
+    fun custom(muscle: String? = null) = if (muscle == null) "custom" else "custom?muscle=$muscle"
     fun checkIn(day: Int) = "check-in/$day"
     fun preview(day: Int) = "preview/$day"
 }

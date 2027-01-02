@@ -18,7 +18,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.activity.compose.LocalActivity
@@ -29,8 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -44,18 +41,20 @@ import com.alderrhythm.app.RestTimer
 import com.alderrhythm.app.Routes
 import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.AlderPlanEngine
-import com.alderrhythm.app.engine.guidedQuickWorkouts
-import com.alderrhythm.app.engine.sessionPhase
-import com.alderrhythm.app.engine.targetMusclesLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val checkInSaver = listSaver<CheckIn, Int>(
-    save = { listOf(it.sleep.ordinal, it.lowEnergy.ordinal, it.hotFlashes.ordinal, it.jointPain.ordinal) },
+    save = {
+        listOf(it.sleep.ordinal, it.lowEnergy.ordinal, it.hotFlashes.ordinal, it.jointPain.ordinal, it.adjustment?.ordinal ?: -1)
+    },
     restore = {
-        CheckIn(Severity.entries[it[0]], Severity.entries[it[1]], Severity.entries[it[2]], Severity.entries[it[3]])
+        CheckIn(
+            Severity.entries[it[0]], Severity.entries[it[1]], Severity.entries[it[2]], Severity.entries[it[3]],
+            adjustment = WorkoutAdjustment.entries.getOrNull(it.getOrNull(4) ?: -1),
+        )
     },
 )
 
@@ -310,6 +309,11 @@ private fun AlderNavigation(
                         },
                         onResume = { controller.navigate(Routes.WORKOUT) { launchSingleTop = true } },
                         onOpenTrack = { openTab(Routes.TRACK) },
+                        onOpenCustomWorkout = { controller.navigate(Routes.custom()) { launchSingleTop = true } },
+                        onOpenLibrary = { openTab(Routes.LIBRARY) },
+                        onOpenMuscles = { controller.navigate(Routes.MUSCLES) { launchSingleTop = true } },
+                        // Logging an activity means recording it on the Track tab.
+                        onLogActivity = { openTab(Routes.TRACK) },
                         stepAccess = stepAccess,
                         onSetSteps = { iso, steps ->
                             submit {
@@ -376,6 +380,44 @@ private fun AlderNavigation(
                 })
             }
             composable(Routes.PROFILE) { account() }
+            composable(Routes.MUSCLES) {
+                val current = latestState.value
+                MuscleScreen(
+                    history = current.history,
+                    unit = current.profile?.unit ?: WeightUnit.LB,
+                    onBack = { controller.popBackStack() },
+                    onTrainMuscle = { muscle ->
+                        controller.navigate(Routes.custom(muscle)) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(
+                Routes.CUSTOM,
+                arguments = listOf(navArgument("muscle") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { screen ->
+                val current = latestState.value
+                CustomWorkoutScreen(
+                    profile = current.profile,
+                    history = current.history,
+                    engine = alderEngine,
+                    reducedMotion = effectiveReducedMotion,
+                    hasActiveDraft = current.draft != null,
+                    busy = busy,
+                    onBack = { controller.popBackStack() },
+                    onStartWorkout = { plan ->
+                        submit {
+                            repository.startCustomWorkout(plan)
+                            controller.navigate(Routes.WORKOUT) {
+                                popUpTo(Routes.PLAN)
+                                launchSingleTop = true
+                            }
+                            null
+                        }
+                    },
+                    initialMuscles = setOfNotNull(screen.arguments?.getString("muscle")),
+                    onResumeWorkout = { controller.navigate(Routes.WORKOUT) { launchSingleTop = true } },
+                )
+            }
             composable(Routes.CHECK_IN, arguments = listOf(navArgument("day") { type = NavType.IntType })) { screen ->
                 val day = screen.arguments?.getInt("day") ?: 0
                 ScreenColumn {
@@ -402,11 +444,18 @@ private fun AlderNavigation(
                 val plan = remember(currentProfile, day, pendingCheckIn, current.history) {
                     currentProfile?.let { engine.session(it, day, pendingCheckIn, current.history) }
                 }
-                PreviewScreen(
+                val adjusted = plan?.initialCheckIn?.adjustment != null
+                WorkoutOverviewScreen(
                     plan = plan,
-                    unit = currentProfile?.unit ?: WeightUnit.LB,
+                    profile = currentProfile ?: Profile(),
                     reducedMotion = effectiveReducedMotion,
                     busy = busy,
+                    description = when {
+                        plan?.lighter == true -> "Adjusted to a lighter pace based on today's check-in."
+                        adjusted -> "Adjusted for how you feel today."
+                        else -> null
+                    },
+                    startLabel = if (current.draft != null) "Resume active workout" else "Start workout",
                     onBack = { controller.popBackStack() },
                     onStart = {
                         submit {
@@ -503,6 +552,12 @@ private fun AlderNavigation(
                         },
                         onBack = ::returnToPlan,
                         busy = busy,
+                        onAdjust = { change ->
+                            submit {
+                                repository.adjustWorkout(workout.id, change)
+                                null
+                            }
+                        },
                     )
                 }
             }
@@ -580,102 +635,8 @@ private fun readBackup(context: Context, uri: Uri): String =
 @Composable
 internal fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.md),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
         content = content,
     )
-}
-
-@Composable
-private fun PreviewScreen(
-    plan: SessionPlan?,
-    unit: WeightUnit,
-    reducedMotion: Boolean,
-    busy: Boolean,
-    onBack: () -> Unit,
-    onStart: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SectionBack("Check-in", onBack)
-            Text(plan?.title ?: "Session unavailable", style = MaterialTheme.typography.headlineLarge)
-            if (plan == null) {
-                Text("Return to your plan to choose another session.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(
-                    "${plan.minutes} min · ${plan.exercises.size} movements · Owned weights",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (plan.lighter) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) {
-                        Text(
-                            "Adjusted to a lighter pace based on today's check-in.",
-                            modifier = Modifier.padding(14.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-                plan.exercises.forEachIndexed { index, prescription ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        shadowElevation = 1.dp,
-                    ) {
-                        Row(
-                            Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AnimatedCoachThumbnail(
-                                exerciseId = prescription.exercise.id,
-                                exerciseName = prescription.exercise.name,
-                                reducedMotion = reducedMotion,
-                                animate = index < 2,
-                                modifier = Modifier.size(60.dp),
-                            )
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    "${sessionPhase(prescription.exercise).title} · ${targetMusclesLabel(prescription.exercise)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    "${index + 1}. ${prescription.exercise.name}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                val sets = if (prescription.sets == 1) "1 set" else "${prescription.sets} sets"
-                                val unitTxt = if (prescription.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
-                                Text(
-                                    "$sets · ${prescription.target()} $unitTxt · ${loadLabel(prescription.load, unit)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (plan != null) {
-            Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-                Button(
-                    onClick = onStart,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = if (isShortLandscape()) 8.dp else 16.dp)
-                        .heightIn(min = if (isShortLandscape()) 48.dp else 54.dp),
-                ) { Text(if (busy) "Starting…" else "Start workout", fontWeight = FontWeight.Bold) }
-            }
-        }
-    }
 }

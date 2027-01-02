@@ -2,15 +2,12 @@ package com.alderrhythm.app.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 
 private const val WHC_BMS_URL =
     "https://www.womens-health-concern.org/wp-content/uploads/2026/09/29-NEW-WHC-FACTSHEET-Exercise-in-menopause-SEPT2026-B.pdf"
@@ -31,22 +28,16 @@ internal fun GuidanceBottomSheet(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = Space.md)
+                .padding(bottom = Space.xl),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            Text("Research & medical guidance", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Evidence-informed starting guidance for your exercise plan.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            ScreenHeader("Research & medical guidance", "Evidence-informed starting guidance for your exercise plan.")
 
             GuidanceCard(
                 badge = "MENOPAUSE EXERCISE",
@@ -81,10 +72,7 @@ internal fun GuidanceBottomSheet(onDismiss: () -> Unit) {
                 secondaryLink = "American Heart Association. BP & activity" to AHA_BP_URL,
             )
 
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text("Got it") }
+            PrimaryButton("Got it", onDismiss)
         }
     }
 }
@@ -98,36 +86,24 @@ private fun GuidanceCard(
     url: String,
     secondaryLink: Pair<String, String>? = null,
 ) {
+    AppCard {
+        InfoPill(badge)
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        GuidanceLink(linkLabel, url)
+        if (secondaryLink != null) GuidanceLink(secondaryLink.first, secondaryLink.second)
+    }
+}
+
+@Composable
+private fun GuidanceLink(label: String, url: String) {
     val uriHandler = LocalUriHandler.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    TextButton(
+        // A phone without a browser cannot open the link; the sheet stays as it is.
+        onClick = { runCatching { uriHandler.openUri(url) } },
+        contentPadding = PaddingValues(vertical = Space.xxs),
+        modifier = Modifier.heightIn(min = Space.xxl),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(badge, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SelectionContainer {
-                TextButton(
-                    onClick = { runCatching { uriHandler.openUri(url) } },
-                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(linkLabel, textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            if (secondaryLink != null) {
-                SelectionContainer {
-                    TextButton(
-                        onClick = { runCatching { uriHandler.openUri(secondaryLink.second) } },
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(secondaryLink.first, textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
-        }
+        Text(label, textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.labelLarge)
     }
 }

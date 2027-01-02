@@ -121,7 +121,11 @@ internal fun StatTile(value: String, label: String, modifier: Modifier = Modifie
             Modifier.padding(horizontal = Space.sm, vertical = Space.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(value, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+            Text(
+                value,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            )
             Text(
                 label,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

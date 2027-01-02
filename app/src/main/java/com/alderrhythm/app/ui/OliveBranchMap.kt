@@ -495,15 +495,15 @@ internal fun OliveBranchMap(
                 follow = !failed,
             )
             Surface(
-                Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                Modifier.align(Alignment.BottomCenter).padding(Space.sm),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 2.dp,
             ) {
                 Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    Modifier.padding(horizontal = Space.sm, vertical = Space.xxs),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
                 ) {
                     if (failed) {
                         Text(
@@ -514,7 +514,7 @@ internal fun OliveBranchMap(
                         TextButton(onClick = ::retry) { Text("Retry") }
                     } else {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Text("Loading map...", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                        Text("Loading map...", Modifier.padding(vertical = Space.xs), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

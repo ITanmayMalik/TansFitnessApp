@@ -11,6 +11,37 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import com.alderrhythm.app.domain.Prescription
+import com.alderrhythm.app.domain.SessionPhase
+import com.alderrhythm.app.domain.SessionPlan
+import com.alderrhythm.app.domain.Workout
+import com.alderrhythm.app.engine.guidedQuickWorkouts
+import com.alderrhythm.app.engine.plannedSeconds
+import com.alderrhythm.app.engine.sessionPhase
+import java.time.Instant
+import java.time.ZoneId
+
+/** Only completed scheduled sessions fulfil a calendar slot; quick workouts do not. */
+internal fun completedPlanDays(history: List<Workout>, date: LocalDate): Set<Int> {
+    val zone = ZoneId.systemDefault()
+    val guidedTitles = guidedQuickWorkouts.mapTo(mutableSetOf()) { it.title }
+    return history.filter { workout ->
+        val finished = workout.finishedAt
+        finished != null && !workout.endedEarly && workout.sets.isNotEmpty() &&
+            workout.plan.guidedId == null && workout.plan.customMuscles.isEmpty() &&
+            workout.plan.title !in guidedTitles &&
+            Instant.ofEpochMilli(finished).atZone(zone).toLocalDate() == date
+    }.mapTo(mutableSetOf()) { it.plan.dayIndex }
+}
+
+/** Display the actual prescription length, including rests, rounded up to a minute. */
+internal fun SessionPlan.overviewMinutes(): Int =
+    ((exercises.plannedSeconds().coerceAtLeast(0) + 59) / 60).coerceAtLeast(if (exercises.isEmpty()) 0 else 1)
+
+/** The movement pictured for a session: its first main exercise rather than a warm-up. */
+internal fun SessionPlan.heroExercise(): Prescription? =
+    exercises.firstOrNull { sessionPhase(it.exercise) !in setOf(SessionPhase.WARM_UP, SessionPhase.COOL_DOWN) }
+        ?: exercises.firstOrNull()
 
 /** Today's date. It moves on at midnight, and when the app is reopened on a later day. */
 @Composable

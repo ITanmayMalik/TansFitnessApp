@@ -4,15 +4,18 @@ import com.alderrhythm.app.i18n.AppLanguage
 import com.alderrhythm.app.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -22,8 +25,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.WeekSchedule
 import java.time.*
@@ -32,7 +35,6 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TrainingCalendar(state: FitnessState) {
-    val dark = LocalIsDark.current
     val today = rememberToday()
     var offset by rememberSaveable { mutableIntStateOf(0) }
     val month = remember(today, offset) { YearMonth.from(today).plusMonths(offset.toLong()) }
@@ -51,10 +53,9 @@ internal fun TrainingCalendar(state: FitnessState) {
     val workoutFill = MaterialTheme.colorScheme.primaryContainer
     val workoutBorder = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
     val workoutText = MaterialTheme.colorScheme.onPrimaryContainer
-    // Calm cool-slate styling so Rest days stand out sharply against warm coral Workout days.
-    val restFill = if (dark) Color(0xFF1A202E) else Color(0xFFEEF3F8)
-    val restBorder = if (dark) Color(0xFF333D54) else Color(0xFFCBD6E4)
-    val restText = if (dark) Color(0xFF93A3BD) else Color(0xFF53637C)
+    val restFill = MaterialTheme.colorScheme.surfaceContainer
+    val restBorder = MaterialTheme.colorScheme.outlineVariant
+    val restText = MaterialTheme.colorScheme.onSurfaceVariant
 
     fun isPlanned(date: LocalDate) = date.dayOfWeek.value in training && date.toString() != state.restDayDate
     val monthActiveCount = remember(completed, month) { completed.count { YearMonth.from(it) == month } }
@@ -64,83 +65,90 @@ internal fun TrainingCalendar(state: FitnessState) {
         cells.chunked(7)
     }
 
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { offset-- }) { RhythmIcon(RhythmSymbol.BACK) }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", AppLanguage.locale)), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "$monthActiveCount active day${if (monthActiveCount == 1) "" else "s"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = { offset++ }) { RhythmIcon(RhythmSymbol.NEXT) }
+    AppCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { offset-- }, modifier = Modifier.size(Space.xxl)
+                .semantics { contentDescription = tr("Previous month") }) { RhythmIcon(RhythmSymbol.BACK) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", AppLanguage.locale)), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "$monthActiveCount active day${if (monthActiveCount == 1) "" else "s"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-                    Text(
-                        it,
-                        Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            IconButton(onClick = { offset++ }, modifier = Modifier.size(Space.xxl)
+                .semantics { contentDescription = tr("Next month") }) { RhythmIcon(RhythmSymbol.NEXT) }
+        }
+        // Keep distinct 48 dp targets, even inside a narrow parent. Scroll the grid as one unit.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val gridWidth = maxOf(maxWidth, Space.xxl * 7 + Space.xxs * 6)
+            Column(Modifier.horizontalScroll(rememberScrollState()).width(gridWidth),
+                verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                    listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                        Text(
+                            it,
+                            Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-            }
-            weeks.forEach { week ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    week.forEach { number ->
-                        if (number == 0) Spacer(Modifier.weight(1f).aspectRatio(0.84f)) else {
-                            val date = month.atDay(number)
-                            val done = date in completed
-                            val chosen = date == selectedDay
-                            val planned = isPlanned(date)
-                            val dayStatus = when {
-                                done -> "Completed"
-                                planned -> "Workout scheduled"
-                                else -> "Rest day"
-                            }
-                            Surface(
-                                onClick = { selected = date.toString() },
-                                modifier = Modifier.weight(1f).heightIn(min = 46.dp).aspectRatio(0.84f)
-                                    .semantics { contentDescription = tr("$date, $dayStatus") },
-                                shape = RoundedCornerShape(12.dp),
-                                color = when {
-                                    done -> completedColor
-                                    planned -> workoutFill
-                                    else -> restFill
-                                },
-                                contentColor = when {
-                                    done -> MaterialTheme.colorScheme.onPrimary
-                                    planned -> workoutText
-                                    else -> restText
-                                },
-                                border = when {
-                                    chosen -> BorderStroke(2.2.dp, if (done) MaterialTheme.colorScheme.onSurface else completedColor)
-                                    date == today -> BorderStroke(1.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                                    planned -> BorderStroke(1.3.dp, workoutBorder)
-                                    else -> BorderStroke(1.dp, restBorder)
-                                },
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                weeks.forEach { week ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                        week.forEach { number ->
+                            if (number == 0) Spacer(Modifier.weight(1f)) else {
+                                val date = month.atDay(number)
+                                val done = date in completed
+                                val chosen = date == selectedDay
+                                val planned = isPlanned(date)
+                                val dayStatus = when {
+                                    done -> "Completed"
+                                    planned -> "Workout scheduled"
+                                    else -> "Rest day"
+                                }
+                                val todaySuffix = if (date == today) ", ${tr("Today")}" else ""
+                                Surface(
+                                    onClick = { selected = date.toString() },
+                                    modifier = Modifier.weight(1f).heightIn(min = Space.xxl)
+                                        .semantics { contentDescription = "$date$todaySuffix, ${tr(dayStatus)}"; this.selected = chosen },
+                                    shape = MaterialTheme.shapes.small,
+                                    color = when {
+                                        done -> completedColor
+                                        planned -> workoutFill
+                                        else -> restFill
+                                    },
+                                    contentColor = when {
+                                        done -> MaterialTheme.colorScheme.onPrimary
+                                        planned -> workoutText
+                                        else -> restText
+                                    },
+                                    border = when {
+                                        chosen -> BorderStroke(2.dp, if (done) MaterialTheme.colorScheme.onSurface else completedColor)
+                                        date == today -> BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
+                                        planned -> BorderStroke(1.dp, workoutBorder)
+                                        else -> BorderStroke(1.dp, restBorder)
+                                    },
                                 ) {
-                                    Text(
-                                        number.toString(),
-                                        fontSize = 13.sp,
-                                        fontWeight = if (planned || done) FontWeight.ExtraBold else FontWeight.Medium,
-                                    )
-                                    when {
-                                        done -> RhythmIcon(RhythmSymbol.CHECK, Modifier.size(12.dp))
-                                        planned -> RhythmIcon(RhythmSymbol.BOLT, Modifier.size(12.dp), tint = completedColor)
-                                        else -> RhythmIcon(RhythmSymbol.MOON, Modifier.size(11.dp), tint = restText.copy(alpha = 0.85f))
+                                    Column(
+                                        modifier = Modifier.padding(vertical = Space.xxs),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(Space.xxs, Alignment.CenterVertically),
+                                    ) {
+                                        Text(
+                                            number.toString(),
+                                            maxLines = 1,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = if (planned || done) FontWeight.ExtraBold else FontWeight.Medium,
+                                        )
+                                        when {
+                                            done -> RhythmIcon(RhythmSymbol.CHECK, Modifier.size(Space.md))
+                                            planned -> RhythmIcon(RhythmSymbol.BOLT, Modifier.size(Space.md), tint = completedColor)
+                                            else -> RhythmIcon(RhythmSymbol.MOON, Modifier.size(Space.md), tint = restText)
+                                        }
                                     }
                                 }
                             }
@@ -148,79 +156,103 @@ internal fun TrainingCalendar(state: FitnessState) {
                     }
                 }
             }
-            HorizontalDivider()
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+            verticalArrangement = Arrangement.spacedBy(Space.xs),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE, MMM d", AppLanguage.locale)), style = MaterialTheme.typography.titleSmall)
+            val selectedDone = selectedDay in completed
+            val selectedPlanned = isPlanned(selectedDay)
+            Surface(
+                shape = MaterialTheme.shapes.extraSmall,
+                color = when {
+                    selectedDone -> completedColor
+                    selectedPlanned -> workoutFill
+                    else -> restFill
+                },
+                border = if (!selectedDone) BorderStroke(1.dp, if (selectedPlanned) workoutBorder else restBorder) else null,
             ) {
-                Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE, MMM d", AppLanguage.locale)), style = MaterialTheme.typography.titleSmall)
-                val selectedDone = selectedDay in completed
-                val selectedPlanned = isPlanned(selectedDay)
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = when {
-                        selectedDone -> completedColor
-                        selectedPlanned -> workoutFill
-                        else -> restFill
-                    },
-                    border = if (!selectedDone) BorderStroke(1.dp, if (selectedPlanned) workoutBorder else restBorder) else null,
+                Row(
+                    Modifier.padding(horizontal = Space.sm, vertical = Space.xxs),
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RhythmIcon(
-                            when {
-                                selectedDone -> RhythmSymbol.CHECK
-                                selectedPlanned -> RhythmSymbol.BOLT
-                                else -> RhythmSymbol.MOON
-                            },
-                            Modifier.size(12.dp),
-                            tint = when {
-                                selectedDone -> MaterialTheme.colorScheme.onPrimary
-                                selectedPlanned -> completedColor
-                                else -> restText
-                            },
-                        )
-                        Text(
-                            when {
-                                selectedDone -> "Completed"
-                                selectedPlanned -> "Workout day"
-                                else -> "Rest day"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = when {
-                                selectedDone -> MaterialTheme.colorScheme.onPrimary
-                                selectedPlanned -> workoutText
-                                else -> restText
-                            },
-                        )
-                    }
+                    RhythmIcon(
+                        when {
+                            selectedDone -> RhythmSymbol.CHECK
+                            selectedPlanned -> RhythmSymbol.BOLT
+                            else -> RhythmSymbol.MOON
+                        },
+                        Modifier.size(Space.md),
+                        tint = when {
+                            selectedDone -> MaterialTheme.colorScheme.onPrimary
+                            selectedPlanned -> completedColor
+                            else -> restText
+                        },
+                    )
+                    Text(
+                        when {
+                            selectedDone -> "Completed"
+                            selectedPlanned -> "Workout day"
+                            else -> "Rest day"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = when {
+                            selectedDone -> MaterialTheme.colorScheme.onPrimary
+                            selectedPlanned -> workoutText
+                            else -> restText
+                        },
+                    )
                 }
             }
-            val workouts = remember(state.history, selectedDay) {
-                state.history.filter { w -> w.finishedAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } == selectedDay }
+        }
+        val workouts = remember(state.history, selectedDay) {
+            state.history.filter { w -> w.finishedAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } == selectedDay }
+        }
+        val routes = remember(state.gpsSessions, selectedDay) {
+            state.gpsSessions.filter { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() == selectedDay }
+        }
+        if (workouts.isNotEmpty() || routes.isNotEmpty()) {
+            workouts.forEach {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                    Text(it.plan.title, style = MaterialTheme.typography.titleSmall)
+                    val setsLabel = if (it.sets.size == 1) "1 set" else "${it.sets.size} sets"
+                    Text(
+                        "${it.activeMinutes()} min · $setsLabel",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            val routes = remember(state.gpsSessions, selectedDay) {
-                state.gpsSessions.filter { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() == selectedDay }
+            routes.forEach {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                    Text(
+                        it.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        translate = it.title == it.kind.label,
+                    )
+                    Text(
+                        "${formatClock(it.durationSeconds)} · ${"%.2f".format(it.distanceMeters / 1000.0)} km",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            if (workouts.isNotEmpty() || routes.isNotEmpty()) {
-                workouts.forEach { Text(it.plan.title, style = MaterialTheme.typography.bodyMedium) }
-                routes.forEach { Text(it.title, style = MaterialTheme.typography.bodyMedium, translate = it.title == it.kind.label) }
-            } else {
-                Text(
-                    if (isPlanned(selectedDay)) "Scheduled workout" else "Rest & recovery",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CalendarKey("Completed", completedColor, null, RhythmSymbol.CHECK, MaterialTheme.colorScheme.onPrimary)
-                CalendarKey("Workout day", workoutFill, workoutBorder, RhythmSymbol.BOLT, completedColor)
-                CalendarKey("Rest day", restFill, restBorder, RhythmSymbol.MOON, restText)
-            }
+        } else {
+            Text(
+                if (isPlanned(selectedDay)) "Scheduled workout" else "Rest & recovery",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            CalendarKey("Completed", completedColor, null, RhythmSymbol.CHECK, MaterialTheme.colorScheme.onPrimary)
+            CalendarKey("Workout day", workoutFill, workoutBorder, RhythmSymbol.BOLT, completedColor)
+            CalendarKey("Rest day", restFill, restBorder, RhythmSymbol.MOON, restText)
         }
     }
 }
@@ -233,77 +265,144 @@ private fun CalendarKey(
     symbol: RhythmSymbol,
     iconTint: Color,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
         Surface(
-            modifier = Modifier.size(20.dp),
-            shape = RoundedCornerShape(6.dp),
+            modifier = Modifier.size(Space.lg),
+            shape = MaterialTheme.shapes.extraSmall,
             color = fill,
             border = border?.let { BorderStroke(1.dp, it) },
         ) {
             Box(contentAlignment = Alignment.Center) {
-                RhythmIcon(symbol, Modifier.size(11.dp), tint = iconTint)
+                RhythmIcon(symbol, Modifier.size(Space.md), tint = iconTint)
             }
         }
         Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BadgeGrid(records: List<Triple<String, Int, List<Int>>>) {
-    val tiers = listOf("Bronze","Silver","Gold","Diamond","Platinum")
+    val tiers = listOf("Bronze", "Silver", "Gold", "Diamond", "Platinum")
     val colors = listOf(Color(0xFFAE7046), Color(0xFF929DAE), Color(0xFFD6A62E), Color(0xFF56A7C9), Color(0xFF718C9D))
     val symbols = listOf(RhythmSymbol.FLAME, RhythmSymbol.TROPHY, RhythmSymbol.BOLT, RhythmSymbol.STAR,
         RhythmSymbol.PIN, RhythmSymbol.CENTER, RhythmSymbol.SHOE, RhythmSymbol.CLOCK, RhythmSymbol.CHECK, RhythmSymbol.CALENDAR)
-    val earned = records.count { (_, value, thresholds) -> value >= thresholds.first() }
-    Text("$earned / ${records.size} badges earned", style = MaterialTheme.typography.titleLarge)
-    var detail by remember { mutableStateOf<Int?>(null) }
+    val earned = records.count { (_, value, thresholds) -> thresholds.firstOrNull()?.let { value >= it } == true }
+    SectionHeader("$earned / ${records.size} badges earned")
+    if (records.isEmpty()) {
+        AppCard {
+            Text(
+                "Complete a workout or route to start earning badges.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    var detail by rememberSaveable { mutableStateOf<Int?>(null) }
+    val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints {
-        val columns = if (maxWidth >= 540.dp) 3 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val columns = (maxWidth.value / (160f * fontScale.coerceAtLeast(1f))).toInt().coerceIn(1, 3)
+        Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
             records.withIndex().chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     row.forEach { (index, badge) ->
-                        val (name,count,thresholds) = badge
+                        val (name, count, thresholds) = badge
                         val tier = thresholds.count { count >= it }
-                        val color = if (tier == 0) MaterialTheme.colorScheme.outline else colors[tier-1]
+                        val symbol = symbols[index % symbols.size]
+                        val color = if (tier == 0) MaterialTheme.colorScheme.outline else colors[(tier - 1).coerceAtMost(colors.lastIndex)]
+                        val tierLabel = if (tier == 0) "Not earned" else tiers[(tier - 1).coerceAtMost(tiers.lastIndex)]
                         val next = thresholds.getOrNull(tier)
-                        Surface(onClick = { detail = index }, modifier = Modifier.weight(1f).fillMaxHeight(),
-                            shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            border = BorderStroke(1.dp, color.copy(alpha = 0.4f))) {
-                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                BadgeMedallion(color, symbols[index], tier > 0)
+                        val progress = if (next == null) 1f else (count.toFloat() / next.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        AppCard(onClick = { detail = index }, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            Column(
+                                Modifier.fillMaxWidth().weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(Space.xs),
+                            ) {
+                                BadgeMedallion(color, symbol, tier > 0)
                                 Text(name, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
-                                Text(if (tier == 0) "Not earned" else tiers[tier-1],
-                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                                Text(if (next == null) "Platinum complete" else "$count / $next",
-                                    style = MaterialTheme.typography.bodySmall)
-                                LinearProgressIndicator(progress = { if (next == null) 1f else (count.toFloat()/next).coerceIn(0f,1f) },
-                                    modifier = Modifier.fillMaxWidth().height(4.dp), color = color)
+                                Text(
+                                    tierLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (tier > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    if (next == null) "Platinum complete" else "$count / $next",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier.fillMaxWidth().height(Space.xs).clip(RoundedCornerShape(Space.xxs)),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                )
                             }
                         }
                     }
-                    repeat(columns-row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
     }
-    detail?.let { i ->
-        val (name, count, thresholds) = records[i]
-        AlertDialog(onDismissRequest = { detail = null }, title = { Text(name) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Your progress: $count")
-                thresholds.forEachIndexed { index, target ->
-                    Text("${tiers[index]}  /  $target${if (count >= target) "  Earned" else ""}")
+    detail?.let(records::getOrNull)?.let { (name, count, thresholds) ->
+        AlertDialog(
+            onDismissRequest = { detail = null },
+            title = { Text(name) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(
+                        "Your progress: $count",
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    thresholds.forEachIndexed { index, target ->
+                        val reached = count >= target
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.small,
+                            color = if (reached) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = if (reached) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        ) {
+                            FlowRow(
+                                Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.xs),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(Space.xxs),
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (reached) {
+                                        RhythmIcon(RhythmSymbol.CHECK, Modifier.size(Space.md), tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                    Text(tiers.getOrElse(index) { "Tier ${index + 1}" }, style = MaterialTheme.typography.titleSmall)
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(target.toString(), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+                                    if (reached) InfoPill("Earned")
+                                }
+                            }
+                        }
+                    }
                 }
-            } },
-            confirmButton = { TextButton(onClick = { detail = null }) { Text("Close") } })
+            },
+            confirmButton = {
+                TextButton(onClick = { detail = null }, modifier = Modifier.heightIn(min = Space.xxl)) { Text("Close") }
+            },
+        )
     }
 }
 
 @Composable
 private fun BadgeMedallion(color: Color, symbol: RhythmSymbol, earned: Boolean) {
-    Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val ribbon = Path().apply {
@@ -317,6 +416,9 @@ private fun BadgeMedallion(color: Color, symbol: RhythmSymbol, earned: Boolean) 
                 radius = w*.37f, center = Offset(w*.5f,w*.42f))
             drawCircle(Color.White.copy(alpha = 0.65f), radius = w*.30f, center = Offset(w*.5f,w*.42f), style = Stroke(w*.025f))
         }
-        Box(Modifier.offset(y = (-7).dp)) { RhythmIcon(symbol, Modifier.size(30.dp), tint = Color.White) }
+        Surface(Modifier.offset(y = -Space.xs).size(Space.xl), shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+            Box(contentAlignment = Alignment.Center) { RhythmIcon(symbol, Modifier.size(Space.lg)) }
+        }
     }
 }

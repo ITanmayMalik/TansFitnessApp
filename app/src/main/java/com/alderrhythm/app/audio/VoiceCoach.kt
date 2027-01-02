@@ -89,6 +89,8 @@ internal class VoiceCoach(context: Context) {
 
     fun nextUp(name: String) = scheduler.nextUp(name)
 
+    fun switchSides() = scheduler.switchSides()
+
     /** Says "Set done" and ends any rep count. */
     fun setDone() = scheduler.setDone()
 

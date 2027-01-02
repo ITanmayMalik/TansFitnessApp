@@ -1,13 +1,13 @@
 package com.alderrhythm.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,29 +15,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.alderrhythm.app.catalog.CuratedExerciseLibrary
 import com.alderrhythm.app.catalog.LibrarySection
 import com.alderrhythm.app.catalog.ReferenceCatalog
 import com.alderrhythm.app.catalog.ReferenceExercise
+import com.alderrhythm.app.catalog.catalogLabel
 import com.alderrhythm.app.coach.CoachCatalog
 import com.alderrhythm.app.domain.*
-import com.alderrhythm.app.engine.requiresCardiovascularClearance
-import com.alderrhythm.app.engine.preferenceFor
-import com.alderrhythm.app.engine.exercisePreferenceId
-import com.alderrhythm.app.engine.withWorkoutExerciseReactions
 import com.alderrhythm.app.engine.AlderPlanEngine
+import com.alderrhythm.app.engine.ExerciseDifficultyCatalog
 import com.alderrhythm.app.engine.GuidedQuickWorkout
 import com.alderrhythm.app.engine.HomeTraining
+import com.alderrhythm.app.engine.MovementRole
+import com.alderrhythm.app.engine.effortFor
+import com.alderrhythm.app.engine.effortLevel
+import com.alderrhythm.app.engine.exercisePreferenceId
 import com.alderrhythm.app.engine.guidedQuickWorkouts
 import com.alderrhythm.app.engine.movements
+import com.alderrhythm.app.engine.muscles
+import com.alderrhythm.app.engine.musclesFor
 import com.alderrhythm.app.engine.plannableMovementById
+import com.alderrhythm.app.engine.plannedSeconds
+import com.alderrhythm.app.engine.preferenceFor
+import com.alderrhythm.app.engine.requiresCardiovascularClearance
+import com.alderrhythm.app.engine.restSecondsFor
 import com.alderrhythm.app.engine.targetMusclesLabel
+import com.alderrhythm.app.engine.withWorkoutExerciseReactions
+import com.alderrhythm.app.i18n.tr
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -46,15 +56,17 @@ import kotlinx.coroutines.withContext
 private data class LibrarySheetEntry(
     val id: String,
     val name: String,
-    val subtitle: String,
+    val description: String,
     val cues: List<String>,
-    val reference: Boolean = false,
+    val muscles: String,
+    val secondaryMuscles: String,
+    val reference: ReferenceExercise? = null,
 )
 
-/** Null when no session suits the profile. */
-private class BuiltSession(val plan: SessionPlan?)
+/** A result worked out in the background. [value] is null when nothing suits the profile. */
+private class Built<T>(val value: T?)
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryScreen(
     profile: Profile?,
@@ -68,13 +80,15 @@ internal fun LibraryScreen(
     busy: Boolean,
 ) {
     val context = LocalContext.current
-    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Guided Workouts, 1 = Animated Exercises
+    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = guided workouts, 1 = exercises, 2 = starred
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFocus by rememberSaveable { mutableStateOf<String?>(null) }
     var librarySection by rememberSaveable { mutableStateOf(LibrarySection.EXERCISES) }
-    var routinePreview by remember { mutableStateOf<GuidedQuickWorkout?>(null) }
-    var inspected by remember { mutableStateOf<LibrarySheetEntry?>(null) }
+    var previewId by rememberSaveable { mutableStateOf<String?>(null) }
+    var inspectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Held here so the list keeps its place while a workout overview is showing.
+    val listState = rememberLazyListState()
 
     val planningProfile = remember(profile, history) { profile?.withWorkoutExerciseReactions(history) ?: Profile() }
     fun changeStar(id: String) {
@@ -107,16 +121,25 @@ internal fun LibraryScreen(
             .partition { it.id in hiddenIds }
     }
 
-    // Building a session is too slow to do while a card scrolls into view, so they are made ahead in the background.
-    val builtSessions = remember(profile, history) { ConcurrentHashMap<String, BuiltSession>() }
-    fun sessionFor(quick: GuidedQuickWorkout): SessionPlan? = builtSessions.getOrPut(quick.id) {
-        BuiltSession(engine.buildGuidedSession(quick, profile ?: Profile(), history))
-    }.plan
+    // Building a session is too slow for the main thread, so sessions and suggestions are made in the background.
+    val builtSessions = remember(profile, history) { ConcurrentHashMap<String, Built<SessionPlan>>() }
+    val builtSuggestions = remember(profile, history) { ConcurrentHashMap<String, Built<Prescription>>() }
+    fun buildSession(quick: GuidedQuickWorkout): SessionPlan? =
+        engine.buildGuidedSession(quick, profile ?: Profile(), history)
+    /** Sets, reps or seconds and load as the plan engine would give this exercise in a session of the usual length. */
+    fun buildSuggestion(id: String): Prescription? {
+        val movement = plannableMovementById(id)?.takeIf { HomeTraining.canPlan(id) } ?: return null
+        val only = GuidedQuickWorkout("preview-$id", movement.exercise.name, "", "Strength",
+            (profile?.minutesPerSession ?: Profile().minutesPerSession).coerceIn(5, 60), exerciseIds = listOf(id))
+        // Recent warm-ups and stretches are rotated out of sessions, which would hide them here.
+        val past = if (movement.role == MovementRole.MAIN) history else emptyList()
+        return engine.buildGuidedSession(only, profile ?: Profile(), past)?.exercises?.firstOrNull { it.exercise.id == id }
+    }
     LaunchedEffect(builtSessions) {
         withContext(Dispatchers.Default) {
             guidedQuickWorkouts.forEach {
                 ensureActive()
-                sessionFor(it)
+                builtSessions.getOrPut(it.id) { Built(buildSession(it)) }
             }
         }
     }
@@ -124,7 +147,9 @@ internal fun LibraryScreen(
     val filteredCurated = remember(searchTerms, selectedFocus, homeMovements, planningProfile, tab, librarySection) {
         homeMovements.filter { m ->
             val focusMatch = selectedFocus == null || m.exercise.focus.name == selectedFocus
-            val textMatch = matchesQuery(m.exercise.id, m.exercise.name, targetMusclesLabel(m.exercise)) && matchesSection(m.exercise.id)
+            val muscleText = targetMusclesLabel(m.exercise) + " " +
+                musclesFor(m.exercise)?.all.orEmpty().joinToString(" ") { it.label }
+            val textMatch = matchesQuery(m.exercise.id, m.exercise.name, muscleText) && matchesSection(m.exercise.id)
             focusMatch && textMatch && (tab != 2 || profile?.preferenceFor(m.exercise.id)?.starred == true)
         }.sortedBy { planningProfile.preferenceFor(it.exercise.id).reaction == ExerciseReaction.LESS }
     }
@@ -157,107 +182,127 @@ internal fun LibraryScreen(
                 .thenBy { it.id !in CuratedExerciseLibrary.referenceIds }.thenBy { it.name })
     }
 
-    routinePreview?.let { quick ->
-        val plan = remember(quick, builtSessions) { sessionFor(quick) }
-        if (plan != null) ModalBottomSheet(onDismissRequest = { routinePreview = null }) {
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(quick.title, style = MaterialTheme.typography.headlineSmall)
-                plan.exercises.forEach { rx ->
-                    Text(rx.exercise.name, style = MaterialTheme.typography.titleMedium)
-                    val units = if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
-                    Text("${rx.sets} × ${rx.target()} $units · ${loadLabel(rx.load, profile?.unit ?: WeightUnit.LB)}",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                Button(
-                    onClick = { routinePreview = null; onStartGuided(plan) },
-                    enabled = !hasActiveDraft,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Start workout") }
+    val preview = previewId?.let { id -> guidedQuickWorkouts.firstOrNull { it.id == id } }
+    if (preview != null) {
+        BackHandler { previewId = null }
+        val built = rememberBuilt(builtSessions, preview.id) { buildSession(preview) }
+        if (built == null) {
+            Column(Modifier.fillMaxSize().padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                SectionBack("Back") { previewId = null }
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Preparing your workout…")
             }
+        } else {
+            WorkoutOverviewScreen(
+                plan = built.value,
+                description = preview.subtitle,
+                profile = profile ?: Profile(),
+                reducedMotion = reducedMotion,
+                onBack = { previewId = null },
+                onStart = {
+                    built.value?.let {
+                        previewId = null
+                        onStartGuided(it)
+                    }
+                },
+                busy = busy,
+                startEnabled = !hasActiveDraft,
+                startLabel = if (hasActiveDraft) "Workout active" else "Start workout",
+            )
         }
+        return
     }
 
-    if (inspected != null) {
-        val item = inspected!!
+    fun entryFor(id: String): LibrarySheetEntry? {
+        homeMovements.firstOrNull { it.exercise.id == id }?.let { m ->
+            val targets = musclesFor(m.exercise)
+            return LibrarySheetEntry(
+                id = id,
+                name = m.exercise.name,
+                description = m.exercise.directions,
+                cues = CoachCatalog.find(id)?.formChecklist?.take(3).orEmpty(),
+                muscles = targets?.primary?.joinToString { it.label } ?: targetMusclesLabel(m.exercise),
+                secondaryMuscles = targets?.secondary?.joinToString { it.label }.orEmpty(),
+            )
+        }
+        val ex = catalog.find(id) ?: return null
+        val targets = musclesFor(ex)
+        return LibrarySheetEntry(
+            id = id,
+            name = ex.name,
+            description = ex.steps.firstOrNull().orEmpty(),
+            cues = ex.steps.drop(1),
+            muscles = targets.primary.joinToString { it.label },
+            secondaryMuscles = targets.secondary.joinToString { it.label },
+            reference = ex,
+        )
+    }
+
+    inspectedId?.let(::entryFor)?.let { item ->
+        val suggestion = rememberBuilt(builtSuggestions, item.id) { buildSuggestion(item.id) }
         val detailScroll = key(item.id) { rememberScrollState() }
         ModalBottomSheet(
-            onDismissRequest = { inspected = null },
+            onDismissRequest = { inspectedId = null },
             // Opens in full so the demo and its controls are never cut off.
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         ) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(detailScroll).padding(horizontal = 20.dp).padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxWidth().verticalScroll(detailScroll).padding(horizontal = Space.md).padding(bottom = Space.xl),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
-                Text(item.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                Text(item.name, style = MaterialTheme.typography.headlineMedium)
-                if (CoachCatalog.findExact(item.id, item.name) != null) {
-                    AnimatedCoachCard(
-                        exerciseId = item.id,
-                        exerciseName = item.name,
-                        reducedMotion = reducedMotion,
-                    )
-                } else {
-                    val media by rememberMediaCatalog()
-                    if (media?.find(item.id) != null) {
-                        ExerciseVisual(exerciseId = item.id, exerciseName = item.name,
-                            autoPlay = !reducedMotion)
-                    } else if (item.reference && media != null) {
-                        Text("Written guide", style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                ExerciseHero(item.id, item.name, reducedMotion)
+                ScreenHeader(item.name)
+                if (item.muscles.isNotBlank()) Text("Primary: ${item.muscles}", style = MaterialTheme.typography.titleSmall)
+                if (item.secondaryMuscles.isNotBlank()) {
+                    Text("Secondary: ${item.secondaryMuscles}", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (item.description.isNotBlank()) Text(item.description, style = MaterialTheme.typography.bodyLarge)
+                ExerciseFacts(item, suggestion?.value, profile ?: Profile())
+                if (suggestion == null && plannableMovementById(item.id) != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                PrimaryButton("Done", { inspectedId = null })
                 ExercisePreferenceControls(
                     planningProfile.preferenceFor(item.id),
                     onStar = { changeStar(item.id) },
                     onReaction = { changeReaction(item.id, it) },
                     enabled = !busy && profile != null,
                 )
-                if (item.reference && item.id !in CuratedExerciseLibrary.referenceIds) {
+                if (item.reference != null && item.id !in CuratedExerciseLibrary.referenceIds) {
                     Text("This variation stays available here and can be saved to Starred.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (item.reference && plannableMovementById(exercisePreferenceId(item.id)) == null) {
+                if (item.reference != null && plannableMovementById(exercisePreferenceId(item.id)) == null) {
                     Text("Reference favorite. This exercise is available to browse; generated plans use the guided exercise collection.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                val variants = CuratedExerciseLibrary.variations[item.id].orEmpty().mapNotNull(catalog::find)
-                if (variants.isNotEmpty()) {
-                    Text("Variations", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        variants.forEach { variant ->
-                            OutlinedButton(onClick = {
-                                inspected = LibrarySheetEntry(variant.id, variant.name,
-                                    variant.primaryMuscles.joinToString(" · "), variant.steps, reference = true)
-                            }) { Text(variant.name) }
-                        }
+                if (item.cues.isNotEmpty()) {
+                    SectionHeader("Quick form cues")
+                    item.cues.forEach { cue ->
+                        Text("• $cue", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Text("Quick form cues", style = MaterialTheme.typography.titleMedium)
-                item.cues.forEach { cue ->
-                    Text("• $cue", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val variants = CuratedExerciseLibrary.variations[item.id].orEmpty().mapNotNull(catalog::find)
+                if (variants.isNotEmpty()) {
+                    SectionHeader("Variations")
+                    variants.forEach { variant ->
+                        OutlinedButton(onClick = { inspectedId = variant.id },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl)) { Text(variant.name) }
+                    }
                 }
-                Button(
-                    onClick = { inspected = null },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Close") }
             }
         }
     }
 
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        state = listState,
+        contentPadding = PaddingValues(Space.md),
+        verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         item(contentType = "header") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Workouts", style = MaterialTheme.typography.headlineLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                ScreenHeader("Workouts")
                 SegmentedPillBar(
                     options = listOf("Guided", "Exercises", "Starred"),
                     selectedIndex = tab,
@@ -270,104 +315,47 @@ internal fun LibraryScreen(
             item(contentType = "filters") {
                 val cats = listOf("All", "Chest", "Back", "Legs", "Arms", "Shoulders", "Core", "Full Body",
                     "Quick", "Strength", "Mobility & Calm", "Cardio")
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipRow {
                     cats.forEach { cat ->
-                        SelectionChip(
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
-                            label = { Text(cat) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        )
+                        SelectionChip(selected = selectedCategory == cat, onClick = { selectedCategory = cat },
+                            label = { Text(cat) })
                     }
                 }
+            }
+            if (guidedList.isEmpty()) item(contentType = "empty") {
+                Text("No workouts to show",
+                    style = MaterialTheme.typography.bodyMedium)
             }
             items(guidedList, key = GuidedQuickWorkout::id, contentType = { "guided" }) { quick ->
-                val builtPlan = remember(quick, builtSessions) { sessionFor(quick) }
-                val lead = builtPlan?.exercises?.firstOrNull { com.alderrhythm.app.engine.sessionPhase(it.exercise) == SessionPhase.STRENGTH }?.exercise ?: builtPlan?.exercises?.firstOrNull()?.exercise
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shadowElevation = 2.dp,
-                ) {
-                    Row(
-                        Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (lead != null) {
-                            AnimatedCoachThumbnail(
-                                exerciseId = lead.id,
-                                exerciseName = lead.name,
-                                reducedMotion = reducedMotion,
-                                modifier = Modifier.size(84.dp),
-                            )
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(
-                                "${quick.category.uppercase()} · ${quick.minutes} MIN",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(quick.title, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                quick.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (lead != null) {
-                                Text("Main exercise: ${lead.name}", style = MaterialTheme.typography.labelMedium)
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (builtPlan != null) TextButton(
-                                    onClick = { routinePreview = quick }, modifier = Modifier.heightIn(min = 48.dp),
-                                ) { Text("View exercises") }
-                                Spacer(Modifier.weight(1f))
-                                if (profile != null) IconButton(onClick = { onHideWorkout(quick, true) }, enabled = !busy,
-                                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Dislike ${quick.title}" }) {
-                                    RhythmIcon(RhythmSymbol.THUMB_DOWN, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            Button(
-                                onClick = { builtPlan?.let(onStartGuided) },
-                                enabled = builtPlan != null && !hasActiveDraft,
-                                shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                            ) {
-                                val label = when {
-                                    hasActiveDraft -> "Workout active"
-                                    profile?.health?.requiresCardiovascularClearance() == true -> "Clearance pending"
-                                    builtPlan == null -> "Needs different equipment or settings"
-                                    else -> "Start now"
-                                }
-                                Text(label, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
+                val built = rememberBuilt(builtSessions, quick.id) { buildSession(quick) }
+                GuidedWorkoutCard(
+                    quick = quick,
+                    built = built,
+                    profile = profile,
+                    reducedMotion = reducedMotion,
+                    hideEnabled = !busy,
+                    onOpen = { previewId = quick.id },
+                    onHide = { onHideWorkout(quick, true) },
+                )
             }
             if (hiddenList.isNotEmpty()) {
-                item(key = "hidden-title", contentType = "hidden-title") {
-                    Text("Hidden workouts", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
-                }
+                item(key = "hidden-title", contentType = "hidden-title") { SectionHeader("Hidden workouts") }
                 items(hiddenList, key = { "hidden-${it.id}" }, contentType = { "hidden" }) { quick ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                         Text(quick.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { onHideWorkout(quick, false) }, enabled = !busy,
-                            modifier = Modifier.heightIn(min = 48.dp)) { Text("Show again") }
+                            modifier = Modifier.heightIn(min = Space.xxl)) { Text("Show again") }
                     }
                 }
             }
         } else {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item(contentType = "filters") {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     Text("${CuratedExerciseLibrary.size} carefully selected exercises", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChipRow {
                         LibrarySection.entries.forEach { section ->
                             SelectionChip(selected = librarySection == section, onClick = { librarySection = section },
                                 label = { Text(section.label) })
@@ -380,7 +368,7 @@ internal fun LibraryScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ChipRow {
                         listOf(
                             null to "All",
                             Focus.LOWER_BODY.name to "Lower",
@@ -391,154 +379,264 @@ internal fun LibraryScreen(
                             Focus.MOBILITY.name to "Mobility",
                             Focus.CARDIO.name to "Cardio",
                         ).forEach { (key, title) ->
-                            SelectionChip(
-                                selected = selectedFocus == key,
-                                onClick = { selectedFocus = key },
-                                label = { Text(title) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            )
+                            SelectionChip(selected = selectedFocus == key, onClick = { selectedFocus = key },
+                                label = { Text(title) })
                         }
                     }
-
                 }
             }
 
-            if (tab != 2 && filteredCurated.isEmpty() && filteredExtended.isEmpty()) item {
-                Text("No matches. Try another section, muscle group, or search.",
-                    Modifier.padding(vertical = 18.dp), style = MaterialTheme.typography.bodyMedium)
-            }
-            if (tab == 2 && filteredCurated.isEmpty() && filteredExtended.isEmpty()) item {
-                Text("Star exercises to keep them here. Your weekly plan favors suitable favorites alongside other movements.",
-                    Modifier.padding(vertical = 18.dp), style = MaterialTheme.typography.bodyMedium)
-            }
-            items(filteredCurated, key = { "curated-${it.exercise.id}" }, contentType = { "curated" }) { m ->
-                val routine = remember(m.exercise.id) { requireNotNull(CoachCatalog.find(m.exercise.id)) }
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable {
-                            inspected = LibrarySheetEntry(
-                                id = m.exercise.id,
-                                name = m.exercise.name,
-                                subtitle = targetMusclesLabel(m.exercise),
-                                cues = routine.formChecklist.take(3),
-                            )
+            if (filteredCurated.isEmpty() && filteredExtended.isEmpty()) item(contentType = "empty") {
+                val filtering = searchQuery.isNotBlank() || selectedFocus != null ||
+                    librarySection != (if (tab == 2) LibrarySection.ALL else LibrarySection.EXERCISES)
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(
+                        if (tab == 2 && !filtering) "Star exercises to keep them here. Your weekly plan favors suitable favorites alongside other movements."
+                        else "No matches. Try another section, muscle group, or search.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (filtering) TextButton(
+                        onClick = {
+                            searchQuery = ""
+                            selectedFocus = null
+                            librarySection = if (tab == 2) LibrarySection.ALL else LibrarySection.EXERCISES
                         },
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shadowElevation = 1.dp,
-                ) {
-                    Row(
-                        Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AnimatedCoachThumbnail(
-                            exerciseId = m.exercise.id,
-                            exerciseName = m.exercise.name,
-                            reducedMotion = reducedMotion,
-                            animate = true,
-                            modifier = Modifier.size(66.dp),
-                        )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(m.exercise.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                targetMusclesLabel(m.exercise),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                "• ${routine.formChecklist.firstOrNull().orEmpty()}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        ExerciseStarButton(
-                            m.exercise.name, planningProfile.preferenceFor(m.exercise.id).starred,
-                            enabled = !busy && profile != null,
-                            onClick = { changeStar(m.exercise.id) },
-                        )
-                    }
+                        modifier = Modifier.heightIn(min = Space.xxl),
+                    ) { Text("Clear filters") }
                 }
             }
-
-            run {
-                items(filteredExtended, key = { "ext-${it.id}" }, contentType = { "extended" }) { ex ->
-                    val shortMuscle = ex.primaryMuscles.firstOrNull()?.replaceFirstChar { c -> c.uppercase() } ?: ex.category.replaceFirstChar { c -> c.uppercase() }
-                    val bullets = ex.steps
-                    val hasDemo = CoachCatalog.findExact(ex.id, ex.name) != null
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable {
-                                inspected = LibrarySheetEntry(
-                                    id = ex.id,
-                                    name = ex.name,
-                                    subtitle = "$shortMuscle · ${ex.equipment.replaceFirstChar { c -> c.uppercase() }}",
-                                    cues = bullets,
-                                    reference = true,
-                                )
-                            },
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        shadowElevation = 1.dp,
-                    ) {
-                        Row(
-                            Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (hasDemo) {
-                                AnimatedCoachThumbnail(
-                                    exerciseId = ex.id,
-                                    exerciseName = ex.name,
-                                    reducedMotion = reducedMotion,
-                                    animate = false,
-                                    modifier = Modifier.size(62.dp),
-                                )
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(ex.name, style = MaterialTheme.typography.titleMedium)
-                                if (ex.id !in CuratedExerciseLibrary.referenceIds) Text("Saved variation",
-                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    shortMuscle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                if (bullets.isNotEmpty()) Text(
-                                    bullets.first(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            ExerciseStarButton(
-                                ex.name, planningProfile.preferenceFor(ex.id).starred,
-                                enabled = !busy && profile != null,
-                                onClick = { changeStar(ex.id) },
-                            )
-                        }
-                    }
-                }
+            items(filteredCurated, key = { "curated-${it.exercise.id}" }, contentType = { "exercise" }) { m ->
+                val id = m.exercise.id
+                val suggestion = rememberBuilt(builtSuggestions, id) { buildSuggestion(id) }
+                val rx = suggestion?.value
+                ExerciseCard(
+                    id = id,
+                    name = m.exercise.name,
+                    metric = rx?.let(::setsLabel),
+                    muscles = musclesFor(m.exercise)?.primary?.joinToString { it.label } ?: targetMusclesLabel(m.exercise),
+                    effort = rx?.let { (profile ?: Profile()).effortFor(it) } ?: catalogEffort(id),
+                    note = null,
+                    starred = planningProfile.preferenceFor(id).starred,
+                    starEnabled = !busy && profile != null,
+                    reducedMotion = reducedMotion,
+                    onOpen = { inspectedId = id },
+                    onStar = { changeStar(id) },
+                )
+            }
+            items(filteredExtended, key = { "ext-${it.id}" }, contentType = { "exercise" }) { ex ->
+                ExerciseCard(
+                    id = ex.id,
+                    name = ex.name,
+                    metric = null,
+                    muscles = musclesFor(ex).primary.joinToString { it.label },
+                    effort = catalogEffort(ex.id),
+                    note = if (ex.id !in CuratedExerciseLibrary.referenceIds) "Saved variation" else catalogLabel(ex.equipment),
+                    starred = planningProfile.preferenceFor(ex.id).starred,
+                    starEnabled = !busy && profile != null,
+                    reducedMotion = reducedMotion,
+                    onOpen = { inspectedId = ex.id },
+                    onStar = { changeStar(ex.id) },
+                )
             }
         }
-        item(contentType = "spacer") { Spacer(Modifier.height(10.dp)) }
     }
 }
 
+/** Reads a background result, or null while it is still being worked out. */
+@Composable
+private fun <T> rememberBuilt(cache: ConcurrentHashMap<String, Built<T>>, id: String, build: () -> T?): Built<T>? =
+    key(cache, id) {
+        val result by produceState(cache[id]) {
+            if (value == null) value = withContext(Dispatchers.Default) { cache.getOrPut(id) { Built(build()) } }
+        }
+        result
+    }
+
+private fun setsLabel(rx: Prescription): String {
+    val unit = if (rx.exercise.targetUnit == TargetUnit.SECONDS) "sec" else "reps"
+    return "${rx.sets} × ${rx.target()} $unit"
+}
+
+/** Effort from the exercise's own rating, for when there is no personal prescription. */
+private fun catalogEffort(id: String): Int? = ExerciseDifficultyCatalog.find(id)?.let { effortLevel(it.base) }
+
+@Composable
+private fun ChipRow(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs), content = content)
+}
+
+/** Large picture on a soft tinted tile. Shows a book when there is no picture for the exercise. */
+@Composable
+private fun ExerciseTile(id: String?, name: String, reducedMotion: Boolean, modifier: Modifier) {
+    Box(
+        modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer).padding(Space.xs),
+        contentAlignment = Alignment.Center,
+    ) {
+        val videos by rememberVideoDemoCatalog()
+        if (id != null && (videos?.find(id) != null || CoachCatalog.findExact(id, name) != null)) {
+            RhythmIcon(RhythmSymbol.BOOK, Modifier.size(Space.xl))
+            AnimatedCoachThumbnail(id, name, reducedMotion, Modifier.fillMaxSize(), animate = false)
+        } else {
+            ExerciseThumbnail(id.orEmpty(), name, Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** Tile beside the details, or above them when the screen is narrow or the text is large. */
+@Composable
+private fun TiledCard(
+    tileId: String?,
+    tileName: String,
+    reducedMotion: Boolean,
+    onOpen: (() -> Unit)?,
+    details: @Composable ColumnScope.() -> Unit,
+) {
+    AppCard(onClick = onOpen) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 280.dp || LocalDensity.current.fontScale > 1.3f) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    ExerciseTile(tileId, tileName, reducedMotion, Modifier.fillMaxWidth().height(160.dp))
+                    details()
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
+                    ExerciseTile(tileId, tileName, reducedMotion, Modifier.width(104.dp).height(128.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs), content = details)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseCard(
+    id: String,
+    name: String,
+    metric: String?,
+    muscles: String,
+    effort: Int?,
+    note: String?,
+    starred: Boolean,
+    starEnabled: Boolean,
+    reducedMotion: Boolean,
+    onOpen: () -> Unit,
+    onStar: () -> Unit,
+) {
+    TiledCard(id, name, reducedMotion, onOpen) {
+        Text(name, style = MaterialTheme.typography.titleMedium)
+        if (metric != null) Text(metric, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        if (muscles.isNotBlank()) Text(muscles, style = MaterialTheme.typography.labelMedium)
+        if (note != null) Text(note, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (effort != null) EffortMeter(effort)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            ExerciseStarButton(name, starred, starEnabled, onStar)
+            Spacer(Modifier.weight(1f))
+            RhythmIcon(RhythmSymbol.NEXT, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun GuidedWorkoutCard(
+    quick: GuidedQuickWorkout,
+    built: Built<SessionPlan>?,
+    profile: Profile?,
+    reducedMotion: Boolean,
+    hideEnabled: Boolean,
+    onOpen: () -> Unit,
+    onHide: () -> Unit,
+) {
+    val plan = built?.value
+    val lead = plan?.heroExercise()?.exercise
+    TiledCard(lead?.id, lead?.name ?: quick.title, reducedMotion, onOpen.takeIf { plan != null }) {
+        Text(quick.title, style = MaterialTheme.typography.titleMedium)
+        Text("${plan?.overviewMinutes() ?: quick.minutes} min", style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.primary)
+        Text(quick.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (plan != null) {
+            val muscles = plan.muscles().primary.joinToString { it.label }
+            if (muscles.isNotBlank()) Text(muscles, style = MaterialTheme.typography.labelMedium)
+            plan.exercises.maxOfOrNull { (profile ?: Profile()).effortFor(it) }?.let { EffortMeter(it) }
+        } else {
+            Text(
+                when {
+                    built == null -> "Preparing your workout…"
+                    profile?.health?.requiresCardiovascularClearance() == true -> "Clearance pending"
+                    else -> "Needs different equipment or settings"
+                },
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (profile != null) {
+                val description = tr("Dislike ${quick.title}")
+                IconButton(onClick = onHide, enabled = hideEnabled,
+                    modifier = Modifier.size(Space.xxl).semantics { contentDescription = description }) {
+                    RhythmIcon(RhythmSymbol.THUMB_DOWN, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            if (plan != null) RhythmIcon(RhythmSymbol.NEXT, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun ExerciseHero(id: String, name: String, reducedMotion: Boolean) {
+    val videos by rememberVideoDemoCatalog()
+    if (videos?.find(id) != null || CoachCatalog.findExact(id, name) != null) {
+        AnimatedCoachCard(exerciseId = id, exerciseName = name, reducedMotion = reducedMotion)
+    } else {
+        val media by rememberMediaCatalog()
+        if (media?.find(id) != null) {
+            ExerciseVisual(exerciseId = id, exerciseName = name, autoPlay = !reducedMotion)
+        } else if (media != null) {
+            Text("Written guide", style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Three facts in a row: the personal prescription when there is one, otherwise what the catalog records. */
+@Composable
+private fun ExerciseFacts(item: LibrarySheetEntry, rx: Prescription?, profile: Profile) {
+    val facts = buildList {
+        if (rx != null) {
+            add(setsLabel(rx) to "Sets")
+            add("${(rx.plannedSeconds() + 59) / 60} min" to "Duration")
+            add("${profile.effortFor(rx)}/5" to "Effort")
+        } else {
+            item.reference?.let {
+                add(catalogLabel(it.equipment) to "Equipment")
+                add(it.level.replaceFirstChar(Char::uppercase) to "Level")
+            }
+            catalogEffort(item.id)?.let { add("$it/5" to "Effort") }
+        }
+    }
+    if (facts.isNotEmpty()) {
+        if (LocalDensity.current.fontScale > 1.3f) {
+            facts.forEach { (value, label) -> StatTile(value, label, Modifier.fillMaxWidth()) }
+        } else {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                facts.forEach { (value, label) -> StatTile(value, label, Modifier.weight(1f).fillMaxHeight()) }
+            }
+        }
+    }
+    if (rx != null) {
+        Text(loadLabel(rx.load, profile.unit), style = MaterialTheme.typography.titleMedium)
+        Text("${rx.restSeconds ?: profile.restSecondsFor(rx)} sec rest between sets", style = MaterialTheme.typography.bodySmall)
+        Text("Suggested from your settings", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 @Composable
 private fun ExerciseStarButton(name: String, starred: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val description = tr(if (starred) "Unstar $name" else "Star $name")
     FilledTonalIconToggleButton(checked = starred, enabled = enabled, onCheckedChange = { onClick() },
-        modifier = Modifier.size(48.dp).semantics {
-            contentDescription = if (starred) "Unstar $name" else "Star $name"
-        }) {
+        modifier = Modifier.size(Space.xxl).semantics { contentDescription = description }) {
         RhythmIcon(RhythmSymbol.STAR)
     }
 }

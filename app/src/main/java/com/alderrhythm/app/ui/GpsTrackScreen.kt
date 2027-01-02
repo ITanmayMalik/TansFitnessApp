@@ -29,11 +29,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -57,6 +56,7 @@ import com.alderrhythm.app.hasPreciseLocation
 import com.alderrhythm.app.liveProviders
 import com.alderrhythm.app.requestFastUpdates
 import com.alderrhythm.app.domain.*
+import com.alderrhythm.app.i18n.tr
 import kotlinx.coroutines.delay
 import java.util.UUID
 import kotlin.math.PI
@@ -247,17 +247,27 @@ internal fun GpsTrackScreen(
         }
     }
 
+    fun openGpsSettings() {
+        val intent = if (draft.status == GpsStatus.PERMISSION) {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        } else {
+            Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+        }
+        context.startActivity(intent)
+    }
+
     if (fullScreen) {
         Dialog(onDismissRequest = { fullScreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxSize()) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.safeDrawingPadding()) {
                     FlowRow(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.xs),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.xs),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         SectionBack("Track") { fullScreen = false }
+                        InfoPill(kind.label)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         TrackingMap(points, showMap, follow, Modifier.fillMaxSize(), interactive = true, motion = tracker.motion,
@@ -267,18 +277,34 @@ internal fun GpsTrackScreen(
                         FloatingRecenterButton(
                             visible = !follow || (!hasLocationPermission && livePosition == null),
                             onClick = ::recenter,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 42.dp),
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = Space.md, bottom = Space.xxl),
                         )
                     }
-                    Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(locationMessage ?: statusText, style = MaterialTheme.typography.bodyMedium)
-                        Button(
-                            onClick = ::toggleRecording, enabled = !busy && draft.status != GpsStatus.STARTING,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) { Text(gpsButtonLabel) }
-                        if (draft.startedAtMs > 0L) {
-                            FilledTonalButton(onClick = ::logWorkout, enabled = canLogWorkout,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Log workout") }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                        Column(
+                            Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.5f)
+                                .verticalScroll(rememberScrollState()).padding(Space.md),
+                            verticalArrangement = Arrangement.spacedBy(Space.xs),
+                        ) {
+                            GpsStatusRow(draft.status, locationMessage ?: statusText)
+                            if (draft.startedAtMs > 0L || recording) {
+                                GpsMetricRow(elapsedSec, distanceMeters)
+                            }
+                            PrimaryButton(gpsButtonLabel, onClick = ::toggleRecording,
+                                enabled = !busy && draft.status != GpsStatus.STARTING)
+                            if (draft.status == GpsStatus.PERMISSION || draft.status == GpsStatus.LOCATION_OFF) {
+                                GpsSettingsButton(draft.status, ::openGpsSettings)
+                            }
+                            if (draft.startedAtMs > 0L) {
+                                FilledTonalButton(
+                                    onClick = ::logWorkout,
+                                    enabled = canLogWorkout,
+                                    shape = MaterialTheme.shapes.small,
+                                    contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.sm),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl),
+                                ) { Text("Log workout") }
+                            }
                         }
                     }
                 }
@@ -298,104 +324,94 @@ internal fun GpsTrackScreen(
             FloatingRecenterButton(
                 visible = !follow || (!hasLocationPermission && livePosition == null),
                 onClick = ::recenter,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 42.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = Space.md, bottom = Space.xxl),
             )
         }
     }
     val controls: @Composable () -> Unit = {
         // Controls and status are below the map, outside the map attribution and gestures.
         Column(
-            Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.padding(Space.md),
+            verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             // Activity labels keep their natural width and wrap as whole buttons.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(GpsActivityKind.WALK, GpsActivityKind.BIKE, GpsActivityKind.CUSTOM).forEach { option ->
-                    SelectionChip(
-                        selected = kind == option,
-                        onClick = { tracker.select(option) },
-                        enabled = !recording && draft.startedAtMs == 0L,
-                        label = {
-                            Text(
-                                when (option) {
-                                    GpsActivityKind.BIKE -> "Bike"
-                                    GpsActivityKind.WALK -> "Walk"
-                                    else -> "Custom"
-                                },
-                            )
-                        },
-                        modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 48.dp),
-                    )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    listOf(GpsActivityKind.WALK, GpsActivityKind.BIKE, GpsActivityKind.CUSTOM).forEach { option ->
+                        SelectionChip(
+                            selected = kind == option,
+                            onClick = { tracker.select(option) },
+                            enabled = !recording && draft.startedAtMs == 0L,
+                            label = {
+                                Text(
+                                    when (option) {
+                                        GpsActivityKind.BIKE -> "Bike"
+                                        GpsActivityKind.WALK -> "Walk"
+                                        else -> "Custom"
+                                    },
+                                )
+                            },
+                            modifier = Modifier.widthIn(min = 80.dp).heightIn(min = Space.xxl),
+                        )
+                    }
                 }
-            }
                 FilledTonalIconButton(onClick = { fullScreen = true },
-                    modifier = Modifier.padding(start = 8.dp).size(48.dp).semantics { contentDescription = "Full-screen map" }) {
+                    modifier = Modifier.padding(start = Space.xs).size(Space.xxl).semantics { contentDescription = tr("Full-screen map") }) {
                     RhythmIcon(RhythmSymbol.EXPAND)
                 }
             }
 
             if (kind == GpsActivityKind.CUSTOM) OutlinedTextField(
                 draft.customTitle, tracker::setCustomTitle, modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small,
                 label = { Text("What are you doing?") }, placeholder = { Text("For example, hiking") },
                 enabled = !recording && draft.startedAtMs == 0L, singleLine = true,
             )
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                shadowElevation = 2.dp,
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(locationMessage ?: statusText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Elapsed time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(formatClock(elapsedSec), style = MaterialTheme.typography.headlineMedium)
-                        }
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                            Text("Distance", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("%.2f km".format(distanceMeters / 1000.0), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                        }
+            AppCard {
+                GpsStatusRow(draft.status, locationMessage ?: statusText)
+                GpsMetricRow(elapsedSec, distanceMeters)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                val paceSpeed = if (elapsedSec > 0 && distanceMeters > 0) {
+                    if (kind == GpsActivityKind.BIKE) {
+                        "%.1f km/h".format((distanceMeters / 1000.0) / (elapsedSec / 3600.0))
+                    } else {
+                        val minPerKm = (elapsedSec / 60.0) / (distanceMeters / 1000.0)
+                        "%.1f min/km".format(minPerKm)
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    val paceSpeed = if (elapsedSec > 0 && distanceMeters > 0) {
-                        if (kind == GpsActivityKind.BIKE) {
-                            "%.1f km/h".format((distanceMeters / 1000.0) / (elapsedSec / 3600.0))
-                        } else {
-                            val minPerKm = (elapsedSec / 60.0) / (distanceMeters / 1000.0)
-                            "%.1f min/km".format(minPerKm)
-                        }
-                    } else "Waiting for movement"
-                    Text(if (kind == GpsActivityKind.BIKE) "Speed: $paceSpeed" else "Pace: $paceSpeed", style = MaterialTheme.typography.labelLarge)
-                    Button(
-                        onClick = ::toggleRecording,
-                        enabled = !busy && draft.status != GpsStatus.STARTING,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) { Text(gpsButtonLabel, fontWeight = FontWeight.Bold) }
-                    if (draft.status == GpsStatus.PERMISSION || draft.status == GpsStatus.LOCATION_OFF) {
-                        OutlinedButton(
-                            onClick = {
-                                val intent = if (draft.status == GpsStatus.PERMISSION) {
-                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                                } else {
-                                    Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                                }
-                                context.startActivity(intent)
-                            },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) { Text(if (draft.status == GpsStatus.PERMISSION) "App settings" else "Location settings") }
-                    }
-                    if (draft.startedAtMs > 0L) {
-                        FilledTonalButton(onClick = ::logWorkout, enabled = canLogWorkout,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Log workout") }
-                    }
+                } else "Waiting for movement"
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(Space.xxs),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (kind == GpsActivityKind.BIKE) "Speed" else "Pace",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        paceSpeed,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
+                PrimaryButton(gpsButtonLabel, onClick = ::toggleRecording,
+                    enabled = !busy && draft.status != GpsStatus.STARTING)
+                if (draft.status == GpsStatus.PERMISSION || draft.status == GpsStatus.LOCATION_OFF) {
+                    GpsSettingsButton(draft.status, ::openGpsSettings)
+                }
+                if (draft.startedAtMs > 0L) {
+                    FilledTonalButton(
+                        onClick = ::logWorkout,
+                        enabled = canLogWorkout,
+                        shape = MaterialTheme.shapes.small,
+                        contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.sm),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl),
+                    ) { Text("Log workout") }
                 }
             }
-
-            Spacer(Modifier.height(10.dp))
         }
     }
 
@@ -423,6 +439,63 @@ internal fun trackMapHeightDp(screenHeightDp: Int) = (screenHeightDp * 0.38f).co
 private fun isMapboxToken(token: String) = token.matches(Regex("pk[.][A-Za-z0-9._-]+"))
 
 @Composable
+private fun GpsStatusRow(status: GpsStatus, message: String) {
+    val isError = status == GpsStatus.PERMISSION || status == GpsStatus.LOCATION_OFF || status == GpsStatus.UNAVAILABLE
+    val isActive = status == GpsStatus.RECORDING || status == GpsStatus.SAVED
+    val symbol = when {
+        isError || status == GpsStatus.RECORDING -> RhythmSymbol.PIN
+        status == GpsStatus.SAVED -> RhythmSymbol.CHECK
+        status == GpsStatus.PAUSED -> RhythmSymbol.CLOCK
+        else -> RhythmSymbol.CENTER
+    }
+    val tint = when {
+        isError -> MaterialTheme.colorScheme.error
+        isActive -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RhythmIcon(symbol, Modifier.size(Space.md), tint = tint)
+        Text(message, style = MaterialTheme.typography.bodySmall, color = tint, modifier = Modifier.weight(1f))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GpsMetricRow(elapsedSec: Int, distanceMeters: Double) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
+        maxItemsInEachRow = if (LocalConfiguration.current.fontScale > 1.3f) 1 else 2,
+    ) {
+        StatTile(
+            value = formatClock(elapsedSec),
+            label = "Elapsed time",
+            modifier = Modifier.weight(1f).widthIn(min = 128.dp),
+        )
+        StatTile(
+            value = "%.2f km".format(distanceMeters / 1000.0),
+            label = "Distance",
+            modifier = Modifier.weight(1f).widthIn(min = 128.dp),
+        )
+    }
+}
+
+@Composable
+private fun GpsSettingsButton(status: GpsStatus, onOpenSettings: () -> Unit) {
+    OutlinedButton(
+        onClick = onOpenSettings,
+        shape = MaterialTheme.shapes.small,
+        contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.sm),
+        modifier = Modifier.fillMaxWidth().heightIn(min = Space.xxl),
+    ) { Text(if (status == GpsStatus.PERMISSION) "App settings" else "Location settings") }
+}
+
+@Composable
 private fun FloatingRecenterButton(
     visible: Boolean,
     onClick: () -> Unit,
@@ -439,16 +512,16 @@ private fun FloatingRecenterButton(
             shape = RoundedCornerShape(50),
             color = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.primary,
-            shadowElevation = 6.dp,
+            shadowElevation = Space.xxs,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.heightIn(min = 42.dp).semantics { contentDescription = "Recenter map" },
+            modifier = Modifier.heightIn(min = Space.xxl).semantics { contentDescription = tr("Recenter map") },
         ) {
             Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.padding(horizontal = Space.md, vertical = Space.xs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.xs),
             ) {
-                RhythmIcon(RhythmSymbol.CENTER, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                RhythmIcon(RhythmSymbol.CENTER, Modifier.size(Space.lg), tint = MaterialTheme.colorScheme.primary)
                 Text(
                     "Recenter",
                     style = MaterialTheme.typography.labelLarge,
@@ -491,11 +564,10 @@ internal fun OfflineFadedRouteMap(
     interactive: Boolean = false,
     follow: Boolean = false,
 ) {
-    val dark = LocalIsDark.current
-    val bg = if (dark) Color(0xFF1A1A27) else Color(0xFFF3F4F8)
-    val grid = if (dark) Color(0xFF2B2A3E) else Color.White
-    val routeColor = PumpCoral
-    val pinOuter = if (dark) Color.White else PumpInk
+    val bg = MaterialTheme.colorScheme.surfaceContainer
+    val grid = MaterialTheme.colorScheme.surfaceContainerHighest
+    val routeColor = MaterialTheme.colorScheme.primary
+    val pinOuter = MaterialTheme.colorScheme.onSurface
 
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -503,7 +575,8 @@ internal fun OfflineFadedRouteMap(
         zoom = (zoom * scaleChange).coerceIn(1f, 12f)
         pan = if (zoom == 1f) Offset.Zero else pan + movement
     }
-    val canvasModifier = modifier.background(bg).clip(RoundedCornerShape(0.dp))
+    val canvasModifier = modifier.background(bg).clipToBounds()
+        .semantics { contentDescription = tr("Route map") }
         .then(if (interactive && !follow) Modifier.transformable(transform) else Modifier)
     Canvas(canvasModifier) {
         val w = size.width

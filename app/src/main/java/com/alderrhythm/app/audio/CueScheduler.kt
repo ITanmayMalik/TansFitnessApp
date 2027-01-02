@@ -46,6 +46,8 @@ internal class CueScheduler(private val timer: CueTimer, private val say: (Cue) 
 
     fun nextUp(name: String) = say(Cue("Next up: $name"))
 
+    fun switchSides() = say(Cue("Switch sides", urgent = true))
+
     fun setDone() {
         stopReps()
         say(Cue("Set done", urgent = true))
