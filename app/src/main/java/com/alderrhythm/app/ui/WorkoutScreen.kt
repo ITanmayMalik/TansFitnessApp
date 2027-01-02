@@ -1,5 +1,8 @@
 package com.alderrhythm.app.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.media.AudioManager
 import android.os.PowerManager
 import android.os.SystemClock
@@ -20,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -45,6 +49,7 @@ import com.alderrhythm.app.engine.sessionPhase
 import com.alderrhythm.app.engine.workSeconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 private const val GET_READY_SECONDS = 3
 private const val SWITCH_SIDES_SECONDS = 5
@@ -52,6 +57,40 @@ private const val SWITCH_SIDES_SECONDS = 5
 private const val AUTO_READY_SECONDS = 5
 /** Effort 1..5 on the log's 1..10 scale. Only a 5 counts as a struggle. */
 private val LOGGED_EFFORT = intArrayOf(2, 4, 6, 7, 9)
+
+/** Rep counting holds while the user is away from the player or a call is on. */
+internal fun repCountHeld(browsing: Boolean, audioMode: Int?): Boolean =
+    browsing || (audioMode != null && audioMode != AudioManager.MODE_NORMAL)
+
+/** New for every app process, so state restored after process death can be told from a rotation. */
+private val PROCESS_TOKEN = UUID.randomUUID().toString()
+
+/** What the player is following along with. It survives rotation, but not process death. */
+internal class Following(armedKey: String? = null, armedRested: Boolean = false, browsing: Boolean = true) {
+    /** The set that may follow a rest without another tap. */
+    var armedKey by mutableStateOf(armedKey)
+    /** Whether that rest has been seen running. */
+    var armedRested by mutableStateOf(armedRested)
+    /** True while the user is looking around rather than following along, so nothing is counted aloud. */
+    var browsing by mutableStateOf(browsing)
+
+    fun save(process: String = PROCESS_TOKEN): ArrayList<Any?> = arrayListOf(process, armedKey, armedRested, browsing)
+
+    companion object {
+        /** After process death everything waits for Start again. */
+        fun restore(saved: List<Any?>, process: String = PROCESS_TOKEN): Following =
+            if (saved[0] != process) Following()
+            else Following(saved[1] as String?, saved[2] as Boolean, saved[3] as Boolean)
+
+        val Saver: Saver<Following, Any> = Saver(save = { it.save() }, restore = { restore(it as List<Any?>) })
+    }
+}
+
+private tailrec fun Context.activity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
+}
 
 private fun cuePhase(exercise: Exercise): CuePhase = when (sessionPhase(exercise)) {
     SessionPhase.WARM_UP -> CuePhase.WARM_UP
@@ -170,8 +209,10 @@ internal fun WorkoutScreen(
     // A timed set runs only after a tap on Start. Nothing here is saved, so coming back never restarts the clock.
     val setKey = "$slot:$loggedCount:${rx.exercise.id}"
     var startKey by remember(w.id) { mutableStateOf<String?>(null) }
-    // True while the user is looking around rather than following along, so nothing is counted aloud.
-    var browsing by remember(w.id) { mutableStateOf(true) }
+    val following = rememberSaveable(w.id, saver = Following.Saver) { Following() }
+    var browsing by following::browsing
+    var armedKey by following::armedKey
+    var armedRested by following::armedRested
     var side by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id, rx.target()) { mutableIntStateOf(1) }
     var lead by rememberSaveable(w.id, slot, loggedCount, rx.exercise.id, rx.target()) {
         mutableIntStateOf(GET_READY_SECONDS)
@@ -197,9 +238,6 @@ internal fun WorkoutScreen(
     val overlayOpen = showSwap || showForm || showLoads || showOverview || showPreferences || showFeedback ||
         showAdjust || showHistory || showNote || editing >= 0
     val running = startKey == setKey && !overlayOpen && !paused
-    // The set that may follow a rest without another tap, and whether that rest has been seen running.
-    var armedKey by remember(w.id) { mutableStateOf<String?>(null) }
-    var armedRested by remember(w.id) { mutableStateOf(false) }
     // Opening anything over the player holds the clock until the user taps Resume.
     LaunchedEffect(overlayOpen) {
         if (overlayOpen) {
@@ -216,7 +254,8 @@ internal fun WorkoutScreen(
     // but nothing new starts. Screens are not redrawn while stopped, so the timers re-read this state.
     DisposableEffect(lifecycle, w.id) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
+            // A rotation also stops the screen, but the user has not left.
+            if (event == Lifecycle.Event.ON_STOP && context.activity()?.isChangingConfigurations != true) {
                 armedKey = null
                 starting = false
                 count = GET_READY_SECONDS
@@ -369,15 +408,30 @@ internal fun WorkoutScreen(
         val repSides = (rx.workSeconds() / (rx.target().coerceAtLeast(1) * 3)).coerceAtLeast(1)
         // After an earlier set, say what is starting so counting never begins out of the blue.
         val announceSet = w.sets.isNotEmpty()
+        // Screens are not redrawn while stopped, so this loop checks for itself, as the timed set does.
+        fun held(): Boolean {
+            if (!repCountHeld(browsing, audio?.mode)) return false
+            browsing = true
+            coach.stopReps()
+            return true
+        }
+        if (held()) return@LaunchedEffect
         if (announceSet) {
             // A rest that is just starting cancels this first.
             delay(800L)
+            if (held()) return@LaunchedEffect
             coach.announce("Set ${loggedCount + 1}, start")
         }
         repeat(repSides) { index ->
             val leadIn = if (index > 0 || announceSet) SWITCH_SIDES_SECONDS.toDouble() else CueScheduler.LEAD_IN_SECONDS
+            if (held()) return@LaunchedEffect
             coach.startReps(latestAmount, tempoSeconds, leadIn)
-            delay(((leadIn + latestAmount * tempoSeconds) * 1000).toLong())
+            var left = ((leadIn + latestAmount * tempoSeconds) * 1000).toLong()
+            while (left > 0) {
+                delay(minOf(left, 1_000L))
+                left -= 1_000L
+                if (held()) return@LaunchedEffect
+            }
         }
     }
     LaunchedEffect(amount) { if (countingReps) coach.updateRepTarget(amount) }

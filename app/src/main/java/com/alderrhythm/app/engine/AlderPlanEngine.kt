@@ -68,6 +68,32 @@ class AlderPlanEngine : PlanEngine {
             support(MovementRole.WARM_UP, Int.MAX_VALUE), support(MovementRole.COOL_DOWN, Int.MAX_VALUE))
     }
 
+    /**
+     * The rest-day session: one warm-up move and one stretch that are safe for the user's joints, each done once.
+     * Null when nothing suits.
+     */
+    internal fun restorativeSession(profile: Profile, history: List<Workout> = emptyList()): SessionPlan? {
+        if (profile.health.requiresCardiovascularClearance()) return null
+        val rated = profile.withWorkoutExerciseReactions(history)
+        fun support(role: MovementRole, usual: String, seconds: Pair<Int, Int>): Prescription? =
+            rotatingSupport(rated, true, history, role)
+                .minByOrNull {
+                    val id = it.movement.exercise.id
+                    when {
+                        rated.exerciseReaction(id) == ExerciseReaction.LESS -> 2
+                        id == usual -> 0
+                        else -> 1
+                    }
+                }
+                ?.let { prescribeTimedRole(it, seconds) }
+        val items = listOfNotNull(
+            support(MovementRole.WARM_UP, "arm-circles", 45 to 60),
+            support(MovementRole.COOL_DOWN, "cooldown-stretch", 60 to 120),
+        )
+        if (items.isEmpty()) return null
+        return SessionPlan(dayIndex = 0, title = RESTORATIVE_TITLE, minutes = 5, exercises = items, lighter = true)
+    }
+
     override fun weekly(profile: Profile, history: List<Workout>): WeeklyPlan {
         val health = profile.health
         if (health.requiresCardiovascularClearance()) {

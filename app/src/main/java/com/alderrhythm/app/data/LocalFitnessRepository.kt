@@ -39,7 +39,6 @@ import com.alderrhythm.app.engine.hasTrainingSets
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.HomeTraining
 import com.alderrhythm.app.engine.guidedQuickWorkouts
-import com.alderrhythm.app.engine.movements
 import com.alderrhythm.app.engine.requiresCardiovascularClearance
 import java.io.IOException
 import java.time.LocalDate
@@ -148,6 +147,8 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
                     } else {
                         val guided = guidedQuickWorkouts.firstOrNull { it.id == draft.plan.guidedId || it.title == draft.plan.title }
                         val refreshed = when {
+                            // A mobility session stays a mobility session, never day one of the plan.
+                            draft.plan.title == RESTORATIVE_TITLE -> engine.restorativeSession(profile, current.history)
                             draft.plan.customMuscles.isNotEmpty() -> engine.customWorkout(
                                 profile, draft.plan.customMuscles.mapNotNull(MuscleGroup::fromKey).toSet(),
                                 draft.plan.minutes, current.history, draft.checkIn,
@@ -254,25 +255,12 @@ class LocalFitnessRepository(context: Context, private val engine: AlderPlanEngi
         val current = records.snapshot().toFitnessState()
         check(current.draft == null) { "Finish the active workout before starting another." }
         val profile = checkNotNull(current.profile) { "Save your profile before starting a workout." }
-        check(!profile.health.requiresCardiovascularClearance())
-        val circles = movements.first { it.exercise.id == "arm-circles" }
-        val stretch = movements.first { it.exercise.id == "cooldown-stretch" }
-        val items = buildList {
-            if (circles.joints.none { it in profile.health.painfulJoints }) {
-                add(Prescription(circles.exercise, Load(), listOf(Load()), 1, 45, 60))
-            }
-            if (stretch.joints.none { it in profile.health.painfulJoints }) {
-                add(Prescription(stretch.exercise, Load(), listOf(Load()), 1, 60, 120))
-            }
-            check(isNotEmpty())
+        check(!profile.health.requiresCardiovascularClearance()) {
+            "Get clinician clearance before starting a workout, then update your profile."
         }
-        val plan = SessionPlan(
-            dayIndex = 0,
-            title = RESTORATIVE_TITLE,
-            minutes = 5,
-            exercises = items,
-            lighter = true,
-        )
+        val plan = checkNotNull(engine.restorativeSession(profile, current.history)) {
+            "No mobility move suits your joint settings today. Rest, or try a custom workout."
+        }
         Workout(UUID.randomUUID().toString(), System.currentTimeMillis(), plan, CheckIn()).also { putWorkout(it) }
     }
 

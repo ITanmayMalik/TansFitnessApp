@@ -6,6 +6,8 @@ import com.alderrhythm.app.domain.*
 import com.alderrhythm.app.engine.AlderPlanEngine
 import com.alderrhythm.app.engine.MuscleGroup
 import com.alderrhythm.app.engine.guidedQuickWorkouts
+import com.alderrhythm.app.engine.movements
+import com.alderrhythm.app.engine.swapPool
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -44,6 +46,35 @@ class LocalFitnessRepositoryTest {
     private suspend fun refuses(what: String, block: suspend () -> Unit) {
         val failed = try { block(); false } catch (_: IllegalStateException) { true } catch (_: IllegalArgumentException) { true }
         assertTrue("$what should be refused", failed)
+    }
+
+    @Test fun lightMobilityStartsWithAnyPainfulJoints() = runBlocking {
+        for (joints in listOf(setOf(Joint.SHOULDER), setOf(Joint.NECK, Joint.ANKLE), setOf(Joint.NECK, Joint.FOOT))) {
+            freshDatabase()
+            repo.saveProfile(profile.copy(health = HealthFlags(painfulJoints = joints)))
+            val plan = repo.startRestorativeSession().plan
+            assertEquals(RESTORATIVE_TITLE, plan.title)
+            assertTrue("$joints", plan.exercises.isNotEmpty() && plan.exercises.all { it.sets == 1 })
+            val unsafe = (movements + swapPool).filter { m -> m.joints.any { it in joints } }.map { it.exercise.id }
+            assertTrue("$joints", plan.exercises.none { it.exercise.id in unsafe })
+        }
+    }
+
+    @Test fun lightMobilityWithNothingSuitableSaysWhy() = runBlocking {
+        repo.saveProfile(profile.copy(health = HealthFlags(painfulJoints = Joint.entries.toSet())))
+        val failed = runCatching { repo.startRestorativeSession() }.exceptionOrNull()
+        assertTrue(failed?.message.orEmpty().contains("mobility"))
+        assertNull(state().draft)
+    }
+
+    @Test fun savingASettingKeepsAnOpenMobilitySession() = runBlocking {
+        repo.saveProfile(profile)
+        val started = repo.startRestorativeSession()
+        repo.saveProfile(state().profile!!.copy(health = HealthFlags(painfulJoints = setOf(Joint.SHOULDER))))
+        val draft = state().draft!!
+        assertEquals(started.id, draft.id)
+        assertEquals(RESTORATIVE_TITLE, draft.plan.title)
+        assertTrue(draft.plan.exercises.none { it.exercise.id == "arm-circles" })
     }
 
     @Test fun aWronglyLoggedSetCanBeCorrectedAndRemoved() = runBlocking {
