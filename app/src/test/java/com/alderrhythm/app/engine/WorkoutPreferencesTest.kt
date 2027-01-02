@@ -75,7 +75,8 @@ class WorkoutPreferencesTest {
                 assertTrue(label, main.size in 6..7)
                 assertTrue(label, main.none { it == SessionPhase.WARM_UP || it == SessionPhase.COOL_DOWN })
                 assertEquals(label, plan.exercises.size, plan.exercises.map { it.exercise.id }.toSet().size)
-                val seconds = plan.exercises.map { it.plannedSeconds() }
+                val seconds = plan.exercises.map { it.plannedSeconds() }.toMutableList()
+                seconds[seconds.lastIndex] -= plan.exercises.last().changeoverSeconds()
                 val total = seconds.sum().toDouble()
                 val split = listOf(seconds.take(warmUps).sum() / total, seconds.subList(warmUps, seconds.lastIndex).sum() / total, seconds.last() / total)
                 assertEquals("$label $split", WARM_UP_SHARE, split[0], 0.03)

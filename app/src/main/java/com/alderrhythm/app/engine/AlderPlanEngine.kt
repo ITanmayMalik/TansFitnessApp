@@ -306,7 +306,7 @@ class AlderPlanEngine : PlanEngine {
                     MovementRole.WARM_UP -> prescribeTimedRole(candidate, if (lighter) 30 to 45 else 45 to 60)
                     MovementRole.COOL_DOWN -> prescribeTimedRole(candidate, if (lighter) 20 to 30 else 25 to 35)
                     MovementRole.MAIN -> prescribe(adjusted, candidate, lighter)
-                }.withTimeOf(current).withPreferredLoad(adjusted).withPersonalSetup(profile)
+                }.withTimeOf(current).withPreferredLoad(adjusted).withPersonalSetup(profile).let(adjusted::withRest)
         }.sortedBy {
             kotlin.math.abs(adjusted.exerciseDifficulty(it) - currentDifficulty) -
                 if (adjusted.prefersExercise(it.exercise.id)) 0.5 else 0.0
@@ -327,8 +327,8 @@ class AlderPlanEngine : PlanEngine {
     /** A swap takes over the time planned for the exercise it replaces, so the workout keeps its length. */
     private fun Prescription.withTimeOf(current: Prescription): Prescription = when {
         exercise.focus == current.exercise.focus && exercise.focus !in strength && exercise.targetUnit == current.exercise.targetUnit ->
-            copy(sets = current.sets, minimum = current.minimum, maximum = current.maximum, restSeconds = current.restSeconds)
-        else -> copy(sets = if (exercise.focus in strength) minOf(sets, current.sets) else current.sets, restSeconds = current.restSeconds)
+            copy(sets = current.sets, minimum = current.minimum, maximum = current.maximum)
+        else -> copy(sets = if (exercise.focus in strength) minOf(sets, current.sets) else current.sets)
     }
 
     /** Builds a guided workout using the same load, health and training limits as the weekly plan. */
@@ -713,6 +713,9 @@ class AlderPlanEngine : PlanEngine {
     }
 }
 
+/** Weight stack assumed until the user enters their own: 10 lb steps up to 150 lb. */
+internal val defaultHomeGymStack: List<Int> = (1..15).map { WeightUnit.LB.toGrams(it * 10.0) }
+
 private fun availableLoads(movement: Movement, equipment: Equipment, constrained: Boolean): List<Load> {
     val all = when (movement.gear) {
         Gear.NONE -> listOf(Load())
@@ -724,7 +727,9 @@ private fun availableLoads(movement: Movement, equipment: Equipment, constrained
             val machine = requireNotNull(movement.machine)
             if (machine !in equipment.machines) emptyList()
             else if (machine == Machine.STATIONARY_BIKE) listOf(Load(LoadKind.MACHINE, machine = machine))
-            else equipment.machineLoads[machine].orEmpty().filter { it > 0 }.sorted()
+            else equipment.machineLoads[machine].orEmpty().filter { it > 0 }
+                .ifEmpty { if (machine == Machine.HOME_GYM) defaultHomeGymStack else emptyList() }
+                .sorted()
                 .map { Load(LoadKind.MACHINE, grams = it, machine = machine) }
         }
     }

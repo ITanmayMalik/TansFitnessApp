@@ -38,7 +38,7 @@ data class HealthFlags(
 enum class BandStrength { EXTRA_LIGHT, LIGHT, MEDIUM, HEAVY, EXTRA_HEAVY }
 
 @Serializable
-enum class Machine { CHEST_PRESS, SEATED_ROW, LEG_PRESS, STATIONARY_BIKE }
+enum class Machine { CHEST_PRESS, SEATED_ROW, LEG_PRESS, STATIONARY_BIKE, HOME_GYM }
 
 @Serializable
 data class WeightStock(val grams: Int, val quantity: Int)

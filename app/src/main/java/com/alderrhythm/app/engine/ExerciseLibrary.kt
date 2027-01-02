@@ -311,8 +311,357 @@ private val alternativeMovements = listOf(
         Joint.NECK, timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
 )
 
+private fun station(
+    id: String, name: String, focus: Focus, directions: String, vararg joints: Joint,
+    rank: Int = 1, beginner: Boolean = false, spinalBending: Boolean = false,
+) = movement(
+    id, name, focus,
+    if ("exhale" in directions || "Breathe out" in directions) directions else "$directions Breathe out on the effort.",
+    *joints, gear = Gear.MACHINE, machine = Machine.HOME_GYM,
+    beginnerFriendly = beginner, rank = rank, added = true, spinalBending = spinalBending,
+)
+
+/** Everything the photographed Marcy home gym can do: high pulley, press and butterfly arms, preacher pad, leg developer, low pulley. */
+internal val homeGymMovements: List<Movement> = listOf(
+    station("home-gym-rear-fly", "Single-arm high cable reverse fly", Focus.PULL,
+        "Stand side on to the high pulley in open space. Hold the rope in your far hand across your chest. Sweep your arm out to the side with a soft elbow, then return slowly. The target is per side.",
+        *lower, *upper, rank = 2),
+    station("home-gym-front-lunge", "Cable forward lunge", Focus.LOWER_BODY,
+        "Face the low pulley with the rope at chest height. Leave room to step forward clear of the frame. Bend both knees, then push through the front foot to step back. The target is per side.",
+        *lower, *upper, rank = 2),
+    station("home-gym-paused-leg-extension", "Paused leg extension", Focus.LOWER_BODY,
+        "Remove the preacher pad. Sit with shins behind the rollers. Straighten your knees just short of locking, pause for two counts and lower all the way with control.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE),
+    station("home-gym-alternating-leg-curl", "Alternating standing leg curl", Focus.LOWER_BODY,
+        "Remove the preacher pad. Face the leg developer and hold the frame. Curl one ankle against the roller and lower until the stack rests. Plant that foot before switching. One left and one right make one rep.",
+        *lower, *upper, rank = 2),
+    station("home-gym-lat-pulldown", "Wide-grip lat pulldown", Focus.PULL,
+        "Choose a load that keeps you seated. Clip the wide bar to the high pulley. Sit tall with feet flat, pull the bar to your upper chest as you exhale, then let it rise slowly. Never pull behind your neck.",
+        *upper, Joint.BACK, beginner = true),
+    station("home-gym-close-grip-pulldown", "Close-grip lat pulldown", Focus.PULL,
+        "Choose a load that keeps you seated. Clip the V handle to the high pulley. Sit tall, draw your elbows down to your sides until the handle nears your chest, then return slowly.",
+        *upper, Joint.BACK, beginner = true),
+    station("home-gym-underhand-pulldown", "Underhand lat pulldown", Focus.PULL,
+        "Choose a load that keeps you seated. Clip the short bar to the high pulley and hold it with your palms facing you. Keep your elbows close and pull to your collarbones, then let the bar rise with control.",
+        *upper, Joint.BACK),
+    station("home-gym-single-arm-pulldown", "Single-arm rope lat pulldown", Focus.PULL,
+        "Choose a load that keeps you seated. Hold one end of the rope on the high pulley. Sit tall and draw your elbow down toward your hip without leaning, then reach up slowly. The target is per side.",
+        *upper, Joint.BACK, rank = 2),
+    station("home-gym-scapular-pulldown", "Scapular pulldown", Focus.PULL,
+        "Choose a load that keeps you seated. Hold the wide bar on the high pulley with straight arms. Without bending your elbows, draw your shoulder blades down, pause briefly, then let them rise.",
+        *upper, Joint.BACK, beginner = true),
+    station("home-gym-straight-arm-pulldown", "Straight-arm cable pulldown", Focus.PULL,
+        "Stand facing the high pulley and hold the short bar with soft, straight elbows. Sweep the bar down to your thighs, then let it return to shoulder height slowly.",
+        *lower, *upper),
+    station("home-gym-face-pull", "Cable face pull", Focus.PULL,
+        "Clip the rope to the high pulley and stand in a split stance. Pull the rope toward your forehead with your elbows high, spread the ends, then return slowly.",
+        *lower, *upper, beginner = true),
+    station("home-gym-rope-pushdown", "Rope triceps pushdown", Focus.PUSH,
+        "Hold the rope on the high pulley with your elbows by your ribs. Straighten your arms and part the ends at the bottom, then bend them slowly.",
+        *lower, *upper, beginner = true),
+    station("home-gym-bar-pushdown", "Straight-bar triceps pushdown", Focus.PUSH,
+        "Hold the short bar on the high pulley with your palms down and elbows by your ribs. Press down until your arms are straight, then return with control.",
+        *lower, *upper, beginner = true),
+    station("home-gym-reverse-pushdown", "Reverse-grip triceps pushdown", Focus.PUSH,
+        "Use a light weight. Hold the short bar on the high pulley with your palms up, keep your elbows still, straighten your arms, then return slowly.",
+        *lower, *upper),
+    station("home-gym-overhead-extension", "Overhead rope triceps extension", Focus.PUSH,
+        "Face away from the high pulley with the rope behind your head and one foot forward. Check the space overhead, straighten your elbows forward and up, then bend them slowly.",
+        *lower, *upper, rank = 2),
+    station("home-gym-rope-crunch", "Kneeling rope crunch", Focus.CORE,
+        "Kneel on a mat facing the high pulley with the rope beside your head. Curl your ribs toward your hips as you exhale, then rise slowly without sitting back.",
+        *upper, Joint.BACK, Joint.HIP, Joint.KNEE, spinalBending = true, rank = 2),
+    station("home-gym-chest-press", "Seated machine chest press", Focus.PUSH,
+        "Lock the press arms for pressing. Sit against the back pad, hold the handles at chest height, press forward as you exhale, then return slowly without resting the stack.",
+        *upper, Joint.BACK, beginner = true),
+    station("home-gym-single-arm-chest-press", "Single-arm machine chest press", Focus.PUSH,
+        "Lock the press arms for pressing. Press one handle forward while both shoulders stay on the back pad, then return slowly. The target is per side.",
+        *upper, Joint.BACK, rank = 2),
+    station("home-gym-butterfly", "Seated butterfly", Focus.PUSH,
+        "Set the arms to butterfly. Sit against the back pad with your forearms on the foam pads, bring the pads together, then open only until level with your chest.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.NECK, Joint.BACK, beginner = true),
+    station("home-gym-single-arm-butterfly", "Single-arm butterfly", Focus.PUSH,
+        "Set the arms to butterfly. Bring one pad to the middle without turning your body, then open slowly to chest level. The target is per side.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.NECK, Joint.BACK, rank = 2),
+    station("home-gym-preacher-curl", "Cable preacher curl", Focus.PULL,
+        "Fit the preacher pad and clip the short bar to the low pulley. Rest your upper arms on the pad, curl up as you exhale, then lower slowly and stop before your elbows lock.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST, beginner = true),
+    station("home-gym-preacher-hammer-curl", "Cable preacher hammer curl", Focus.PULL,
+        "Fit the preacher pad and clip the rope to the low pulley. Keep your palms facing each other and upper arms on the pad, curl up, then lower slowly.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST, beginner = true),
+    station("home-gym-preacher-reverse-curl", "Cable preacher reverse curl", Focus.PULL,
+        "Fit the preacher pad and hold the short bar on the low pulley with your palms down. Use a light weight, keep your wrists flat, curl up and lower slowly.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST),
+    station("home-gym-single-arm-preacher-curl", "Single-arm cable preacher curl", Focus.PULL,
+        "Fit the preacher pad and hold one end of the rope on the low pulley. Rest that upper arm on the pad, curl up, then lower slowly. The target is per side.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST),
+    station("home-gym-leg-extension", "Seated leg extension", Focus.LOWER_BODY,
+        "Take the preacher pad off. Sit against the back pad with your shins behind the lower rollers, straighten your knees without snapping them, then lower slowly.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE, beginner = true),
+    station("home-gym-single-leg-extension", "Single-leg extension", Focus.LOWER_BODY,
+        "Take the preacher pad off and use a light weight. Hook one shin behind the lower roller, straighten that knee, then lower slowly. The target is per side.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE, rank = 2),
+    station("home-gym-leg-curl", "Standing leg curl", Focus.LOWER_BODY,
+        "Remove the preacher pad. Stand facing the leg developer and hold the frame. Put the back of one ankle on the lower roller, bend your knee to bring your heel up, then lower slowly. The target is per side.",
+        *lower, *upper, beginner = true),
+    station("home-gym-seated-row", "Seated close-grip cable row", Focus.PULL,
+        "Take the preacher pad off and clip the V handle to the low pulley. Sit tall on the floor with feet braced securely, pull to your stomach, then reach forward with control.",
+        *upper, *lower, beginner = true),
+    station("home-gym-wide-row", "Seated wide-grip cable row", Focus.PULL,
+        "Clip the wide bar to the low pulley and sit facing it on the floor with feet braced. Pull toward your lower chest with your elbows wide, then return slowly.",
+        *upper, *lower, rank = 2),
+    station("home-gym-underhand-row", "Seated underhand cable row", Focus.PULL,
+        "Clip the short bar to the low pulley and hold it with your palms up. Sit on the floor with feet braced, pull to your waist with your elbows close, then return slowly.",
+        *upper, *lower),
+    station("home-gym-high-row", "Seated rope high row", Focus.PULL,
+        "Clip the rope to the low pulley and sit on the floor with feet braced. Pull the ends toward your upper chest with your elbows high, squeeze your shoulder blades, then return.",
+        *upper, *lower, beginner = true),
+    station("home-gym-single-arm-row", "Single-arm standing cable row", Focus.PULL,
+        "Hold one end of the rope on the low pulley and stand in a split stance. Draw your elbow back without turning your body, then reach forward slowly. The target is per side.",
+        *lower, *upper, rank = 2),
+    station("home-gym-cable-curl", "Standing cable curl", Focus.PULL,
+        "If needed for clearance, fit the extension chain. Hold the short bar on the low pulley. Stand tall with your elbows by your ribs, curl up without leaning, then lower slowly.",
+        *lower, *upper, beginner = true),
+    station("home-gym-cable-hammer-curl", "Cable rope hammer curl", Focus.PULL,
+        "Hold the rope on the low pulley with your palms facing each other. Keep your elbows by your sides, curl up, then lower slowly.",
+        *lower, *upper, beginner = true),
+    station("home-gym-cable-reverse-curl", "Cable reverse curl", Focus.PULL,
+        "Hold the short bar on the low pulley with your palms down. Use a light weight, keep your wrists flat, curl up and lower slowly.",
+        *lower, *upper),
+    station("home-gym-wrist-curl", "Seated cable wrist curl", Focus.PULL,
+        "Sit facing the low pulley with your forearms on your thighs and palms up. Curl the short bar using only your wrists, then lower slowly.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST, Joint.BACK),
+    station("home-gym-upright-row", "Cable upright row", Focus.PULL,
+        "Hold the short bar on the low pulley with hands shoulder width apart. Lead with your elbows and stop at chest height, then lower slowly. Skip it if your shoulder pinches.",
+        *lower, *upper),
+    station("home-gym-front-raise", "Cable front raise", Focus.PUSH,
+        "Use a light weight on the low pulley. Stand tall facing it, raise the short bar to shoulder height with soft elbows, then lower slowly without leaning back.",
+        *lower, *upper),
+    station("home-gym-lateral-raise", "Single-arm cable lateral raise", Focus.PUSH,
+        "Stand side on to the low pulley, away from the wall, and hold one end of the rope in your far hand. Raise it to shoulder height, then lower slowly. The target is per side.",
+        *lower, *upper, rank = 2),
+    station("home-gym-cable-shrug", "Cable shrug", Focus.PULL,
+        "Hold the short bar on the low pulley with straight arms. Lift your shoulders straight up, pause, then lower them slowly.",
+        *lower, *upper, beginner = true),
+    station("home-gym-cable-rdl", "Cable Romanian deadlift", Focus.LOWER_BODY,
+        "If needed for clearance, fit the extension chain. Hold the short bar on the low pulley. Push your hips back with soft knees and a flat back, then squeeze your glutes to stand.",
+        *lower, *upper, rank = 2),
+    station("home-gym-pull-through", "Cable pull-through", Focus.LOWER_BODY,
+        "Stand facing away from the low pulley with the rope between your legs. Push your hips back with a flat back, then drive them forward to stand tall.",
+        *lower, *upper, rank = 2),
+    station("home-gym-cable-squat", "Cable squat", Focus.LOWER_BODY,
+        "Stand facing the low pulley holding the short bar at your waist. Sit your hips back and down with your heels flat, then stand as you exhale.",
+        *lower, *upper, beginner = true),
+    station("home-gym-cable-calf-raise", "Cable calf raise", Focus.LOWER_BODY,
+        "Hold the short bar on the low pulley against your thighs. Rise onto the balls of your feet, pause, then lower your heels slowly.",
+        *lower, *upper, beginner = true),
+    station("home-gym-pallof-press", "Cable Pallof press", Focus.CORE,
+        "Stand side on to the low pulley, away from the wall, with the rope at your chest. Press straight out, keep breathing without turning, then bring it back. The target is per side.",
+        *lower, *upper, beginner = true),
+    station("home-gym-wood-chop", "Cable wood chop", Focus.CORE,
+        "Stand side on to the low pulley, away from the wall, and hold the rope with both hands. Pivot your feet and turn your hips and chest together to lift it across your body toward the far shoulder, then return slowly. The target is per side.",
+        *lower, *upper, spinalBending = true, rank = 2),
+    station("home-gym-paused-press", "Paused machine chest press", Focus.PUSH,
+        "Lock both press arms. Sit against the pad and press the handles forward from chest height. Pause for two counts with soft elbows, then return slowly.",
+        *upper, Joint.BACK, rank = 2),
+    station("home-gym-butterfly-squeeze", "Butterfly squeeze", Focus.PUSH,
+        "Select butterfly mode and sit tall. Bring the forearm pads together, hold for two counts as you breathe, then open slowly to chest level.",
+        Joint.NECK, Joint.SHOULDER, Joint.ELBOW, Joint.BACK),
+    station("home-gym-preacher-neutral-curl", "V handle preacher curl", Focus.PULL,
+        "Secure the preacher pad and clip the V handle to the low pulley. Rest both upper arms on the pad, palms facing in. Curl up and lower just short of straight elbows.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST),
+    station("home-gym-preacher-close-curl", "Close-grip slow preacher curl", Focus.PULL,
+        "Lock the preacher pad and clip the short bar to the low pulley. Rest your arms on the pad with palms up and hands close. Curl up and lower for three counts.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST),
+    station("home-gym-leg-squeeze", "Short arc leg extension", Focus.LOWER_BODY,
+        "Remove the preacher pad and sit with shins behind the leg rollers. Straighten both knees just short of lockout. Lower a little, lift and pause. Lower fully after the set.",
+        Joint.HIP, Joint.KNEE, Joint.ANKLE),
+    station("home-gym-slow-leg-curl", "Slow standing leg curl", Focus.LOWER_BODY,
+        "Remove the preacher pad. Face the leg developer and hold the frame. Curl one ankle against the roller, pause and lower for three counts. The target is per side.",
+        *lower, *upper),
+    station("home-gym-high-curl", "High cable biceps curl", Focus.PULL,
+        "Clip the short bar to the high pulley. Face it and step back with palms up. Keep upper arms raised and bend your elbows toward your forehead. Stop well clear of your face and return slowly.",
+        *lower, *upper),
+    station("home-gym-reverse-wrist-curl", "Seated reverse wrist curl", Focus.PULL,
+        "Sit facing the low pulley. Hold the short bar palms down, forearms resting on your thighs. Lift your knuckles a little, then lower slowly. Use a light setting.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST, Joint.BACK),
+    station("home-gym-front-squat", "Cable front squat", Focus.LOWER_BODY,
+        "Face the low pulley with the rope ends at your shoulders. Keep your heels planted, bend your hips and knees together and push the floor away to stand.",
+        *lower, *upper, rank = 2),
+    station("home-gym-split-squat", "Cable split squat", Focus.LOWER_BODY,
+        "Face the low pulley with the rope at your chest. Step one foot back. Keep your feet in place and bend both knees a little. Press through your front foot to stand. The target is per side.",
+        *lower, *upper, rank = 2),
+    station("home-gym-side-lunge", "Cable side lunge", Focus.LOWER_BODY,
+        "Face the low pulley with room on both sides. Hold the rope at your chest. Step wide and sit back over that foot, keeping the other leg long. Push back to center. The target is per side.",
+        *lower, *upper, rank = 2),
+    station("home-gym-side-bend", "Cable side bend", Focus.CORE,
+        "Stand side on to the low pulley in open space. Hold the rope with your near hand, arm long. Let your ribs tip slightly toward the pulley and return upright without twisting. The target is per side.",
+        *lower, *upper, spinalBending = true, rank = 2),
+    station("home-gym-seated-crunch", "Seated cable crunch", Focus.CORE,
+        "Clip the rope to the high pulley. Sit facing away with feet flat and rope ends beside your shoulders. Breathe out and curl your ribs toward your hips. Rise slowly without pulling on your neck.",
+        *upper, Joint.BACK, Joint.HIP, spinalBending = true, rank = 2),
+    station("home-gym-high-chop", "High to low cable chop", Focus.CORE,
+        "Stand side on to the high pulley with plenty of room. Hold the rope near your shoulder. Pivot your feet and turn your hips and chest together to draw it toward the opposite hip. Return slowly. The target is per side.",
+        *lower, *upper, spinalBending = true, rank = 2),
+)
+
+internal val mobilityDrills = listOf(
+    movement("warm-neck", "Seated chin nods", Focus.MOBILITY,
+        "Sit tall and look ahead. Make a tiny yes motion with your chin and return to level. Keep your shoulders still.",
+        Joint.NECK,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-neck", "Gentle neck release", Focus.MOBILITY,
+        "Sit tall with arms loose. Let one ear drift a little toward that shoulder. Breathe slowly and switch halfway without pulling on your head.",
+        Joint.NECK,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-traps", "Seated shoulder lifts", Focus.MOBILITY,
+        "Sit tall with arms hanging loosely. Lift both shoulders a little as you breathe out and lower them as you breathe in.",
+        Joint.NECK, Joint.SHOULDER,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-traps", "Shoulder drop breathing", Focus.MOBILITY,
+        "Sit with hands resting on your thighs. Breathe out slowly and let your shoulders settle away from your ears. Keep your chin level.",
+        Joint.NECK, Joint.SHOULDER,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-obliques", "Seated side braces", Focus.MOBILITY,
+        "Sit tall with feet flat. Press one forearm gently against the outside of that thigh and resist leaning. Release and alternate sides.",
+        Joint.BACK, Joint.SHOULDER, Joint.ELBOW, Joint.HIP,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-obliques", "Side rib breathing", Focus.MOBILITY,
+        "Sit upright and place your hands on either side of your lower ribs. Breathe into your hands, then let your ribs settle inward slowly.",
+        Joint.BACK, Joint.SHOULDER, Joint.ELBOW, Joint.HIP,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-lower-back", "Hip hinge practice", Focus.MOBILITY,
+        "Stand with hands on hips and soft knees. Move your hips back a little with a long spine, then stand tall. Keep your feet still.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-lower-back", "Supported back release", Focus.MOBILITY,
+        "Sit on a firm chair with your feet apart. Tip forward from your hips and rest your forearms on your thighs. Keep your back long and breathe slowly.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.SHOULDER, Joint.ELBOW,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-abductors", "Side toe taps", Focus.MOBILITY,
+        "Stand tall with soft knees. Slide one foot out to the side, tap the floor and return. Alternate feet with hips level.",
+        *lower,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-abductors", "Seated outer hip stretch", Focus.MOBILITY,
+        "Sit tall on a firm chair. Cross one thigh over the other if comfortable and bring the top knee gently toward the opposite shoulder. Keep your hips on the chair and switch halfway.",
+        *lower, Joint.SHOULDER, Joint.ELBOW,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-chest", "Chest sweeps", Focus.MOBILITY,
+        "Stand with arms open below shoulder height. Sweep your hands together in front of your chest, then open gently.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.NECK,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-chest", "Low chest opener", Focus.MOBILITY,
+        "Stand tall with palms forward. Reach both hands slightly behind your hips and breathe slowly with your shoulders down.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.NECK,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-back", "Elbow pulls", Focus.MOBILITY,
+        "Stand tall and reach forward. Pull your elbows back beside your ribs, squeeze your shoulder blades and reach again.",
+        Joint.NECK, Joint.SHOULDER, Joint.ELBOW,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-back", "Upper back reach", Focus.MOBILITY,
+        "Stand with hands together at chest height. Reach forward until your shoulder blades spread. Keep your head level and breathe.",
+        Joint.NECK, Joint.SHOULDER, Joint.ELBOW,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-lats", "Overhead elbow draws", Focus.MOBILITY,
+        "Stand with arms raised comfortably. Draw your elbows down to your sides, then reach up again without arching your back.",
+        Joint.NECK, Joint.SHOULDER, Joint.ELBOW, Joint.BACK,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-lats", "Seated lat reach", Focus.MOBILITY,
+        "Sit on a firm chair with feet planted. Tip forward from your hips and reach both arms forward beside your ears. Keep your spine long.",
+        Joint.NECK, Joint.SHOULDER, Joint.ELBOW, Joint.BACK,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-shoulders", "Bent arm raises", Focus.MOBILITY,
+        "Stand with elbows bent and hands in front. Lift your elbows out to the sides below shoulder height and lower slowly.",
+        Joint.NECK, Joint.SHOULDER, Joint.ELBOW,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-shoulders", "Shoulder cradle", Focus.MOBILITY,
+        "Stand tall. Rest one hand on the opposite shoulder and support that elbow with your free hand. Let the elbow settle inward. Switch halfway.",
+        Joint.NECK, Joint.SHOULDER, Joint.ELBOW,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-biceps", "Palm turn curls", Focus.MOBILITY,
+        "Stand with arms down. Turn your palms up as you bend both elbows, then turn them in as you lower.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-biceps", "Open palm stretch", Focus.MOBILITY,
+        "Stand with arms low and slightly out to the sides. Turn your palms forward and gently draw your fingertips back. Keep your elbows soft.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.WRIST,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-triceps", "Elbow kickbacks", Focus.MOBILITY,
+        "Stand with soft knees and tip forward a little from your hips. Keep elbows by your ribs as you straighten and bend both arms.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.BACK, Joint.HIP, Joint.KNEE,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-triceps", "Bent elbow stretch", Focus.MOBILITY,
+        "Stand tall and lift one elbow toward the ceiling. Let that hand rest behind your head. Keep your ribs down and switch halfway.",
+        Joint.SHOULDER, Joint.ELBOW, Joint.BACK, Joint.NECK,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-wrists", "Seated wrist waves", Focus.MOBILITY,
+        "Sit with forearms on your thighs, palms down and hands free. Slowly lift and lower your hands from the wrists.",
+        Joint.ELBOW, Joint.WRIST, Joint.SHOULDER,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-wrists", "Forearm release", Focus.MOBILITY,
+        "Sit with forearms resting on your thighs. Let your hands hang past your knees, palms down. Relax your fingers and breathe out slowly.",
+        Joint.ELBOW, Joint.WRIST, Joint.SHOULDER,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-core", "Seated thigh presses", Focus.MOBILITY,
+        "Sit tall with both hands on your thighs. Breathe out and press down gently as you brace your middle. Release as you breathe in.",
+        Joint.BACK, Joint.HIP, Joint.ELBOW, Joint.SHOULDER, Joint.WRIST,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-core", "Seated belly breathing", Focus.MOBILITY,
+        "Sit upright with both hands on your belly. Feel your belly expand as you breathe in. Slowly breathe out and let your middle soften.",
+        Joint.BACK, Joint.HIP, Joint.ELBOW, Joint.SHOULDER, Joint.WRIST,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-glutes", "Seated hip hinges", Focus.MOBILITY,
+        "Sit near the front of a firm chair, feet flat. Tip forward from your hips with a long back, then squeeze your seat to sit tall.",
+        Joint.BACK, Joint.HIP, Joint.KNEE,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-glutes", "Seated glute stretch", Focus.MOBILITY,
+        "Sit tall on a firm chair. Rest one ankle across the other thigh and lean forward slightly from your hips. Leave your knee relaxed. Switch halfway.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-quads", "Seated knee extensions", Focus.MOBILITY,
+        "Sit back in a firm chair. Slowly straighten one knee, lower your foot and alternate legs without kicking.",
+        Joint.HIP, Joint.KNEE,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-quads", "Standing thigh stretch", Focus.MOBILITY,
+        "Hold a sturdy counter. Bend one knee and take that ankle with your free hand. Keep knees close and hips still. Switch halfway.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, Joint.SHOULDER, Joint.WRIST, Joint.ELBOW,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-hamstrings", "Standing heel curls", Focus.MOBILITY,
+        "Hold a sturdy counter and stand tall. Bring one heel toward your seat, lower slowly and alternate legs.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, Joint.SHOULDER, Joint.WRIST, Joint.ELBOW,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-hamstrings", "Seated heel stretch", Focus.MOBILITY,
+        "Sit near the front of a firm chair. Slide one heel forward with toes up. Tip forward at your hips until the back of your thigh feels a light stretch. Switch halfway.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-hips", "Step back taps", Focus.MOBILITY,
+        "Stand tall and hold a counter. Tap one foot behind you without leaning forward, return and alternate feet.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, Joint.SHOULDER, Joint.WRIST, Joint.ELBOW,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-hips", "Split stance hip stretch", Focus.MOBILITY,
+        "Hold a counter and step one foot back, heel lifted. Soften your front knee and gently tuck your hips until you feel the front of the back hip. Switch halfway.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, Joint.SHOULDER, Joint.WRIST, Joint.ELBOW,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-adductors", "Side weight shifts", Focus.MOBILITY,
+        "Stand with feet wider than hips. Bend one knee a little as you shift toward it. Return to center and alternate sides.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-adductors", "Wide seated hip stretch", Focus.MOBILITY,
+        "Sit on a firm chair with knees wide and feet flat under them. Lean forward slightly from your hips and breathe slowly. Let your knees stay open.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+    movement("warm-calves", "Seated heel lifts", Focus.MOBILITY,
+        "Sit tall with feet flat under your knees. Keep the balls of both feet down, lift both heels and slowly lower.",
+        Joint.KNEE, Joint.ANKLE, Joint.FOOT,
+        timed = true, role = MovementRole.WARM_UP, beginnerFriendly = true),
+    movement("cool-calves", "Bent knee calf stretch", Focus.MOBILITY,
+        "Hold a counter with one foot behind you. Keep both heels down and bend both knees a little until you feel the lower calf stretch. Switch halfway.",
+        Joint.BACK, Joint.HIP, Joint.KNEE, Joint.ANKLE, Joint.FOOT, Joint.SHOULDER, Joint.WRIST, Joint.ELBOW,
+        timed = true, role = MovementRole.COOL_DOWN, beginnerFriendly = true),
+)
+
 internal val movements: List<Movement> =
-    baseMovements + progressiveMovements + activeDrills + targetedMovements + alternativeMovements
+    baseMovements + progressiveMovements + activeDrills + targetedMovements + alternativeMovements + homeGymMovements + mobilityDrills
 
 /** Extra curated cool-down stretches reused from the 200-movement catalog so longer sessions get 2 cool-downs. */
 internal val extraCoolDownMovements: List<Movement> = listOf(
@@ -509,6 +858,43 @@ internal fun sessionPhase(exercise: Exercise): SessionPhase = when (plannableMov
 }
 
 internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id) {
+    "warm-neck", "cool-neck" -> "Neck"
+    "warm-traps", "cool-traps" -> "Traps & Shoulders"
+    "warm-obliques", "cool-obliques" -> "Obliques & Core"
+    "warm-lower-back", "cool-lower-back" -> "Lower Back & Hips"
+    "warm-abductors", "cool-abductors" -> "Outer Hips & Glutes"
+    "home-gym-rear-fly" -> "Rear Shoulders & Upper Back"
+    "home-gym-front-lunge" -> "Quads, Glutes & Hips"
+    "home-gym-paused-leg-extension" -> "Quads"
+    "home-gym-alternating-leg-curl" -> "Hamstrings"
+    "warm-chest", "cool-chest" -> "Chest & Shoulders"
+    "warm-back", "cool-back" -> "Upper Back & Shoulders"
+    "warm-lats", "cool-lats" -> "Lats & Shoulders"
+    "warm-shoulders", "cool-shoulders" -> "Shoulders & Upper Back"
+    "warm-biceps", "cool-biceps" -> "Biceps & Forearms"
+    "warm-triceps", "cool-triceps" -> "Triceps & Shoulders"
+    "warm-wrists", "cool-wrists" -> "Forearms & Wrists"
+    "warm-core", "cool-core" -> "Core & Stability"
+    "warm-glutes", "cool-glutes" -> "Glutes & Hips"
+    "warm-quads", "cool-quads" -> "Quads & Knees"
+    "warm-hamstrings", "cool-hamstrings" -> "Hamstrings & Hips"
+    "warm-hips", "cool-hips" -> "Hip Flexors & Glutes"
+    "warm-adductors", "cool-adductors" -> "Inner Thighs & Hips"
+    "warm-calves", "cool-calves" -> "Calves & Ankles"
+    "home-gym-paused-press" -> "Chest, Shoulders & Arms"
+    "home-gym-butterfly-squeeze" -> "Chest & Shoulders"
+    "home-gym-preacher-neutral-curl" -> "Biceps & Forearms"
+    "home-gym-preacher-close-curl" -> "Biceps & Forearms"
+    "home-gym-leg-squeeze" -> "Quads"
+    "home-gym-slow-leg-curl" -> "Hamstrings"
+    "home-gym-high-curl" -> "Biceps & Forearms"
+    "home-gym-reverse-wrist-curl" -> "Forearms & Wrists"
+    "home-gym-front-squat" -> "Glutes, Quads & Hips"
+    "home-gym-split-squat" -> "Quads, Glutes & Hips"
+    "home-gym-side-lunge" -> "Inner Thighs, Glutes & Quads"
+    "home-gym-side-bend" -> "Core & Obliques"
+    "home-gym-seated-crunch" -> "Core & Stability"
+    "home-gym-high-chop" -> "Core & Obliques"
     "warmup-march" -> "Hips, Knees & Circulation"
     "arm-circles" -> "Shoulders & Upper Back"
     "goblet-stand", "dumbbell-stand", "chair-stand", "reverse-lunge" -> "Glutes, Quads & Hips"
@@ -540,6 +926,19 @@ internal fun targetMusclesLabel(exercise: Exercise): String = when (exercise.id)
     "Tricep_Dumbbell_Kickback", "Kettlebell_Overhead_Triceps_Extension" -> "Triceps"
     "Concentration_Curls", "Zottman_Curl", "Reverse_Barbell_Curl" -> "Biceps & Forearms"
     "Calf_Raises_-_With_Bands", "toe-raise" -> "Calves & Ankles"
+    "home-gym-lat-pulldown", "home-gym-close-grip-pulldown", "home-gym-underhand-pulldown", "home-gym-single-arm-pulldown", "home-gym-straight-arm-pulldown" ->
+        "Lats & Upper Back"
+    "home-gym-scapular-pulldown", "home-gym-seated-row", "home-gym-wide-row", "home-gym-underhand-row", "home-gym-high-row", "home-gym-single-arm-row", "home-gym-face-pull" -> "Upper Back & Posture"
+    "home-gym-rope-pushdown", "home-gym-bar-pushdown", "home-gym-reverse-pushdown", "home-gym-overhead-extension" -> "Triceps"
+    "home-gym-chest-press", "home-gym-single-arm-chest-press", "home-gym-butterfly", "home-gym-single-arm-butterfly" -> "Chest, Shoulders & Arms"
+    "home-gym-preacher-curl", "home-gym-preacher-hammer-curl", "home-gym-preacher-reverse-curl", "home-gym-single-arm-preacher-curl", "home-gym-cable-curl", "home-gym-cable-hammer-curl", "home-gym-cable-reverse-curl", "home-gym-wrist-curl" -> "Biceps & Forearms"
+    "home-gym-upright-row", "home-gym-front-raise", "home-gym-lateral-raise", "home-gym-cable-shrug" -> "Shoulders & Upper Back"
+    "home-gym-leg-extension", "home-gym-single-leg-extension" -> "Quads"
+    "home-gym-leg-curl" -> "Hamstrings"
+    "home-gym-cable-rdl", "home-gym-pull-through" -> "Glutes, Hamstrings & Hips"
+    "home-gym-cable-squat" -> "Glutes, Quads & Hips"
+    "home-gym-cable-calf-raise" -> "Calves & Ankles"
+    "home-gym-rope-crunch", "home-gym-pallof-press", "home-gym-wood-chop" -> "Core & Stability"
     else -> when (exercise.focus) {
         Focus.LOWER_BODY -> "Glutes, Quads & Hips"
         Focus.PUSH -> "Chest, Shoulders & Arms"

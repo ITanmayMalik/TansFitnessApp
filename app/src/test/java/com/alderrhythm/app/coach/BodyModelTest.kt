@@ -28,7 +28,22 @@ class BodyModelTest {
                 assertEquals("foot L $where", BodyModel.FOOT, pose.ankleL.distanceTo(pose.footL), 1e-4f)
             }
             val mid = pose.shoulderL.lerp(pose.shoulderR, 0.5f)
-            assertEquals("torso $where", BodyModel.TORSO, mid.distanceTo(pose.pelvis), 1e-4f)
+            // The shoulder girdle slides relative to the spine during shrugs and scapular pulls.
+            val spineTop = Vec2(mid.x, mid.y + pose.shoulderElevation)
+            assertEquals("torso $where", BodyModel.TORSO, spineTop.distanceTo(pose.pelvis), 1e-4f)
+        }
+    }
+
+    @Test
+    fun shouldersMoveIndependentlyOfHeadAndPelvis() {
+        for ((id, direction) in mapOf("home-gym-cable-shrug" to -1, "warm-traps" to -1,
+            "home-gym-scapular-pulldown" to 1, "cool-traps" to 1)) {
+            val routine = requireNotNull(CoachCatalog.find(id))
+            val start = CoachCatalog.sample(routine, 0f).pose
+            val end = CoachCatalog.sample(routine, .5f).pose
+            assertTrue(id, (end.shoulderL.y - start.shoulderL.y) * direction > .015f)
+            assertTrue(id, start.head.distanceTo(end.head) < .002f)
+            assertEquals(id, start.pelvis, end.pelvis)
         }
     }
 

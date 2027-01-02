@@ -1165,7 +1165,8 @@ internal object CoachCatalog {
         ),
     )
 
-    private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines() + activeDrillRoutines() + targetedRoutines() + alternativeRoutines()
+    private val routines: List<CoachRoutine> = baseRoutines + progressiveRoutines() + activeDrillRoutines() +
+        targetedRoutines() + alternativeRoutines() + homeGymRoutines() + mobilityRoutines()
 
     private val referenceRoutines = referenceCoachRoutines() + extendedBodyweightRoutines() + referenceEquipmentRoutines() + referenceHangingRoutines() + referencePushupRoutines() + referenceCardioRoutines() + curatedCompletionRoutines()
     private val byId = (routines + referenceRoutines).associateBy { it.exerciseId }
@@ -1180,6 +1181,26 @@ internal object CoachCatalog {
         val id = routine.exerciseId.lowercase()
         val title = routine.title.lowercase()
         return when {
+            id.startsWith("home-gym-") -> homeGymTargetZone(id)
+            id == "warm-neck" || id == "cool-neck" -> TargetZone.UPPER_BACK
+            id == "warm-traps" || id == "cool-traps" -> TargetZone.UPPER_BACK
+            id == "warm-obliques" || id == "cool-obliques" -> TargetZone.CORE_PELVIS
+            id == "warm-lower-back" || id == "cool-lower-back" -> TargetZone.CORE_PELVIS
+            id == "warm-abductors" || id == "cool-abductors" -> TargetZone.GLUTES_LEGS
+            id == "warm-chest" || id == "cool-chest" -> TargetZone.CHEST_ARMS
+            id == "warm-back" || id == "cool-back" -> TargetZone.UPPER_BACK
+            id == "warm-lats" || id == "cool-lats" -> TargetZone.UPPER_BACK
+            id == "warm-shoulders" || id == "cool-shoulders" -> TargetZone.SHOULDERS
+            id == "warm-biceps" || id == "cool-biceps" -> TargetZone.CHEST_ARMS
+            id == "warm-triceps" || id == "cool-triceps" -> TargetZone.CHEST_ARMS
+            id == "warm-wrists" || id == "cool-wrists" -> TargetZone.CHEST_ARMS
+            id == "warm-core" || id == "cool-core" -> TargetZone.CORE_PELVIS
+            id == "warm-glutes" || id == "cool-glutes" -> TargetZone.GLUTES_LEGS
+            id == "warm-quads" || id == "cool-quads" -> TargetZone.GLUTES_LEGS
+            id == "warm-hamstrings" || id == "cool-hamstrings" -> TargetZone.GLUTES_LEGS
+            id == "warm-hips" || id == "cool-hips" -> TargetZone.GLUTES_LEGS
+            id == "warm-adductors" || id == "cool-adductors" -> TargetZone.GLUTES_LEGS
+            id == "warm-calves" || id == "cool-calves" -> TargetZone.CALVES_ANKLES
             id in setOf("chair-stand", "dumbbell-stand", "goblet-stand", "glute-bridge", "leg-press", "reverse-lunge", "dumbbell-rdl", "seated-knee") -> TargetZone.GLUTES_LEGS
             id in setOf("seated-heel", "ankle-mobility", "cooldown-stretch", "standing-calf-raise", "standing-ankle-rock") -> TargetZone.CALVES_ANKLES
             id in setOf("overhead-press", "warmup-rolls", "arm-circles") -> TargetZone.SHOULDERS

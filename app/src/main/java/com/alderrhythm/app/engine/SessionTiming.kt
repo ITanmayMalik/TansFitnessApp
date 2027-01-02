@@ -8,9 +8,6 @@ internal const val MAIN_SHARE = 0.7
 internal const val COOL_DOWN_SHARE = 0.1
 
 internal const val USUAL_REST_SECONDS = 60
-/** Warm-ups and stretches flow on after a short pause to change position. */
-internal const val EASY_REST_SECONDS = 10
-private const val SHORTEST_REST_SECONDS = 15
 private const val SECONDS_PER_REP = 3
 private const val LONGEST_CARDIO_SECONDS = 600
 /** Workout history only counts up to four sets towards progress. */
@@ -19,15 +16,19 @@ private const val MOST_SETS = 4
 private val strengthFocus = setOf(Focus.LOWER_BODY, Focus.PUSH, Focus.PULL)
 private val bothSides = listOf("per side", "both sides", "on one side, then switch")
 
-/** Seconds of work in one set, counting both sides for one-sided moves. */
-internal fun Prescription.workSeconds(): Int = when {
-    exercise.targetUnit == TargetUnit.SECONDS -> target()
-    bothSides.any { it in exercise.directions } -> target() * SECONDS_PER_REP * 2
-    else -> target() * SECONDS_PER_REP
-}
+private fun Exercise.sides(): Int = if (bothSides.any { it in directions }) 2 else 1
 
-/** Seconds this exercise takes with its rests. */
-internal fun Prescription.plannedSeconds(): Int = sets * (workSeconds() + (restSeconds ?: USUAL_REST_SECONDS))
+/** Seconds of work in one set, counting both sides for one-sided moves. */
+internal fun Prescription.workSeconds(): Int =
+    target() * exercise.sides() * if (exercise.targetUnit == TargetUnit.SECONDS) 1 else SECONDS_PER_REP
+
+/** Seconds this exercise takes: its sets, the rests between them and the changeover to the next exercise. */
+internal fun Prescription.plannedSeconds(): Int =
+    sets * workSeconds() + (sets - 1) * (restSeconds ?: USUAL_REST_SECONDS) + changeoverSeconds()
+
+/** Seconds a whole workout takes. Nothing follows the last exercise. */
+internal fun List<Prescription>.plannedSeconds(): Int =
+    sumOf { it.plannedSeconds() } - (lastOrNull()?.changeoverSeconds() ?: 0)
 
 /** Sets that were deliberately kept low (easier day, last time was hard, or an older beginner) are never added to. */
 private fun Prescription.setLimit(profile: Profile, lighter: Boolean): Int = when {
@@ -51,57 +52,72 @@ internal fun splitByTime(
     lighter: Boolean,
     cardioFirst: Boolean,
 ): List<Prescription> {
-    if (main.isEmpty()) return warmUps + coolDowns
-    val fitted = fitMain(main, minutes * 60 * MAIN_SHARE, profile, lighter, cardioFirst)
-    val mainSeconds = fitted.sumOf { it.plannedSeconds() }
-    return spread(warmUps, mainSeconds * WARM_UP_SHARE / MAIN_SHARE) + fitted +
-        spread(coolDowns, mainSeconds * COOL_DOWN_SHARE / MAIN_SHARE)
+    // Saved loads go on first, so rests and time are worked out from what will really be lifted.
+    fun List<Prescription>.loaded() = map { it.withPreferredLoad(profile) }
+    if (main.isEmpty()) return (warmUps + coolDowns).loaded().map(profile::withRest)
+    val fitted = fitMain(main.loaded(), minutes * 60 * MAIN_SHARE, profile, lighter, cardioFirst, coolDowns.isEmpty())
+    val mainSeconds = if (coolDowns.isEmpty()) fitted.plannedSeconds() else fitted.sumOf { it.plannedSeconds() }
+    return spread(warmUps.loaded(), mainSeconds * WARM_UP_SHARE / MAIN_SHARE, profile, endsWorkout = false) + fitted +
+        spread(coolDowns.loaded(), mainSeconds * COOL_DOWN_SHARE / MAIN_SHARE, profile, endsWorkout = true)
 }
 
 private fun fitMain(
     main: List<Prescription>, seconds: Double, profile: Profile, lighter: Boolean, cardioFirst: Boolean,
+    endsWorkout: Boolean,
 ): List<Prescription> {
     val share = seconds / main.size * (if (cardioFirst) 2 else 1)
     val result = main.map {
-        if (it.exercise.focus == Focus.CARDIO) it.withSeconds(1, (share - USUAL_REST_SECONDS).toInt().coerceIn(30, 300)) else it
+        profile.withRest(
+            if (it.exercise.focus == Focus.CARDIO) it.withSeconds(1, (share - CHANGEOVER_SECONDS).toInt().coerceIn(30, 300)) else it,
+        )
     }.toMutableList()
     val limits = main.map { it.setLimit(profile, lighter) }
-    fun total() = result.sumOf { it.plannedSeconds() }
+    fun total() = if (endsWorkout) result.plannedSeconds() else result.sumOf { it.plannedSeconds() }
 
-    // Too long: take sets off the later exercises first, then shorten the rests. The opening lift keeps one set more.
+    // Too long: take sets off the later exercises first. The opening lift keeps one set more. Rests are never cut.
     while (total() > seconds && result.any { it.sets > 1 }) {
         val counts = result.mapIndexed { index, rx -> if (index == 0 && rx.sets > 1) rx.sets - 1 else rx.sets }
         val most = counts.max()
         val slot = if (most == 1) 0 else counts.lastIndexOf(most)
         result[slot] = result[slot].copy(sets = result[slot].sets - 1)
     }
+    val cardio = result.indexOfFirst { it.exercise.focus == Focus.CARDIO }
     if (total() > seconds) {
-        val rest = ((seconds - result.sumOf { it.workSeconds() }) / result.size).toInt()
-            .coerceIn(SHORTEST_REST_SECONDS, USUAL_REST_SECONDS)
-        return result.map { it.copy(restSeconds = rest) }
+        // Every set that can go has gone, so only cardio can still give back time.
+        if (cardio >= 0) {
+            val shorter = result[cardio].workSeconds() - (total() - seconds).toInt()
+            result[cardio] = profile.withRest(result[cardio].withSeconds(1, shorter.coerceAtLeast(30)))
+        }
+        return result
     }
 
     // Too short: add sets to the exercises that have the fewest, then let cardio use what is left.
     while (true) {
         val slot = result.indices.filter { slot ->
-            result[slot].sets < limits[slot] && total() + result[slot].plannedSeconds() / result[slot].sets <= seconds
+            val rx = result[slot]
+            rx.sets < limits[slot] && total() + rx.workSeconds() + (rx.restSeconds ?: USUAL_REST_SECONDS) <= seconds
         }.minByOrNull { result[it].sets } ?: break
         result[slot] = result[slot].copy(sets = result[slot].sets + 1)
     }
-    val cardio = result.indexOfFirst { it.exercise.focus == Focus.CARDIO }
     if (cardio >= 0 && !lighter) {
         val longer = result[cardio].workSeconds() + (seconds - total()).toInt()
-        result[cardio] = result[cardio].withSeconds(1, longer.coerceAtMost(LONGEST_CARDIO_SECONDS))
+        result[cardio] = profile.withRest(result[cardio].withSeconds(1, longer.coerceAtMost(LONGEST_CARDIO_SECONDS)))
     }
     return result
 }
 
 /** Shares [seconds] evenly between timed moves, in rounds of about a minute. */
-private fun spread(moves: List<Prescription>, seconds: Double): List<Prescription> {
+private fun spread(moves: List<Prescription>, seconds: Double, profile: Profile, endsWorkout: Boolean): List<Prescription> {
     if (moves.isEmpty()) return moves
     val each = seconds / moves.size
     val rounds = kotlin.math.ceil(each / 75).toInt().coerceIn(1, 12)
-    return moves.map { it.withSeconds(rounds, (each / rounds).toInt() - EASY_REST_SECONDS).copy(restSeconds = EASY_REST_SECONDS) }
+    return moves.mapIndexed { index, move ->
+        val rest = profile.restSecondsFor(move)
+        // The final move of the workout has no transition after its last round.
+        val pauses = if (endsWorkout && index == moves.lastIndex) rounds - 1 else rounds
+        val work = (each - pauses * rest) / rounds / move.exercise.sides()
+        move.withSeconds(rounds, work.toInt()).copy(restSeconds = rest)
+    }
 }
 
 private fun Prescription.withSeconds(sets: Int, seconds: Int): Prescription {

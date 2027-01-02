@@ -8,17 +8,24 @@ class AlderPlanEngineTest {
     private val engine = AlderPlanEngine()
 
     @Test fun gymInventoryCannotEnterHomePlansOrSubstitutions() {
-        val profile = Profile(equipment = Equipment(
-            machines = Machine.entries.toSet(),
-            machineLoads = Machine.entries.associateWith { setOf(4_000) },
-        ))
-        val session = engine.weekly(profile, emptyList()).days.first()
-        assertTrue(session.exercises.all { it.load.machine == null || it.load.machine == Machine.STATIONARY_BIKE })
-        val draft = Workout("home", 100, session, CheckIn())
-        session.exercises.indices.forEach { slot ->
-            assertTrue(engine.alternatives(profile, draft, slot, emptyList()).all {
-                it.load.machine == null || it.load.machine == Machine.STATIONARY_BIKE
-            })
+        val homeMachines = setOf(Machine.STATIONARY_BIKE, Machine.HOME_GYM)
+        val all = Machine.entries.toSet()
+        for (owned in listOf(all, all - Machine.HOME_GYM, all - homeMachines)) {
+            val profile = Profile(equipment = Equipment(
+                machines = owned,
+                machineLoads = Machine.entries.associateWith { setOf(4_000) },
+            ))
+            val allowed = owned intersect homeMachines
+            for (session in engine.weekly(profile, emptyList()).days) {
+                val draft = Workout("home", 100, session, CheckIn())
+                session.exercises.forEachIndexed { slot, rx ->
+                    val options = engine.alternatives(profile, draft, slot, emptyList())
+                    for (choice in options + rx) {
+                        val machine = choice.load.machine
+                        assertTrue(choice.exercise.id, machine == null || machine in allowed)
+                    }
+                }
+            }
         }
     }
 

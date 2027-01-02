@@ -45,7 +45,9 @@ internal class VideoDemoCatalog private constructor(private val entries: Map<Str
                     "Video demo attribution is missing for $id."
                 }
                 require(demo.thumb in thumbs) { "Unknown thumbnail for $id: ${demo.thumb}" }
-                require(demo.startSec >= 0.0 && demo.endSec > demo.startSec) {
+                require(demo.startSec.isFinite() && demo.endSec.isFinite() &&
+                    demo.startSec >= 0.0 && demo.endSec > demo.startSec
+                ) {
                     "Invalid loop range for $id: ${demo.startSec}..${demo.endSec}"
                 }
             }

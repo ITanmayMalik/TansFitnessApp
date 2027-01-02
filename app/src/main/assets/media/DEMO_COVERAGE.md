@@ -1,0 +1,106 @@
+# Exercise demo coverage
+
+The existing 225 YouTube entries are retained unchanged. No new video IDs or loop points were guessed. Their live availability has not been reverified in this update.
+
+AnimatedCoachCard already uses CoachCatalog.findExact for the built-in demo when a clip is absent, offline, or unavailable. Every plannable exercise, including swapPool and warm-up/cool-down exercises, must resolve by its stable ID to an authored coach routine. DemoCoverageTest checks this independently of the video and illustration catalogs. The existing illustration assets remain available as supplementary form references.
+
+These exercises have no verified clip in the bundled video catalog and use the existing animated coach. This inventory is checked against the current planner and swap pools by DemoCoverageTest.
+
+- `cool-abductors`: Seated outer hip stretch (animated coach).
+- `cool-adductors`: Wide seated hip stretch (animated coach).
+- `cool-back`: Upper back reach (animated coach).
+- `cool-biceps`: Open palm stretch (animated coach).
+- `cool-calves`: Bent knee calf stretch (animated coach).
+- `cool-chest`: Low chest opener (animated coach).
+- `cool-core`: Seated belly breathing (animated coach).
+- `cool-glutes`: Seated glute stretch (animated coach).
+- `cool-hamstrings`: Seated heel stretch (animated coach).
+- `cool-hips`: Split stance hip stretch (animated coach).
+- `cool-lats`: Seated lat reach (animated coach).
+- `cool-lower-back`: Supported back release (animated coach).
+- `cool-neck`: Gentle neck release (animated coach).
+- `cool-obliques`: Side rib breathing (animated coach).
+- `cool-quads`: Standing thigh stretch (animated coach).
+- `cool-shoulders`: Shoulder cradle (animated coach).
+- `cool-traps`: Shoulder drop breathing (animated coach).
+- `cool-triceps`: Bent elbow stretch (animated coach).
+- `cool-wrists`: Forearm release (animated coach).
+- `home-gym-alternating-leg-curl`: Alternating standing leg curl (animated coach).
+- `home-gym-bar-pushdown`: Straight-bar triceps pushdown (animated coach).
+- `home-gym-butterfly`: Seated butterfly (animated coach).
+- `home-gym-butterfly-squeeze`: Butterfly squeeze (animated coach).
+- `home-gym-cable-calf-raise`: Cable calf raise (animated coach).
+- `home-gym-cable-curl`: Standing cable curl (animated coach).
+- `home-gym-cable-hammer-curl`: Cable rope hammer curl (animated coach).
+- `home-gym-cable-rdl`: Cable Romanian deadlift (animated coach).
+- `home-gym-cable-reverse-curl`: Cable reverse curl (animated coach).
+- `home-gym-cable-shrug`: Cable shrug (animated coach).
+- `home-gym-cable-squat`: Cable squat (animated coach).
+- `home-gym-chest-press`: Seated machine chest press (animated coach).
+- `home-gym-close-grip-pulldown`: Close-grip lat pulldown (animated coach).
+- `home-gym-face-pull`: Cable face pull (animated coach).
+- `home-gym-front-lunge`: Cable forward lunge (animated coach).
+- `home-gym-front-raise`: Cable front raise (animated coach).
+- `home-gym-front-squat`: Cable front squat (animated coach).
+- `home-gym-high-chop`: High to low cable chop (animated coach).
+- `home-gym-high-curl`: High cable biceps curl (animated coach).
+- `home-gym-high-row`: Seated rope high row (animated coach).
+- `home-gym-lateral-raise`: Single-arm cable lateral raise (animated coach).
+- `home-gym-lat-pulldown`: Wide-grip lat pulldown (animated coach).
+- `home-gym-leg-curl`: Standing leg curl (animated coach).
+- `home-gym-leg-extension`: Seated leg extension (animated coach).
+- `home-gym-leg-squeeze`: Short arc leg extension (animated coach).
+- `home-gym-overhead-extension`: Overhead rope triceps extension (animated coach).
+- `home-gym-pallof-press`: Cable Pallof press (animated coach).
+- `home-gym-paused-leg-extension`: Paused leg extension (animated coach).
+- `home-gym-paused-press`: Paused machine chest press (animated coach).
+- `home-gym-preacher-close-curl`: Close-grip slow preacher curl (animated coach).
+- `home-gym-preacher-curl`: Cable preacher curl (animated coach).
+- `home-gym-preacher-hammer-curl`: Cable preacher hammer curl (animated coach).
+- `home-gym-preacher-neutral-curl`: V handle preacher curl (animated coach).
+- `home-gym-preacher-reverse-curl`: Cable preacher reverse curl (animated coach).
+- `home-gym-pull-through`: Cable pull-through (animated coach).
+- `home-gym-rear-fly`: Single-arm high cable reverse fly (animated coach).
+- `home-gym-reverse-pushdown`: Reverse-grip triceps pushdown (animated coach).
+- `home-gym-reverse-wrist-curl`: Seated reverse wrist curl (animated coach).
+- `home-gym-rope-crunch`: Kneeling rope crunch (animated coach).
+- `home-gym-rope-pushdown`: Rope triceps pushdown (animated coach).
+- `home-gym-scapular-pulldown`: Scapular pulldown (animated coach).
+- `home-gym-seated-crunch`: Seated cable crunch (animated coach).
+- `home-gym-seated-row`: Seated close-grip cable row (animated coach).
+- `home-gym-side-bend`: Cable side bend (animated coach).
+- `home-gym-side-lunge`: Cable side lunge (animated coach).
+- `home-gym-single-arm-butterfly`: Single-arm butterfly (animated coach).
+- `home-gym-single-arm-chest-press`: Single-arm machine chest press (animated coach).
+- `home-gym-single-arm-preacher-curl`: Single-arm cable preacher curl (animated coach).
+- `home-gym-single-arm-pulldown`: Single-arm rope lat pulldown (animated coach).
+- `home-gym-single-arm-row`: Single-arm standing cable row (animated coach).
+- `home-gym-single-leg-extension`: Single-leg extension (animated coach).
+- `home-gym-slow-leg-curl`: Slow standing leg curl (animated coach).
+- `home-gym-split-squat`: Cable split squat (animated coach).
+- `home-gym-straight-arm-pulldown`: Straight-arm cable pulldown (animated coach).
+- `home-gym-underhand-pulldown`: Underhand lat pulldown (animated coach).
+- `home-gym-underhand-row`: Seated underhand cable row (animated coach).
+- `home-gym-upright-row`: Cable upright row (animated coach).
+- `home-gym-wide-row`: Seated wide-grip cable row (animated coach).
+- `home-gym-wood-chop`: Cable wood chop (animated coach).
+- `home-gym-wrist-curl`: Seated cable wrist curl (animated coach).
+- `warm-abductors`: Side toe taps (animated coach).
+- `warm-adductors`: Side weight shifts (animated coach).
+- `warm-back`: Elbow pulls (animated coach).
+- `warm-biceps`: Palm turn curls (animated coach).
+- `warm-calves`: Seated heel lifts (animated coach).
+- `warm-chest`: Chest sweeps (animated coach).
+- `warm-core`: Seated thigh presses (animated coach).
+- `warm-glutes`: Seated hip hinges (animated coach).
+- `warm-hamstrings`: Standing heel curls (animated coach).
+- `warm-hips`: Step back taps (animated coach).
+- `warm-lats`: Overhead elbow draws (animated coach).
+- `warm-lower-back`: Hip hinge practice (animated coach).
+- `warm-neck`: Seated chin nods (animated coach).
+- `warm-obliques`: Seated side braces (animated coach).
+- `warm-quads`: Seated knee extensions (animated coach).
+- `warm-shoulders`: Bent arm raises (animated coach).
+- `warm-traps`: Seated shoulder lifts (animated coach).
+- `warm-triceps`: Elbow kickbacks (animated coach).
+- `warm-wrists`: Seated wrist waves (animated coach).

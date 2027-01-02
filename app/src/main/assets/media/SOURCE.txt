@@ -8,5 +8,5 @@ The source illustrations are AI-generated and were not reviewed by a qualified c
 The source WebP files were resized as needed and encoded as JPEG for this offline edition.
 Each numbered or named position is a still illustration.
 Matches use normalized names or manually reviewed equivalents. Equipment and movement variants were checked.
-Coverage: 117 of 586 home library exercises and 10 of 23 curated movement definitions, including definitions for historical workouts.
-230 JPEG stills are bundled.
+Coverage: 71 exercise IDs in media/index.json, including 6 engine movement IDs. Other exercises use their authored animated coach; see DEMO_COVERAGE.md.
+136 JPEG stills are bundled.
